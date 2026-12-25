@@ -11,7 +11,7 @@ Free and open source. Your data stays with you.
 
 [Install](#install) · [Questions](#questions) · [Changelog](CHANGELOG.md)
 
-[![Version](https://img.shields.io/docker/v/victorcastro/aptum?sort=semver&label=version&color=E05D38)](CHANGELOG.md) [![Security](https://github.com/victorcastro/aptum/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/victorcastro/aptum/actions/workflows/security.yml) [![License: MIT](https://img.shields.io/github/license/victorcastro/aptum?color=555)](LICENSE)
+[![Version](https://img.shields.io/docker/v/victorcastro/aptum?sort=semver&label=version&color=E05D38)](CHANGELOG.md) [![Security](https://github.com/victorcastro/aptum/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/victorcastro/aptum/actions/workflows/security.yml) [![CodeQL](https://github.com/victorcastro/aptum/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/victorcastro/aptum/actions/workflows/codeql.yml) [![License: MIT](https://img.shields.io/github/license/victorcastro/aptum?color=555)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.webp">
