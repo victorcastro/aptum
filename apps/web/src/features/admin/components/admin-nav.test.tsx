@@ -39,6 +39,15 @@ describe('admin navigation', () => {
     expect(screen.queryByText('Audit log')).toBeNull();
   });
 
+  it('shows only the catalog entries the permissions allow', async () => {
+    asUser({ ...userFixture, permissions: ['industry:manage'] });
+    renderWithQuery(<AdminNav />);
+    expect(await screen.findByText('Industries')).toBeTruthy();
+    expect(screen.queryByText('Companies')).toBeNull();
+    expect(screen.queryByText('Skills')).toBeNull();
+    expect(screen.queryByText('Degrees')).toBeNull();
+  });
+
   it('shows both entries to an admin', async () => {
     asUser(adminFixture);
     renderWithQuery(<AdminNav />);
