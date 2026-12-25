@@ -1,0 +1,72 @@
+# Aptum Web
+
+Web client and installer for the [Aptum API](../api/README.md).
+
+**Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui on Base UI, TanStack Query and Table, react-hook-form with zod, orval, Vitest.
+
+## Local development
+
+Requires Node.js 22 or newer, [uv](https://docs.astral.sh/uv/) and a running API.
+
+```bash
+npm install
+cp .env.example .env.local   # the defaults work with a local API
+npm run dev                  # http://localhost:3000
+```
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `API_URL` | `http://127.0.0.1:8000` | Internal address of the API. Only the Next.js server calls it, never the browser. |
+| `APP_URL` | none | Public address. `https://` turns on `Secure` cookies. Without it, they follow the protocol of each request (`X-Forwarded-Proto`). |
+| `GA_ID` | none | Google Analytics 4 measurement ID. |
+| `UPDATE_CHECK` | `true` | Once a day the server looks for a newer image in Docker Hub, and administrators see a notice in the menu. `false` turns it off. |
+
+The server reads them at runtime, so one build works with any values.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run verify` | API client, lint, typecheck, tests and build. Run it before pushing. |
+| `npm run lint` | oxlint; warnings fail. |
+| `npm run typecheck` | TypeScript, without output files. |
+| `npm test` | Vitest, once. `npm run test:watch` watches. |
+| `npm run format` | oxfmt. |
+| `npm run api:generate` | Generates the API client. `npm run dev` and `npm run verify` do it too. |
+
+## Version
+
+The web has its own version, in `package.json`. Raise it, then run `npm install`, whenever something in `apps/web` changes. The menu and the installer show the public version instead, read from the root `VERSION` at build time.
+
+## API client
+
+[orval](https://orval.dev) generates everything under `src/lib/api/generated/` from the code in `apps/api`: types, TanStack Query hooks and zod schemas. Git ignores those files, so never edit them by hand. After cloning, or after a change in the API contract, generate them again. The API does not have to be running:
+
+```bash
+npm run api:generate
+```
+
+CI and the Docker image generate their own. If a change in the API breaks the web, its type check fails.
+
+## Sessions and installation
+
+- `/api/auth/session` signs in and keeps the API token in an httpOnly cookie. Browser JavaScript never sees it.
+- The browser calls `/api/proxy/*`, which adds the token and forwards the request to the API.
+- `src/proxy.ts` sets the Content-Security-Policy and redirects: to `/setup` until Aptum is installed, to `/login` without a session, and to `/unavailable` when the API or its database does not answer.
+- `/api/setup/*` forwards only the setup endpoints.
+
+## Project structure
+
+```
+src/
+  app/             pages and route handlers
+  features/        components, hooks, schemas and lib of each feature
+  components/      shared components; ui/ holds shadcn/ui
+  lib/api/         fetcher and generated client
+  lib/server/      runtime configuration and installation state
+  proxy.ts         redirects and Content-Security-Policy
+```
+
+## Credits
+
+Based on [next-shadcn-dashboard-starter](https://github.com/Kiranism/next-shadcn-dashboard-starter), MIT. See the root [`LICENSE`](../../LICENSE).

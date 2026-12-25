@@ -1,0 +1,168 @@
+name: Checks
+
+on:
+  workflow_call:
+    inputs:
+      base-ref:
+        description: Commit to compare with. Empty means there is none, and everything runs.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      api: ${{ steps.areas.outputs.api }}
+      web: ${{ steps.areas.outputs.web }}
+      image: ${{ steps.areas.outputs.image }}
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan the history for secrets
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner .'
+      - name: Check the version bump
+        run: .github/scripts/check-version.sh "$BASE_REF"
+        env:
+          BASE_REF: ${{ inputs.base-ref }}
+      - name: Find the changed areas
+        id: areas
+        run: .github/scripts/changed-areas.sh "$BASE_REF" | tee -a "$GITHUB_OUTPUT"
+        env:
+          BASE_REF: ${{ inputs.base-ref }}
+      - name: Install actionlint
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+      - name: Lint the workflows
+        run: '"$RUNNER_TEMP/actionlint" -color'
+      - name: Lint the scripts
+        run: shellcheck .github/scripts/*.sh docker/*.sh
+
+  security:
+    name: Security
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  api:
+    name: API
+    needs: preflight
+    if: needs.preflight.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: aptum_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install from the lockfile
+        run: uv sync --locked
+      - name: Lint
+        run: uv run --frozen ruff check aptum_api tests
+      - name: Test with Postgres
+        run: uv run --frozen pytest -q -rs
+        env:
+          MIGRATION_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/aptum_test
+
+  web:
+    name: Web
+    needs: preflight
+    if: needs.preflight.outputs.api == 'true' || needs.preflight.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/web/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install from the lockfile
+        run: npm ci
+      - name: Generate the API client
+        run: npm run api:generate
+      - name: Lint
+        run: npm run lint
+      - name: Check the format
+        run: npm run format:check
+      - name: Check the types
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+
+  image:
+    name: Docker image
+    needs: [preflight, security, api, web]
+    if: ${{ !failure() && !cancelled() && needs.preflight.outputs.image == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t victorcastro/aptum:ci .
+      - name: Install Trivy
+        run: .github/scripts/install-trivy.sh
+      - name: Scan the image for vulnerabilities and secrets
+        run: >-
+          "$RUNNER_TEMP/trivy" image --scanners vuln,secret --severity HIGH,CRITICAL
+          --ignore-unfixed --exit-code 1 victorcastro/aptum:ci
+      - name: Install Aptum with the image
+        run: .github/scripts/smoke-install.sh ci
+
+  passed:
+    name: All checks passed
+    needs: [preflight, security, api, web, image]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"$RESULTS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$RESULTS" >/dev/null
+        env:
+          RESULTS: ${{ toJSON(needs) }}

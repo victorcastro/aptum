@@ -1,0 +1,87 @@
+# Aptum API
+
+Backend for Aptum: CV data, ATS-friendly export and job matching.
+
+**Stack:** Python 3.12, uv, FastAPI, SQLAlchemy 2.0, Alembic, Postgres with pgvector.
+
+## Local development
+
+Requires [uv](https://docs.astral.sh/uv/) and a Postgres with the `vector` extension.
+
+```bash
+cp .env.example .env                     # then fill in the values
+uv sync
+uv run python -m aptum_api.db.prepare    # migrations, permissions and system roles
+uv run fastapi dev                       # http://localhost:8000, docs in /docs
+```
+
+Finish the setup from the web, or load demo users of every role. Their password is `DEMO_PASSWORD`, in `aptum_api/db/seed_demo.py`; the seeder refuses to run in production.
+
+```bash
+uv run python -m aptum_api.db.seed_demo
+```
+
+## Commands
+
+```bash
+uv run ruff check aptum_api tests                       # lint
+uv run pytest                                           # tests
+uv run alembic check                                    # models match migrations
+```
+
+## Version and migrations
+
+The API has its own version, in `pyproject.toml`. Raise it, then run `uv lock`, whenever `aptum_api` changes. It is the one `/version` and `/setup/status` return, and it may differ from the root `VERSION`, which names the Docker image and is the one to use in `APTUM_VERSION`.
+
+Migrations are named `<number>_v<API version>_<description>.py`. The number is the revision ID; use the next one:
+
+```bash
+uv run alembic revision --autogenerate --rev-id 0002 -m "v0.2.0 add cover letters"   # 0002_v0_2_0_add_cover_letters.py
+```
+
+Never edit a migration that is already released: add another one. Permissions and system roles do not go in migrations, the start creates them.
+
+## Tests with Postgres
+
+The tests that need Postgres are skipped unless `MIGRATION_TEST_DATABASE_URL` is set. They wipe that database, so use a throwaway one:
+
+```bash
+docker run -d --rm --name aptum-pg-test -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=aptum \
+  -p 55432:5432 pgvector/pgvector:pg18
+MIGRATION_TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:55432/aptum uv run pytest
+```
+
+## Installation mode
+
+The API starts without a database. Until the web installer finishes, only `/health` and `/setup/*` answer; everything else is `503 Setup required`. A database that already has users counts as installed.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Optional. Wins over the saved connection and skips the database step. |
+| `APTUM_BUNDLED_DATABASE_URL`, `APTUM_BUNDLED_DATABASE_URL_FILE` | The bundled Postgres: its URL, or a file that contains it. |
+| `APTUM_DATA_DIR` | Where the connection is saved. Default `/data`. |
+| `APTUM_SETUP_CODE` | Optional setup code of your own. Otherwise the API generates one and logs it. |
+
+If a saved connection stops working, the container does not start. Fix the database, set `DATABASE_URL`, or delete `database.json` from the data directory to choose again.
+
+## Accounts
+
+`POST /auth/login` returns an opaque token, valid for 14 days, to send as `Authorization: Bearer <token>`. After 10 failed logins an email is blocked for up to 15 minutes. The counts are kept in memory, so run a single API process.
+
+There is no self-registration: administrators create users with a temporary password. To recover access, or to change a role, from the shell:
+
+```bash
+docker compose exec aptum python -m aptum_api.modules.users.cli set-password --email you@example.com
+docker compose exec aptum python -m aptum_api.modules.users.cli set-role --email you@example.com --role admin
+```
+
+## Roles and permissions
+
+Every user has one role: `user`, `moderator`, `admin` or a custom one. Roles and their grants live in the database and are edited from the web. `admin` always has every permission, and nobody can grant a permission they lack.
+
+Endpoints ask for a permission, never a role. To add one:
+
+1. Add it to `Permission` and `PERMISSION_DESCRIPTIONS` in `aptum_api/core/permissions.py`, and to `DEFAULT_ROLE_PERMISSIONS` if other system roles need it.
+2. Guard the endpoint with `require(Permission.new_one)`.
+
+The next start adds it to the database and grants it to `admin` and to the roles that have it by default.

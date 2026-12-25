@@ -1,0 +1,66 @@
+name: aptum
+
+services:
+  init:
+    image: pgvector/pgvector:pg18
+    restart: "no"
+    network_mode: none
+    volumes:
+      - secrets:/secrets
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        cd /secrets
+        if [ -s database-url ]; then exit 0; fi
+        umask 077
+        password="$$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+        printf '%s' "$$password" > postgres-password
+        chown postgres postgres-password
+        printf 'postgresql://aptum:%s@postgres:5432/aptum' "$$password" > database-url.new
+        chown 1001 database-url.new
+        mv database-url.new database-url
+
+  postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: aptum
+      POSTGRES_DB: aptum
+      POSTGRES_PASSWORD_FILE: /run/aptum/postgres-password
+    volumes:
+      - postgres:/var/lib/postgresql
+      - secrets:/run/aptum:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "aptum"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  aptum:
+    image: victorcastro/aptum:${APTUM_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APTUM_PORT:-3000}:3000"
+    environment:
+      APP_URL: ${APP_URL:-}
+      APTUM_BUNDLED_DATABASE_URL_FILE: /run/aptum/database-url
+      APTUM_SETUP_CODE: ${APTUM_SETUP_CODE:-}
+      DATABASE_URL: ${DATABASE_URL:-}
+      GA_ID: ${GA_ID:-}
+      UPDATE_CHECK: ${UPDATE_CHECK:-true}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - data:/data
+      - secrets:/run/aptum:ro
+
+volumes:
+  data:
+  postgres:
+  secrets:
