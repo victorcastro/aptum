@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.6] - 2026-12-25
+
+- **Dokploy template:** it offers a new version only when its image is ready to download. Before, an installation made just after a release could fail. The template has a new address, which is in the [README](README.md#on-a-server-with-dokploy).
+
 ## [0.1.5] - 2026-12-25
 
 - **Logo:** the letters CV are always white, also on dark backgrounds. Before, they showed the color behind the icon.
