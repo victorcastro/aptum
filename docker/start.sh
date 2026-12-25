@@ -4,12 +4,12 @@ set -euo pipefail
 run_api() {
   cd /app/api
   python -m aptum_api.db.prepare
-  exec uvicorn aptum_api.main:app --host 127.0.0.1 --port 8000
+  exec uvicorn aptum_api.main:app --host 127.0.0.1 --port 3001
 }
 
 run_web() {
   cd /app/web
-  export API_URL=http://127.0.0.1:8000 HOSTNAME=0.0.0.0 PORT=3000
+  export API_URL=http://127.0.0.1:3001 HOSTNAME=0.0.0.0 PORT=3000
   exec node server.js
 }
 

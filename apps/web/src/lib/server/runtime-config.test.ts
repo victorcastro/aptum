@@ -13,7 +13,7 @@ describe('runtime configuration', () => {
     vi.stubEnv('API_URL', 'http://other:9000');
     expect(apiUrl()).toBe('http://other:9000');
     vi.stubEnv('API_URL', '');
-    expect(apiUrl()).toBe('http://127.0.0.1:8000');
+    expect(apiUrl()).toBe('http://127.0.0.1:3001');
   });
 
   it.each([

@@ -12,7 +12,7 @@ Requires [uv](https://docs.astral.sh/uv/) and a Postgres with the `vector` exten
 cp .env.example .env                     # then fill in the values
 uv sync
 uv run python -m aptum_api.db.prepare    # migrations, permissions and system roles
-uv run fastapi dev                       # http://localhost:8000, docs in /docs
+uv run fastapi dev --port 3001           # http://localhost:3001, docs in /docs
 ```
 
 Finish the setup from the web, or load demo users of every role. Their password is `DEMO_PASSWORD`, in `aptum_api/db/seed_demo.py`; the seeder refuses to run in production.

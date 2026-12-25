@@ -16,7 +16,7 @@ npm run dev                  # http://localhost:3000
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `API_URL` | `http://127.0.0.1:8000` | Internal address of the API. Only the Next.js server calls it, never the browser. |
+| `API_URL` | `http://127.0.0.1:3001` | Internal address of the API. Only the Next.js server calls it, never the browser. |
 | `APP_URL` | none | Public address. `https://` turns on `Secure` cookies. Without it, they follow the protocol of each request (`X-Forwarded-Proto`). |
 | `GA_ID` | none | Google Analytics 4 measurement ID. |
 | `UPDATE_CHECK` | `true` | The server looks for a newer image in Docker Hub, at most once an hour, and administrators see a notice in the menu. They can also choose **Check for updates** there. `false` turns off both. |

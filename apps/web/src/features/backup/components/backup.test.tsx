@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,6 +137,28 @@ describe('Restore backup', () => {
 
     expect(await screen.findByText(message)).toBeTruthy();
     expect(bodyOf(fetchMock, 'preview')).toBeUndefined();
+  });
+
+  it('opens a file dropped on the dialog', async () => {
+    stub([preview(0, 'Data')]);
+    await openDialog('Restore backup');
+    const zone = await screen.findByLabelText('Backup file');
+    fireEvent.dragEnter(zone);
+    expect(screen.getByText('Drop the file here')).toBeTruthy();
+    fireEvent.drop(zone, { dataTransfer: { files: [file(backup)] } });
+
+    expect(await item('Data')).toBeTruthy();
+    expect(screen.getByText('backup.json')).toBeTruthy();
+  });
+
+  it('lets the user change the file', async () => {
+    stub([preview(0, 'Data')]);
+    await restoreFile();
+    await item('Data');
+    await userEvent.click(screen.getByRole('button', { name: 'Change file' }));
+
+    expect(screen.getByLabelText('Backup file')).toBeTruthy();
+    expect(screen.queryByRole('listitem', { name: 'Data' })).toBeNull();
   });
 
   it('explains a file that the API cannot read', async () => {

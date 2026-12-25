@@ -44,6 +44,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { NavGroup } from '@/types';
 import { HOME_PATH } from '@/lib/auth/constants';
 import { Icons } from '../icons';
+import { ThemeModeItem } from '../themes/theme-mode-item';
 
 function NavGroupMenu({
   group,
@@ -178,6 +179,7 @@ export default function AppSidebar({ installationName }: { installationName: str
                     <Icons.settings aria-hidden />
                     Settings
                   </DropdownMenuItem>
+                  <ThemeModeItem />
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
