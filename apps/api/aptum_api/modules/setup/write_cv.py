@@ -1,5 +1,5 @@
 """Writes a CV given as plain data on an empty profile. Used by the installer's sample CV and by the
-developer seeder. Never commits.
+developer seeder; restoring a backup uses its catalog helpers. Never commits.
 
 Companies are `(name, industry)` pairs, with the industry spelled as in the catalog; degrees,
 languages and levels must exist in their catalogs. Companies and skills are created when missing.
@@ -26,8 +26,15 @@ from aptum_api.modules.skills.models import Skill
 
 
 def get_or_create_company(
-    db: Session, name: str, industry: str | None, *, consultancy: bool = False, created_by: int | None = None
+    db: Session,
+    name: str,
+    industry: str | None,
+    *,
+    consultancy: bool = False,
+    created_by: int | None = None,
+    **details: str | None,
 ) -> Company:
+    """`details` are other columns of a new company; an existing one never changes."""
     normalized = normalize_name(name)
     company = db.query(Company).filter(Company.normalized_name == normalized).first()
     if company is None:
@@ -38,6 +45,7 @@ def get_or_create_company(
             industry_id=industry_row.id if industry_row else None,
             is_consultancy=consultancy,
             created_by_user_id=created_by,
+            **details,
         )
         db.add(company)
         db.flush()

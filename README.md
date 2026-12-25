@@ -90,6 +90,13 @@ In the database of your own installation, on your computer or your server. Aptum
 </details>
 
 <details>
+<summary><strong>Can I save a copy of my CVs, or move them to another Aptum?</strong></summary>
+
+Yes. In **Settings**, press **Download backup** and choose the profiles. The file has their whole CVs, so keep it in a safe place. To use it, press **Restore backup** in this Aptum or in another one.
+
+</details>
+
+<details>
 <summary><strong>Which languages does it support?</strong></summary>
 
 The interface is in English.
@@ -136,7 +143,9 @@ Aptum serves plain HTTP on its port. For HTTPS, put a reverse proxy in front (Ca
 <details>
 <summary><strong>Back up</strong></summary>
 
-All your data is in Postgres. From the folder of `compose.yml`:
+This saves the whole installation, with every user. To save only your own CVs, use **Settings** in Aptum.
+
+All the data is in Postgres. From the folder of `compose.yml`:
 
 ```bash
 docker compose exec -T postgres pg_dump -U aptum aptum > aptum.sql
