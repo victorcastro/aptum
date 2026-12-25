@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy.orm import Session
 
 from aptum_api.core.exceptions import NotFoundError
@@ -15,10 +17,10 @@ class ProfileRepository:
         """The user's default profile."""
         return self.db.query(Profile).filter(Profile.user_id == user_id, Profile.is_default).first()
 
-    def get_owned(self, user_id: int, profile_id: int) -> Profile | None:
+    def get_owned(self, user_id: int, profile_id: UUID) -> Profile | None:
         return self.db.query(Profile).filter(Profile.user_id == user_id, Profile.id == profile_id).first()
 
-    def find_selected(self, user_id: int, profile_id: int | None) -> Profile | None:
+    def find_selected(self, user_id: int, profile_id: UUID | None) -> Profile | None:
         """The profile the client chose, or the default when it chose none (None if the user has
         no profile yet). 404 when the chosen one is not the user's: never falls back."""
         if profile_id is None:
@@ -34,7 +36,7 @@ class ProfileRepository:
         return (
             self.db.query(Profile)
             .filter(Profile.user_id == user_id)
-            .order_by(Profile.is_default.desc(), Profile.id)
+            .order_by(Profile.is_default.desc(), Profile.created_at, Profile.id)
             .execution_options(populate_existing=True)
             .all()
         )

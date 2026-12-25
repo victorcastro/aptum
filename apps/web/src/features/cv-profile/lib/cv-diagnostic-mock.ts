@@ -136,7 +136,7 @@ export function buildDiagnosticMock(now: Date): DiagnosticMock {
   ];
 
   const profile: ProfileRead = {
-    id: 1,
+    id: '00000000-0000-4000-8000-000000000001',
     user_id: 1,
     name: 'Main',
     is_default: true,

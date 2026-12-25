@@ -43,7 +43,7 @@ interface Opened {
 
 interface RestoreBackupDialogProps {
   profiles: ProfileSummary[];
-  currentId: number;
+  currentId: string;
   canAdd: boolean;
   onClose: () => void;
 }

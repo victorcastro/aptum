@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
@@ -38,7 +40,7 @@ def create_my_profile(
 
 @router.patch("/{profile_id}", response_model=ProfileSummary)
 def rename_my_profile(
-    profile_id: int,
+    profile_id: UUID,
     data: ProfileRename,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -49,7 +51,7 @@ def rename_my_profile(
 
 @router.put("/{profile_id}/default", response_model=ProfileSummary)
 def set_my_default_profile(
-    profile_id: int,
+    profile_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -61,7 +63,7 @@ def set_my_default_profile(
 
 @router.delete("/{profile_id}", status_code=204)
 def delete_my_profile(
-    profile_id: int,
+    profile_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:

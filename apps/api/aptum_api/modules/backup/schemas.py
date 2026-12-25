@@ -6,6 +6,7 @@ the files people already keep. Raise FORMAT_VERSION only when old files stop bei
 
 from datetime import datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
@@ -205,7 +206,7 @@ class BackupFile(_Strict):
 
 
 class BackupExportRequest(BaseModel):
-    profile_ids: Annotated[list[int], Field(min_length=1, max_length=MAX_PROFILES_PER_USER)]
+    profile_ids: Annotated[list[UUID], Field(min_length=1, max_length=MAX_PROFILES_PER_USER)]
 
 
 class SkillMatch(BaseModel):
@@ -225,10 +226,10 @@ class BackupProfilePreview(BaseModel):
     languages: int
     certifications: int
     projects: int
-    same_name_profile_id: int | None = Field(description="The caller's profile with the same name.")
+    same_name_profile_id: UUID | None = Field(description="The caller's profile with the same name.")
     suggested_action: Literal["add", "replace", "skip"]
     suggested_name: str = Field(description="Free name to add it with.")
-    suggested_profile_id: int | None = Field(description="Profile to replace when `suggested_action` is `replace`.")
+    suggested_profile_id: UUID | None = Field(description="Profile to replace when `suggested_action` is `replace`.")
     missing_degrees: list[str] = Field(description="Degrees that need an equivalent from the catalog.")
     skill_matches: list[SkillMatch]
 
@@ -241,7 +242,7 @@ class RestoreChoice(BaseModel):
     index: int = Field(ge=0, description="Position of the profile in the file.")
     action: Literal["add", "replace"]
     name: ProfileName
-    replace_profile_id: int | None = Field(default=None, description="Required to `replace`; null to `add`.")
+    replace_profile_id: UUID | None = Field(default=None, description="Required to `replace`; null to `add`.")
 
     @model_validator(mode="after")
     def _validate(self):

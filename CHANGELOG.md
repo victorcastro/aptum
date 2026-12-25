@@ -1,7 +1,10 @@
 # Changelog
 
-## [0.3.2] - 2026-12-25
+## [0.4.0] - 2026-12-25
 
+- **Export:** a button in each CV opens one page to choose the format, see the preview and download. It replaces the entries of the menu.
+- **Addresses:** each CV has its own, with a random ID that cannot be guessed. The breadcrumb leads back to the CV and to your list.
+- **Updating:** your CVs are kept and get their new ID when Aptum starts. Back up first: an earlier version cannot open the updated database.
 - **Installer:** after installing Aptum again at the same address, sign-in no longer says that your session expired.
 
 ## [0.3.1] - 2026-12-25

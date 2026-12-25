@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -96,7 +98,7 @@ class ProfileService:
     so a client can never reach another user's CV rows. `profile_id` is the profile the client
     chose (None: the user's default); one that is not the user's is 404."""
 
-    def __init__(self, db: Session, profile_id: int | None = None) -> None:
+    def __init__(self, db: Session, profile_id: UUID | None = None) -> None:
         self.db = db
         self.profile_id = profile_id
         self.repository = ProfileRepository(db)
@@ -220,7 +222,7 @@ class ProfileService:
         self.repository.delete_row(row)
         self.db.commit()
 
-    def _resolve_category_id(self, profile_id: int, category_id: int | None) -> int | None:
+    def _resolve_category_id(self, profile_id: UUID, category_id: int | None) -> int | None:
         """The chosen category's id, or None (`Other`). 404 when it is not one of the profile's."""
         if category_id is not None and self.categories.get_owned(profile_id, category_id) is None:
             raise NotFoundError("Skill category not found")

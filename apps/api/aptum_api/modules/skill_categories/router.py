@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
@@ -22,7 +24,7 @@ router = APIRouter(prefix="/profile/me/skill-categories", tags=["profile"])
 def list_my_skill_categories(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     """The caller's CV skill groups in print order; `Other` (skills without a category) is not
     listed and always prints last. Empty without a profile. 401 bad token."""
@@ -34,7 +36,7 @@ def create_my_skill_category(
     data: SkillCategoryCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     """Adds a category at the end of the caller's order.
 
@@ -48,7 +50,7 @@ def reorder_my_skill_categories(
     data: SkillCategoryOrder,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     """Sets the print order. `ids` must list every category of the caller exactly once.
 
@@ -62,7 +64,7 @@ def rename_my_skill_category(
     data: SkillCategoryUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     """Renames one of the caller's categories; its skills keep pointing at it.
 
@@ -76,7 +78,7 @@ def delete_my_skill_category(
     category_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     """Deletes one of the caller's categories; its skills move to `Other`.
 

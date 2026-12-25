@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
@@ -47,7 +49,7 @@ router = APIRouter(prefix="/profile", tags=["profile"])
 def read_my_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).get_or_create(current_user.id)
 
@@ -57,7 +59,7 @@ def update_my_profile(
     data: ProfileUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).update(current_user.id, data)
 
@@ -66,7 +68,7 @@ def update_my_profile(
 def list_experiences(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).list_experiences(current_user.id)
 
@@ -76,7 +78,7 @@ def add_experience(
     data: ExperienceCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).add_experience(current_user.id, data)
 
@@ -87,7 +89,7 @@ def update_experience(
     data: ExperienceUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).update_experience(current_user.id, experience_id, data)
 
@@ -97,7 +99,7 @@ def delete_experience(
     experience_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     ProfileService(db, profile_id).delete_experience(current_user.id, experience_id)
     return Response(status_code=204)
@@ -107,7 +109,7 @@ def delete_experience(
 def list_educations(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).list_rows(current_user.id, Education)
 
@@ -117,7 +119,7 @@ def add_education(
     data: EducationCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).add_row(current_user.id, Education, data)
 
@@ -128,7 +130,7 @@ def update_education(
     data: EducationUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).update_row(current_user.id, Education, education_id, data)
 
@@ -138,7 +140,7 @@ def delete_education(
     education_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     ProfileService(db, profile_id).delete_row(current_user.id, Education, education_id)
     return Response(status_code=204)
@@ -148,7 +150,7 @@ def delete_education(
 def list_certifications(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).list_rows(current_user.id, Certification)
 
@@ -158,7 +160,7 @@ def add_certification(
     data: CertificationCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).add_row(current_user.id, Certification, data)
 
@@ -169,7 +171,7 @@ def update_certification(
     data: CertificationUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).update_row(current_user.id, Certification, certification_id, data)
 
@@ -179,7 +181,7 @@ def delete_certification(
     certification_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     ProfileService(db, profile_id).delete_row(current_user.id, Certification, certification_id)
     return Response(status_code=204)
@@ -189,7 +191,7 @@ def delete_certification(
 def list_projects(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).list_rows(current_user.id, Project)
 
@@ -199,7 +201,7 @@ def add_project(
     data: ProjectCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).add_row(current_user.id, Project, data)
 
@@ -210,7 +212,7 @@ def update_project(
     data: ProjectUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).update_row(current_user.id, Project, project_id, data)
 
@@ -220,7 +222,7 @@ def delete_project(
     project_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     ProfileService(db, profile_id).delete_row(current_user.id, Project, project_id)
     return Response(status_code=204)
@@ -230,7 +232,7 @@ def delete_project(
 def list_languages(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).list_rows(current_user.id, ProfileLanguage)
 
@@ -240,7 +242,7 @@ def add_language(
     data: LanguageCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).add_row(current_user.id, ProfileLanguage, data)
 
@@ -251,7 +253,7 @@ def update_language(
     data: LanguageUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).update_row(current_user.id, ProfileLanguage, language_id, data)
 
@@ -261,7 +263,7 @@ def delete_language(
     language_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     ProfileService(db, profile_id).delete_row(current_user.id, ProfileLanguage, language_id)
     return Response(status_code=204)
@@ -271,7 +273,7 @@ def delete_language(
 def list_skills(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).list_rows(current_user.id, ProfileSkill)
 
@@ -280,7 +282,7 @@ def list_skills(
 def list_skills_grouped(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).list_skills_grouped(current_user.id)
 
@@ -290,7 +292,7 @@ def reorder_skills(
     data: ProfileSkillOrder,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     """Sets the print order of the skills inside one CV group (`category_id`, null is `Other`).
     `ids` must list every profile skill of that group exactly once. Returns the grouped list.
@@ -305,7 +307,7 @@ def add_skill(
     data: ProfileSkillCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).add_row(current_user.id, ProfileSkill, data)
 
@@ -316,7 +318,7 @@ def update_skill(
     data: ProfileSkillUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return ProfileService(db, profile_id).update_row(current_user.id, ProfileSkill, profile_skill_id, data)
 
@@ -326,7 +328,7 @@ def delete_skill(
     profile_skill_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     ProfileService(db, profile_id).delete_row(current_user.id, ProfileSkill, profile_skill_id)
     return Response(status_code=204)

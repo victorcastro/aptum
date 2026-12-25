@@ -28,11 +28,11 @@ interface DownloadBackupDialogProps {
 
 export function DownloadBackupDialog({ profiles, onClose }: DownloadBackupDialogProps) {
   const baseId = useId();
-  const [excluded, setExcluded] = useState<number[]>([]);
+  const [excluded, setExcluded] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
   const chosen = profiles.filter((profile) => !excluded.includes(profile.id));
 
-  const toggle = (id: number, checked: boolean) =>
+  const toggle = (id: string, checked: boolean) =>
     setExcluded((ids) => (checked ? ids.filter((other) => other !== id) : [...ids, id]));
 
   const download = async () => {

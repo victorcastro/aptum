@@ -20,6 +20,7 @@ import { PROFILES_PATH, cvNavItem } from '@/config/nav-config';
 import { guardProfileChange } from '@/features/auth/lib/account-change-guard';
 import { HOME_PATH } from '@/lib/auth/constants';
 import { MAX_PROFILES } from '@/lib/profile/constants';
+import { cvPath } from '@/lib/profile/paths';
 import { useProfiles } from '../hooks/use-profiles';
 import { switchProfile } from '../lib/switch-profile';
 import { ProfileFormDialog } from './profile-form-dialog';
@@ -29,10 +30,12 @@ export function ProfileNavGroup() {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const [creating, setCreating] = useState(false);
-  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const renaming = profiles.find((profile) => profile.id === renamingId);
 
-  const onHome = pathname === HOME_PATH;
+  const currentPath = current ? cvPath(current.id) : HOME_PATH;
+  const onCurrent = pathname === currentPath;
+  const inCurrent = onCurrent || pathname.startsWith(`${currentPath}/`);
   const items = (visible && list.data) || (current ? [current] : []);
 
   return (
@@ -63,7 +66,7 @@ export function ProfileNavGroup() {
           <SidebarMenuItem>
             <SidebarMenuButton
               tooltip={cvNavItem.title}
-              isActive={onHome}
+              isActive={pathname === HOME_PATH}
               render={
                 <Link
                   href={HOME_PATH}
@@ -84,13 +87,13 @@ export function ProfileNavGroup() {
               {profile.id === current.id ? (
                 <SidebarMenuButton
                   tooltip={profile.name}
-                  isActive={onHome}
+                  isActive={inCurrent}
                   className='font-medium'
                   render={
                     <Link
-                      href={HOME_PATH}
+                      href={currentPath}
                       aria-label={`${profile.name}, current`}
-                      aria-current={onHome ? 'page' : 'true'}
+                      aria-current={onCurrent ? 'page' : 'true'}
                       onClick={() => setOpenMobile(false)}
                     />
                   }

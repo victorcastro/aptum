@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -45,14 +47,14 @@ class ProfilesService:
         self.db.refresh(profile)
         return profile
 
-    def rename(self, user_id: int, profile_id: int, data: ProfileRename) -> Profile:
+    def rename(self, user_id: int, profile_id: UUID, data: ProfileRename) -> Profile:
         profiles = self._locked(user_id)
         profile = self._pick(profiles, profile_id)
         policy.check_name(data.name, profiles, profile.id)
         profile.name = data.name
         return self._save(profile)
 
-    def set_default(self, user_id: int, profile_id: int) -> Profile:
+    def set_default(self, user_id: int, profile_id: UUID) -> Profile:
         profiles = self._locked(user_id)
         profile = self._pick(profiles, profile_id)
         for other in profiles:
@@ -62,7 +64,7 @@ class ProfilesService:
         profile.is_default = True
         return self._save(profile)
 
-    def delete(self, user_id: int, profile_id: int) -> None:
+    def delete(self, user_id: int, profile_id: UUID) -> None:
         """With its whole CV, through the foreign keys."""
         profile = self._pick(self._locked(user_id), profile_id)
         policy.check_can_delete(profile)
@@ -83,7 +85,7 @@ class ProfilesService:
         return self.repository.list_by_user(user_id)
 
     @staticmethod
-    def _pick(profiles: list[Profile], profile_id: int) -> Profile:
+    def _pick(profiles: list[Profile], profile_id: UUID) -> Profile:
         for profile in profiles:
             if profile.id == profile_id:
                 return profile

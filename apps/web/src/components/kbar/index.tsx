@@ -1,11 +1,5 @@
 'use client';
-import {
-  PROFILES_PATH,
-  accountNavItems,
-  cvNavItem,
-  headerNavItems,
-  navGroups
-} from '@/config/nav-config';
+import { PROFILES_PATH, accountNavItems, cvNavItem } from '@/config/nav-config';
 import {
   KBarAnimator,
   KBarPortal,
@@ -16,6 +10,7 @@ import {
 } from 'kbar';
 import { useAdminNavItems } from '@/features/admin/hooks/use-admin-nav';
 import { useProfiles } from '@/features/profiles/hooks/use-profiles';
+import { cvExportPath } from '@/lib/profile/paths';
 import { Kbd } from '@/components/ui/kbd';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
@@ -30,12 +25,7 @@ export default function KBar({ children }: { children: React.ReactNode }) {
       router.push(url);
     };
 
-    const allItems = [
-      cvNavItem,
-      ...navGroups.flatMap((group) => group.items),
-      ...headerNavItems,
-      ...accountNavItems
-    ];
+    const allItems = [cvNavItem, ...accountNavItems];
 
     return allItems.flatMap((navItem) => {
       const baseAction =
@@ -89,20 +79,29 @@ function useAdminActions() {
 
 function useProfileActions() {
   const router = useRouter();
-  const { visible } = useProfiles();
-  const actions = visible
-    ? [
-        {
-          id: 'profilesAction',
-          name: 'Manage CVs',
-          keywords: 'cvs resumes switch manage',
-          section: 'Navigation',
-          subtitle: 'Go to My CVs',
-          perform: () => router.push(PROFILES_PATH)
-        }
-      ]
-    : [];
-  useRegisterActions(actions, [visible]);
+  const { visible, current } = useProfiles();
+  const currentId = current?.id;
+  const exportAction = currentId && {
+    id: 'exportCvAction',
+    name: 'Export CV',
+    shortcut: ['g', 'o'],
+    keywords: 'export download pdf word markdown',
+    section: 'Navigation',
+    subtitle: 'Download the current CV',
+    perform: () => router.push(cvExportPath(currentId))
+  };
+  const manageAction = visible && {
+    id: 'profilesAction',
+    name: 'Manage CVs',
+    keywords: 'cvs resumes switch manage',
+    section: 'Navigation',
+    subtitle: 'Go to My CVs',
+    perform: () => router.push(PROFILES_PATH)
+  };
+  useRegisterActions(
+    [exportAction, manageAction].filter((action) => !!action),
+    [visible, currentId]
+  );
 }
 
 const KBarComponent = ({ children }: { children: React.ReactNode }) => {

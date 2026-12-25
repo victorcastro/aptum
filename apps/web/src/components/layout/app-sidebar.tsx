@@ -23,7 +23,6 @@ import {
   useSidebar
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { navGroups } from '@/config/nav-config';
 import { useAdminNavGroups } from '@/features/admin/hooks/use-admin-nav';
 import { AccountAvatar, AccountText } from '@/features/auth/components/account-identity';
 import { CurrentAccountHeader } from '@/features/auth/components/account-menu-header';
@@ -126,14 +125,6 @@ export default function AppSidebar({ installationName }: { installationName: str
       </SidebarHeader>
       <SidebarContent className='overflow-x-hidden'>
         <ProfileNavGroup />
-        {navGroups.map((group) => (
-          <NavGroupMenu
-            key={group.label}
-            group={group}
-            pathname={pathname}
-            onNavigate={() => setOpenMobile(false)}
-          />
-        ))}
         {adminGroups.length > 0 && (
           <div className='mt-auto shrink-0 pt-6'>
             {adminGroups.map((group) => (

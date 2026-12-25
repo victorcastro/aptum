@@ -1,19 +1,17 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 
 import PageContainer from '@/components/layout/page-container';
-import { CvProfileView } from '@/features/cv-profile/components/cv-profile-view';
+import { OpenCurrentCv } from '@/features/profiles/components/open-current-cv';
 
 export const metadata: Metadata = { title: 'My CV' };
 
-export default async function Page({
-  searchParams
-}: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) {
-  const { diagnostic } = await searchParams;
+export default function Page() {
   return (
     <PageContainer>
-      <CvProfileView diagnostic={process.env.NODE_ENV === 'development' && diagnostic === 'true'} />
+      <Suspense>
+        <OpenCurrentCv />
+      </Suspense>
     </PageContainer>
   );
 }

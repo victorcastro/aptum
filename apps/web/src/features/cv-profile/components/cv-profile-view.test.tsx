@@ -115,6 +115,13 @@ const tab = (name: string) => screen.getByRole('tab', { name });
 const section = (name: string) => screen.getByRole('region', { name });
 
 describe('CV profile view', () => {
+  it('links to the export page of this CV', async () => {
+    setup(fullProfile);
+
+    const link = await screen.findByRole('link', { name: 'Export' });
+    expect(link.getAttribute('href')).toBe(`/dashboard/cv/${fullProfile.id}/export`);
+  });
+
   it('shows the header and every section of the CV', async () => {
     setup(fullProfile);
 

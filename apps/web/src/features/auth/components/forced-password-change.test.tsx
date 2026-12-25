@@ -8,7 +8,7 @@ import { endSession } from '../lib/session-client';
 import { ForcedPasswordChange } from './forced-password-change';
 
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams('next=%2Fdashboard%2Fexport')
+  useSearchParams: () => new URLSearchParams('next=%2Fdashboard%2Fsettings')
 }));
 
 const replace = vi.fn();
@@ -37,7 +37,7 @@ it('changes the password and continues', async () => {
 
   await fill('temporary password', 'a much better password');
 
-  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/export'));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/settings'));
   const body = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')?.[1]?.body;
   expect(JSON.parse(String(body))).toEqual({
     current_password: 'temporary password',
@@ -94,5 +94,5 @@ it('lets the user sign out instead', async () => {
 it('leaves when no change is required', async () => {
   stubFetch({ [ME]: me(false) });
   renderWithQuery(<ForcedPasswordChange />);
-  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/export'));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/settings'));
 });

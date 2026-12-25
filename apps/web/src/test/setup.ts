@@ -3,6 +3,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 import { bindAccount } from '@/lib/auth/account-binding';
 import { bindProfile } from '@/lib/profile/profile-binding';
+import { cvId } from './fixtures';
 
 vi.mock('@/features/auth/lib/session-client', () => ({
   endSession: vi.fn(async () => undefined),
@@ -40,6 +41,6 @@ window.matchMedia ??= ((query: string) => ({
 
 beforeEach(() => {
   bindAccount(1);
-  bindProfile(1);
+  bindProfile(cvId(1));
 });
 afterEach(() => cleanup());

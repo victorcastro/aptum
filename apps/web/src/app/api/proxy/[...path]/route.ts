@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ACCOUNT_HEADER, SESSION_COOKIE } from '@/lib/auth/constants';
 import { isCrossSiteWrite } from '@/lib/auth/same-origin';
 import { PROFILE_HEADER } from '@/lib/profile/constants';
+import { NO_STORE } from '@/lib/server/api-response';
 import { apiUrl } from '@/lib/server/runtime-config';
 
 type RouteContext = { params: Promise<{ path: string[] }> };
@@ -74,7 +75,7 @@ async function forward(request: NextRequest, context: RouteContext) {
     );
   }
 
-  const responseHeaders = new Headers();
+  const responseHeaders = new Headers(NO_STORE);
   for (const name of FORWARDED_RESPONSE_HEADERS) {
     const value = apiResponse.headers.get(name);
     if (value) responseHeaders.set(name, value);

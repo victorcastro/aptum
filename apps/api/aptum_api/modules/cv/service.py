@@ -1,5 +1,6 @@
 import re
 from datetime import UTC, datetime
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -34,7 +35,7 @@ from aptum_api.modules.profile.service import ProfileService
 class CVService:
     """`profile_id` is the profile the client chose; None is the user's default."""
 
-    def __init__(self, db: Session, profile_id: int | None = None) -> None:
+    def __init__(self, db: Session, profile_id: UUID | None = None) -> None:
         self.profiles = ProfileService(db, profile_id)
 
     def export_pdf(self, user_id: int, template_id: str | None = None) -> tuple[bytes, str]:

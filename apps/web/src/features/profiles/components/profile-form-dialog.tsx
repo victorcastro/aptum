@@ -43,7 +43,7 @@ function nameError(error: unknown): string | undefined {
 interface ProfileFormDialogProps {
   profile?: ProfileSummary;
   profiles: ProfileSummary[];
-  currentId?: number;
+  currentId?: string;
   onClose: () => void;
 }
 
@@ -59,18 +59,17 @@ export function ProfileFormDialog({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
       name: profile?.name ?? '',
-      source: currentId === undefined ? '' : String(currentId)
+      source: currentId ?? ''
     }
   });
   const { isDirty, isSubmitting } = form.formState;
   useUnsavedChanges(isDirty);
 
   useEffect(() => {
-    const exists = (id: string) => profiles.some((item) => String(item.id) === id);
+    const exists = (id: string) => profiles.some((item) => item.id === id);
     const source = form.getValues('source');
     if (source === '' || exists(source)) return;
-    const current = String(currentId);
-    form.setValue('source', exists(current) ? current : '');
+    form.setValue('source', currentId && exists(currentId) ? currentId : '');
   }, [form, profiles, currentId]);
 
   const onSubmit = form.handleSubmit(async ({ name, source }) => {
@@ -84,7 +83,7 @@ export function ProfileFormDialog({
       }
       const created = await createMyProfile({
         name,
-        source_profile_id: source === '' ? null : Number(source)
+        source_profile_id: source === '' ? null : source
       });
       openProfile(created);
     } catch (error) {

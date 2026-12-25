@@ -8,14 +8,18 @@ import { reloadForProfileChange } from '@/features/auth/lib/session-client';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { getListMyProfilesQueryKey } from '@/lib/api/generated/endpoints/profiles/profiles';
 import type { CurrentUserRead, ProfileSummary } from '@/lib/api/generated/models';
-import { adminFixture, profileFixture, userFixture } from '@/test/fixtures';
+import { adminFixture, cvId, profileFixture, userFixture } from '@/test/fixtures';
 import { HOME_PATH } from '@/lib/auth/constants';
+import { cvExportPath, cvPath } from '@/lib/profile/paths';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { ProfileNavGroup } from './profile-nav-group';
 import { ProfilesView } from './profiles-view';
 
+const page = vi.hoisted(() => ({ pathname: '/dashboard/settings' }));
+vi.mock('next/navigation', () => ({ usePathname: () => page.pathname }));
+
 const summary = (id: number, name: string, is_default = false): ProfileSummary => ({
-  id,
+  id: cvId(id),
   name,
   is_default,
   headline: null,
@@ -70,7 +74,10 @@ const renderGroup = (extra?: React.ReactNode) =>
 
 const row = async (name: string) => within(await screen.findByRole('listitem', { name }));
 
-beforeEach(() => vi.mocked(reloadForProfileChange).mockClear());
+beforeEach(() => {
+  page.pathname = '/dashboard/settings';
+  vi.mocked(reloadForProfileChange).mockClear();
+});
 
 describe('ProfileNavGroup', () => {
   it('shows only the CV with one profile and no permission', async () => {
@@ -78,9 +85,22 @@ describe('ProfileNavGroup', () => {
     renderGroup();
 
     const current = await screen.findByRole('link', { name: 'Main, current' });
-    expect(current.getAttribute('href')).toBe(HOME_PATH);
+    expect(current.getAttribute('href')).toBe(cvPath(main.id));
     expect(screen.queryByRole('link', { name: 'Manage CVs' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^New CV/ })).toBeNull();
+  });
+
+  it.each([
+    [cvPath(cvId(1)), 'page'],
+    [cvExportPath(cvId(1)), 'true']
+  ])('marks the CV on %s', async (pathname, expected) => {
+    page.pathname = pathname;
+    stub();
+    renderGroup();
+
+    const current = await screen.findByRole('link', { name: 'Main, current' });
+    expect(current.getAttribute('aria-current')).toBe(expected);
+    expect(current.hasAttribute('data-active')).toBe(true);
   });
 
   it('keeps a link to the CV when the current profile fails to load', async () => {
@@ -101,9 +121,9 @@ describe('ProfileNavGroup', () => {
     await userEvent.click(other);
 
     expect(reloadForProfileChange).toHaveBeenCalledWith(
-      2,
+      cvId(2),
       expect.stringContaining('Backend'),
-      HOME_PATH
+      cvPath(cvId(2))
     );
   });
 
@@ -143,7 +163,7 @@ describe('ProfileNavGroup', () => {
     const fetchMock = stub({
       routes: {
         'GET /api/proxy/profiles': () => json(profiles),
-        'PATCH /api/proxy/profiles/2': () => {
+        [`PATCH /api/proxy/profiles/${cvId(2)}`]: () => {
           const renamed = summary(2, 'AI Engineer');
           profiles = [main, renamed];
           return json(renamed);
@@ -196,12 +216,12 @@ describe('ProfilesView', () => {
 
     await waitFor(() =>
       expect(reloadForProfileChange).toHaveBeenCalledWith(
-        3,
+        cvId(3),
         expect.stringContaining('Data'),
-        HOME_PATH
+        cvPath(cvId(3))
       )
     );
-    expect(bodyOf(fetchMock, 'POST')).toEqual({ name: 'Data', source_profile_id: 2 });
+    expect(bodyOf(fetchMock, 'POST')).toEqual({ name: 'Data', source_profile_id: cvId(2) });
   });
 
   it('creates an empty profile', async () => {
@@ -220,7 +240,7 @@ describe('ProfilesView', () => {
 
   it('shows a repeated name on the field', async () => {
     const detail = 'A CV with that name already exists';
-    stub({ routes: { 'PATCH /api/proxy/profiles/2': () => json({ detail }, 409) } });
+    stub({ routes: { [`PATCH /api/proxy/profiles/${cvId(2)}`]: () => json({ detail }, 409) } });
     renderWithQuery(<ProfilesView />);
     await userEvent.click((await row('Backend')).getByRole('button', { name: 'Rename Backend' }));
     const input = screen.getByRole('textbox', { name: /CV name/ });
@@ -234,13 +254,18 @@ describe('ProfilesView', () => {
 
   it('makes another profile the default', async () => {
     const fetchMock = stub({
-      routes: { 'PUT /api/proxy/profiles/2/default': () => json({ ...backend, is_default: true }) }
+      routes: {
+        [`PUT /api/proxy/profiles/${cvId(2)}/default`]: () => json({ ...backend, is_default: true })
+      }
     });
     renderWithQuery(<ProfilesView />);
     await userEvent.click((await row('Backend')).getByRole('button', { name: 'Make default' }));
 
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith('/api/proxy/profiles/2/default', expect.anything())
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/proxy/profiles/${cvId(2)}/default`,
+        expect.anything()
+      )
     );
     expect(reloadForProfileChange).not.toHaveBeenCalled();
   });
@@ -259,14 +284,16 @@ describe('ProfilesView', () => {
   ])('deleting %s', async (_label, current, reloads) => {
     const fetchMock = stub({
       current,
-      routes: { 'DELETE /api/proxy/profiles/2': () => new Response(null, { status: 204 }) }
+      routes: {
+        [`DELETE /api/proxy/profiles/${cvId(2)}`]: () => new Response(null, { status: 204 })
+      }
     });
     renderWithQuery(<ProfilesView />);
     await userEvent.click((await row('Backend')).getByRole('button', { name: 'Delete Backend' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Delete CV' }));
 
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith('/api/proxy/profiles/2', expect.anything())
+      expect(fetchMock).toHaveBeenCalledWith(`/api/proxy/profiles/${cvId(2)}`, expect.anything())
     );
     await waitFor(() => expect(reloadForProfileChange).toHaveBeenCalledTimes(reloads));
     if (reloads) {
@@ -343,7 +370,7 @@ describe('ProfilesView', () => {
     fetchMock.mockClear();
     await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
     await waitFor(() =>
-      expect(bodyOf(fetchMock, 'POST')).toEqual({ name: 'Data', source_profile_id: 1 })
+      expect(bodyOf(fetchMock, 'POST')).toEqual({ name: 'Data', source_profile_id: cvId(1) })
     );
   });
 

@@ -1,7 +1,11 @@
 import type { CurrentUserRead, ProfileRead, SkillCategoryRead } from '@/lib/api/generated/models';
 
+export function cvId(number: number): string {
+  return `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+}
+
 export const profileFixture: ProfileRead = {
-  id: 1,
+  id: cvId(1),
   user_id: 1,
   name: 'Main',
   is_default: true,

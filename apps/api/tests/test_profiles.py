@@ -3,6 +3,7 @@ Stubbed repositories, in-memory rows; tests/test_profiles_db.py covers the real 
 
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
+from uuid import UUID, uuid4
 
 import pytest
 from factories import CATEGORIES, FakeSession, actor, base_profile
@@ -21,12 +22,13 @@ from aptum_api.modules.skill_categories.repository import SkillCategoryRepositor
 from aptum_api.modules.users.repository import UserRepository
 
 ANA, BRUNO = 7, 8
-MAIN, MOBILE, BRUNOS = 70, 71, 80
+MAIN, MOBILE, BRUNOS, UNKNOWN = (UUID(int=0x4000_8000 << 64 | number) for number in (70, 71, 80, 999))
+CATEGORY_IDS = {MAIN: 1, MOBILE: 2, BRUNOS: 3}
 MANAGE = {"profile:manage_multiple"}
 HEADER = "X-Aptum-Profile"
 
 
-def _profile(profile_id: int, user_id: int, name: str, is_default: bool) -> Profile:
+def _profile(profile_id: UUID, user_id: int, name: str, is_default: bool) -> Profile:
     profile = base_profile(headline=name, available_immediately=False, work_preferences=[])
     profile.id, profile.user_id, profile.name, profile.is_default = profile_id, user_id, name, is_default
     profile.created_at = datetime(2026, 1, 1, tzinfo=UTC)
@@ -47,13 +49,13 @@ def world(monkeypatch):
     state = SimpleNamespace(session=FakeSession(), rows=rows, locked=[])
 
     def list_by_user(self, user_id):
-        return sorted((p for p in rows.values() if p.user_id == user_id), key=lambda p: (not p.is_default, p.id))
+        return sorted((p for p in rows.values() if p.user_id == user_id), key=lambda p: (not p.is_default, p.created_at, p.id))
 
     def get_owned(self, user_id, profile_id):
         return next((p for p in list_by_user(self, user_id) if p.id == profile_id), None)
 
     def add(self, profile):
-        profile.id = max(rows) + 1
+        profile.id = uuid4()
         profile.created_at = datetime(2026, 1, 2, tzinfo=UTC)
         rows[profile.id] = profile
         return profile
@@ -69,7 +71,9 @@ def world(monkeypatch):
     monkeypatch.setattr(
         SkillCategoryRepository,
         "list_for",
-        lambda self, profile_id: [SkillCategory(id=profile_id, profile_id=profile_id, name="Backend", position=1)],
+        lambda self, profile_id: [
+            SkillCategory(id=CATEGORY_IDS.get(profile_id, 9), profile_id=profile_id, name="Backend", position=1)
+        ],
     )
     state.session.flush = lambda: None
     app.dependency_overrides[get_db] = lambda: state.session
@@ -84,16 +88,16 @@ def as_user(user_id: int, permissions=frozenset()) -> TestClient:
 
 def test_without_the_header_the_default_profile_is_used(world):
     data = as_user(ANA).get("/profile/me").json()
-    assert (data["id"], data["name"], data["is_default"]) == (MAIN, "Main", True)
+    assert (data["id"], data["name"], data["is_default"]) == (str(MAIN), "Main", True)
 
 
 def test_the_header_chooses_the_profile_to_read_and_write(world):
     client = as_user(ANA)
-    assert client.get("/profile/me", headers={HEADER: str(MOBILE)}).json()["id"] == MOBILE
+    assert client.get("/profile/me", headers={HEADER: str(MOBILE)}).json()["id"] == str(MOBILE)
     assert client.patch("/profile/me", headers={HEADER: str(MOBILE)}, json={"headline": "iOS"}).status_code == 200
     assert (world.rows[MOBILE].headline, world.rows[MAIN].headline) == ("iOS", "Main")
     categories = client.get("/profile/me/skill-categories", headers={HEADER: str(MOBILE)}).json()
-    assert [c["id"] for c in categories] == [MOBILE]
+    assert [c["id"] for c in categories] == [CATEGORY_IDS[MOBILE]]
 
 
 def test_cv_and_its_settings_follow_the_chosen_profile(world):
@@ -118,7 +122,16 @@ REQUESTS = [
 
 @pytest.mark.parametrize(("method", "url", "body"), REQUESTS)
 @pytest.mark.parametrize(
-    ("value", "status"), [(str(BRUNOS), 404), ("999", 404), ("abc", 422), ("", 422), ("-1", 422), ("2147483648", 422)]
+    ("value", "status"),
+    [
+        (str(BRUNOS), 404),
+        (str(UNKNOWN), 404),
+        ("abc", 422),
+        ("", 422),
+        ("70", 422),
+        (f"{{{MAIN}}}", 422),
+        (MAIN.hex, 422),
+    ],
 )
 def test_a_bad_header_never_falls_back_to_the_default(world, method, url, body, value, status):
     assert as_user(ANA).request(method, url, json=body, headers={HEADER: value}).status_code == status
@@ -140,7 +153,10 @@ def test_every_cv_route_honours_the_header():
 
 def test_a_user_lists_only_their_profiles_default_first(world):
     data = as_user(ANA).get("/profiles").json()
-    assert [(p["id"], p["name"], p["is_default"]) for p in data] == [(MAIN, "Main", True), (MOBILE, "Mobile", False)]
+    assert [(p["id"], p["name"], p["is_default"]) for p in data] == [
+        (str(MAIN), "Main", True),
+        (str(MOBILE), "Mobile", False),
+    ]
     assert set(data[0]) == {"id", "name", "is_default", "headline", "created_at"}
 
 
@@ -153,7 +169,7 @@ def test_create_starts_empty_and_is_not_the_default(world):
     response = as_user(ANA, MANAGE).post("/profiles", json={"name": "  AI  "})
     assert response.status_code == 201
     assert (response.json()["name"], response.json()["is_default"]) == ("AI", False)
-    created = world.rows[response.json()["id"]]
+    created = world.rows[UUID(response.json()["id"])]
     assert created.user_id == ANA and created.experiences == [] and created.first_name is None
     assert world.locked == [ANA]
 
@@ -169,7 +185,7 @@ def test_create_with_a_bad_name_is_422(world, name):
 
 
 def test_another_users_profile_cannot_be_the_source(world):
-    response = as_user(ANA, MANAGE).post("/profiles", json={"name": "AI", "source_profile_id": BRUNOS})
+    response = as_user(ANA, MANAGE).post("/profiles", json={"name": "AI", "source_profile_id": str(BRUNOS)})
     assert response.status_code == 404 and len(world.rows) == 3
 
 
@@ -197,7 +213,7 @@ def test_set_default_moves_it(world):
     response = as_user(ANA).put(f"/profiles/{MOBILE}/default")
     assert response.status_code == 200 and response.json()["is_default"] is True
     assert (world.rows[MAIN].is_default, world.rows[BRUNOS].is_default) == (False, True)
-    assert as_user(ANA).get("/profile/me").json()["id"] == MOBILE
+    assert as_user(ANA).get("/profile/me").json()["id"] == str(MOBILE)
 
 
 def test_delete_keeps_the_default(world):
@@ -207,12 +223,19 @@ def test_delete_keeps_the_default(world):
     assert set(world.rows) == {MAIN, BRUNOS}
 
 
-@pytest.mark.parametrize("profile_id", [BRUNOS, 999])
+@pytest.mark.parametrize("profile_id", [BRUNOS, UNKNOWN])
 def test_another_users_or_unknown_profile_is_404(world, profile_id):
     client = as_user(ANA, MANAGE)
     assert client.patch(f"/profiles/{profile_id}", json={"name": "X"}).status_code == 404
     assert client.put(f"/profiles/{profile_id}/default").status_code == 404
     assert client.delete(f"/profiles/{profile_id}").status_code == 404
+
+
+def test_the_path_only_takes_a_uuid(world):
+    client = as_user(ANA, MANAGE)
+    assert client.patch("/profiles/70", json={"name": "X"}).status_code == 422
+    assert client.put("/profiles/70/default").status_code == 422
+    assert client.delete("/profiles/70").status_code == 422
 
 
 def test_the_copy_is_complete_and_independent():

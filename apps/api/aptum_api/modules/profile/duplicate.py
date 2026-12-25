@@ -6,6 +6,7 @@ A new CV table must be added here: tests/test_profiles.py fails when one is miss
 
 from collections.abc import Iterable
 from copy import deepcopy
+from uuid import UUID
 
 from aptum_api.modules.profile.models import (
     Certification,
@@ -42,7 +43,7 @@ def copy_profile(source: Profile, name: str) -> Profile:
     return _copy(source, _PROFILE_IDENTITY, user_id=source.user_id, name=name, is_default=False)
 
 
-def copy_categories(categories: Iterable[SkillCategory], profile_id: int) -> dict[int, SkillCategory]:
+def copy_categories(categories: Iterable[SkillCategory], profile_id: UUID) -> dict[int, SkillCategory]:
     """Copies for `profile_id`, by the id of the original. They must be flushed before
     `copy_cv`, which needs their ids."""
     return {category.id: _copy(category, profile_id=profile_id) for category in _by_id(categories)}

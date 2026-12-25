@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from typing import Protocol
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -33,7 +34,7 @@ class MatchingService:
         db: Session,
         embedding_client: EmbeddingClient,
         llm_client: LLMClient,
-        profile_id: int | None = None,
+        profile_id: UUID | None = None,
     ) -> None:
         self.profiles = ProfileRepository(db)
         self.profile_id = profile_id

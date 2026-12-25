@@ -24,6 +24,7 @@ import {
   useReadMyProfile
 } from '@/lib/api/generated/endpoints/profile/profile';
 import type { ProfileRead, ProfileSkillGroup } from '@/lib/api/generated/models';
+import { cvExportPath } from '@/lib/profile/paths';
 import { buildDiagnosticMock } from '../lib/cv-diagnostic-mock';
 import {
   diagnoseCv,
@@ -184,6 +185,7 @@ function CvProfileContent({
       <ProfileHeader
         profile={profile}
         onEdit={editable ? () => setEditingIdentity('identity') : undefined}
+        exportHref={editable ? cvExportPath(profile.id) : undefined}
       />
       {editingIdentity && (
         <IdentitySheet

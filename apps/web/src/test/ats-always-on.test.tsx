@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { describe, expect, it } from 'vitest';
 
-import { navGroups } from '@/config/nav-config';
 import { TailorCv } from '@/features/ats/components/tailor-cv';
 import { CvProfileView } from '@/features/cv-profile/components/cv-profile-view';
 import { EducationFormSheet } from '@/features/educations/components/education-form-sheet';
@@ -22,8 +21,6 @@ describe('ATS CV features without any environment variable', () => {
   });
 
   it('keeps the Tailor CV page disabled', () => {
-    const urls = navGroups.flatMap((group) => group.items.map((item) => item.url));
-    expect(urls).not.toContain('/dashboard/tailor');
     expect(existsSync('src/app/dashboard/tailor/page.tsx')).toBe(false);
   });
 

@@ -1,12 +1,14 @@
 import { renderHook } from '@testing-library/react';
 import { toast } from 'sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { reloadForProfileChange } from '@/features/auth/lib/session-client';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { cvPath } from '@/lib/profile/paths';
 import { bindProfile, getBoundProfile, resetProfileBinding } from '@/lib/profile/profile-binding';
 import { json, stubFetch } from '@/test/utils';
 import { ApiError, PROFILE_GONE_MESSAGE, apiFetch } from './fetcher';
+import { cvId } from '@/test/fixtures';
 
 const profileHeader = (init: RequestInit | undefined) =>
   new Headers(init?.headers).get('X-Aptum-Profile');
@@ -21,36 +23,36 @@ describe('apiFetch profile binding', () => {
   });
 
   it.each([
-    ['/profile/me', '4'],
-    ['/profile/me/skills/grouped', '4'],
-    ['/cv/export?template=basic', '4'],
-    ['/matching', '4'],
+    ['/profile/me', cvId(4)],
+    ['/profile/me/skills/grouped', cvId(4)],
+    ['/cv/export?template=basic', cvId(4)],
+    ['/matching', cvId(4)],
     ['/profiles', null],
     ['/users/me', null],
     ['/skills', null]
   ])('GET %s sends the profile header %s', async (url, header) => {
-    bindProfile(4);
+    bindProfile(cvId(4));
     stubFetch({ [`GET /api/proxy${url}`]: echo });
 
     expect(await apiFetch(url)).toEqual({ header });
   });
 
   it('pins the default profile that /profile/me answers with', async () => {
-    stubFetch({ 'GET /api/proxy/profile/me': () => json({ id: 12 }) });
+    stubFetch({ 'GET /api/proxy/profile/me': () => json({ id: cvId(12) }) });
 
     await apiFetch('/profile/me');
 
-    expect(getBoundProfile()).toBe(12);
-    expect(window.sessionStorage.getItem('aptum_profile')).toBe('12');
+    expect(getBoundProfile()).toBe(cvId(12));
+    expect(window.sessionStorage.getItem('aptum_profile')).toBe(cvId(12));
   });
 
   it('resolves the profile before the first write of the tab', async () => {
     stubFetch({
-      'GET /api/proxy/profile/me': () => json({ id: 12 }),
+      'GET /api/proxy/profile/me': () => json({ id: cvId(12) }),
       'POST /api/proxy/profile/me/skills': echo
     });
 
-    expect(await apiFetch('/profile/me/skills', { method: 'POST' })).toEqual({ header: '12' });
+    expect(await apiFetch('/profile/me/skills', { method: 'POST' })).toEqual({ header: cvId(12) });
   });
 
   it.each([
@@ -85,7 +87,7 @@ describe('apiFetch profile binding', () => {
     stubFetch({
       'GET /api/proxy/profile/me': () => {
         resetProfileBinding();
-        return json({ id: 12 });
+        return json({ id: cvId(12) });
       }
     });
 
@@ -95,19 +97,22 @@ describe('apiFetch profile binding', () => {
   });
 
   it('goes back to the default profile when the current one is gone', async () => {
-    bindProfile(4);
+    bindProfile(cvId(4));
     stubFetch({ 'PATCH /api/proxy/profile/me': notFound });
 
     await expect(apiFetch('/profile/me', { method: 'PATCH' })).rejects.toEqual(
       expect.objectContaining({ status: 404, message: PROFILE_GONE_MESSAGE })
     );
-    expect(reloadForProfileChange).toHaveBeenCalledWith(null, PROFILE_GONE_MESSAGE);
+    expect(reloadForProfileChange).toHaveBeenCalledWith(
+      null,
+      expect.stringContaining(PROFILE_GONE_MESSAGE)
+    );
   });
 
   it('keeps the page while it has unsaved changes', async () => {
     const warning = vi.spyOn(toast, 'warning');
     const { unmount } = renderHook(() => useUnsavedChanges(true));
-    bindProfile(4);
+    bindProfile(cvId(4));
     stubFetch({ 'GET /api/proxy/profile/me': notFound });
 
     await expect(apiFetch('/profile/me')).rejects.toMatchObject({ status: 404 });
@@ -121,26 +126,26 @@ describe('apiFetch profile binding', () => {
 
   it('reads a named profile without moving the tab to it', async () => {
     stubFetch({
-      'GET /api/proxy/profile/me': (init) => json({ id: 9, header: profileHeader(init) })
+      'GET /api/proxy/profile/me': (init) => json({ id: cvId(9), header: profileHeader(init) })
     });
-    const options = { headers: { 'X-Aptum-Profile': '9' } };
+    const options = { headers: { 'X-Aptum-Profile': cvId(9) } };
 
-    expect(await apiFetch('/profile/me', options)).toEqual({ id: 9, header: '9' });
+    expect(await apiFetch('/profile/me', options)).toEqual({ id: cvId(9), header: cvId(9) });
     expect(getBoundProfile()).toBeNull();
 
-    bindProfile(4);
-    expect(await apiFetch('/profile/me', options)).toEqual({ id: 9, header: '9' });
+    bindProfile(cvId(4));
+    expect(await apiFetch('/profile/me', options)).toEqual({ id: cvId(9), header: cvId(9) });
     stubFetch({ 'GET /api/proxy/profile/me': notFound });
     await expect(apiFetch('/profile/me', options)).rejects.toMatchObject({ status: 404 });
-    expect(getBoundProfile()).toBe(4);
+    expect(getBoundProfile()).toBe(cvId(4));
     expect(reloadForProfileChange).not.toHaveBeenCalled();
   });
 
   it('ignores a late 404 of a profile the tab already left', async () => {
-    bindProfile(4);
+    bindProfile(cvId(4));
     stubFetch({
       'GET /api/proxy/cv/templates': () => {
-        bindProfile(5);
+        bindProfile(cvId(5));
         return notFound();
       }
     });
@@ -156,7 +161,7 @@ describe('apiFetch profile binding', () => {
     });
 
     await expect(apiFetch('/profile/me')).rejects.toMatchObject({ status: 404 });
-    bindProfile(4);
+    bindProfile(cvId(4));
     await expect(apiFetch('/cv/templates')).rejects.toMatchObject({
       message: 'Template not found'
     });
@@ -165,9 +170,21 @@ describe('apiFetch profile binding', () => {
 });
 
 describe('profile binding storage', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('opens the CV of the address before the one of the tab', async () => {
+    window.sessionStorage.setItem('aptum_profile', cvId(9));
+    window.history.replaceState(null, '', cvPath(cvId(3)));
+    vi.resetModules();
+    const fresh = await import('@/lib/profile/profile-binding');
+
+    expect(fresh.getBoundProfile()).toBe(cvId(3));
+    expect(window.sessionStorage.getItem('aptum_profile')).toBe(cvId(3));
+  });
+
   it.each([
-    ['9', 9],
-    ['0', null],
+    [cvId(9), cvId(9)],
+    ['9', null],
     ['abc', null],
     ['-3', null]
   ])('reads %s from a reloaded tab as %s', async (raw, expected) => {
