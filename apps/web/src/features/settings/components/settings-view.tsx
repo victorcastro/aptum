@@ -28,6 +28,7 @@ import { Switch } from '@/components/ui/switch';
 import { ChangePasswordForm } from '@/features/auth/components/change-password-form';
 import { useUnsavedChangesWarning } from '@/features/auth/hooks/use-unsaved-changes-warning';
 import { endSession } from '@/features/auth/lib/session-client';
+import { BackupCard } from '@/features/backup/components/backup-card';
 import { gaId, setConsent } from '@/lib/analytics';
 import { errorMessage } from '@/lib/api/errors';
 import { useReadCurrentUser, useRevokeMySessions } from '@/lib/api/generated/endpoints/users/users';
@@ -245,6 +246,7 @@ export function SettingsView() {
     <div className='grid max-w-3xl gap-4'>
       <AccountCard />
       <PasswordCard />
+      <BackupCard />
       <AppearanceCard />
       <PrivacyCard />
     </div>

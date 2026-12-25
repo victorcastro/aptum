@@ -15,6 +15,7 @@ from aptum_api.core.exceptions import UnavailableError, register_exception_handl
 from aptum_api.core.logging_config import configure_logging
 from aptum_api.modules.audit.router import router as audit_router
 from aptum_api.modules.auth.router import router as auth_router
+from aptum_api.modules.backup.router import router as backup_router
 from aptum_api.modules.commons.router import router as commons_router
 from aptum_api.modules.companies.router import router as companies_router
 from aptum_api.modules.cv.router import router as cv_router
@@ -78,6 +79,7 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(profiles_router)
 app.include_router(profile_router)
+app.include_router(backup_router)
 app.include_router(commons_router)
 app.include_router(companies_router)
 app.include_router(skills_router)
