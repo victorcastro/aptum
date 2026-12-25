@@ -1,10 +1,12 @@
-from datetime import date
+from datetime import UTC, date, datetime
+from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
+    DateTime,
     Enum,
     ForeignKey,
     Index,
@@ -14,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    func,
     select,
     text,
     true,
@@ -56,7 +59,10 @@ class Profile(TimestampMixin, Base):
         Index("uq_profiles_user_id_default", "user_id", unique=True, postgresql_where=text("is_default")),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4, server_default=text("gen_random_uuid()"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(
         String(60), default=DEFAULT_PROFILE_NAME, server_default=DEFAULT_PROFILE_NAME
@@ -109,7 +115,7 @@ class ProfileLanguage(Base):
     __table_args__ = (UniqueConstraint("profile_id", "language_code"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    profile_id: Mapped[UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     language_code: Mapped[str] = mapped_column(String(2), ForeignKey("languages.code"))
     proficiency: Mapped[str] = mapped_column(String(8), ForeignKey("language_levels.code"))
     is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
@@ -126,7 +132,7 @@ class ProfileSkill(Base):
     __table_args__ = (UniqueConstraint("profile_id", "skill_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    profile_id: Mapped[UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id", ondelete="RESTRICT"), index=True)
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("skill_categories.id", ondelete="SET NULL"), index=True, default=None
@@ -152,7 +158,7 @@ class Experience(TimestampMixin, Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    profile_id: Mapped[UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     position: Mapped[str] = mapped_column(String(255))
     employer_id: Mapped[int] = mapped_column(
         ForeignKey("companies.id", ondelete="RESTRICT"), index=True
@@ -216,7 +222,7 @@ class Education(TimestampMixin, Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    profile_id: Mapped[int] = mapped_column(
+    profile_id: Mapped[UUID] = mapped_column(
         ForeignKey("profiles.id", ondelete="CASCADE"), index=True
     )
     institution: Mapped[str] = mapped_column(String(255))
@@ -240,7 +246,7 @@ class Certification(TimestampMixin, Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    profile_id: Mapped[int] = mapped_column(
+    profile_id: Mapped[UUID] = mapped_column(
         ForeignKey("profiles.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(255))
@@ -260,7 +266,7 @@ class Project(TimestampMixin, Base):
     __table_args__ = (date_range_check(), *month_precision_checks("start_date", "end_date"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    profile_id: Mapped[int] = mapped_column(
+    profile_id: Mapped[UUID] = mapped_column(
         ForeignKey("profiles.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(255))

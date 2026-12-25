@@ -3,6 +3,7 @@ tests/test_backup_db.py restores for real."""
 
 import json
 from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 from factories import CATEGORIES, FakeSession, actor, base_profile
@@ -52,8 +53,12 @@ def _file(*names: str, **fields) -> dict:
     }
 
 
+def _id(number: int) -> UUID:
+    return UUID(int=number)
+
+
 def _mine(*names: str) -> list[SimpleNamespace]:
-    return [SimpleNamespace(id=i, name=name, is_default=i == 1) for i, name in enumerate(names, 1)]
+    return [SimpleNamespace(id=_id(i), name=name, is_default=i == 1) for i, name in enumerate(names, 1)]
 
 
 def _add(index: int, name: str) -> RestoreChoice:
@@ -61,7 +66,7 @@ def _add(index: int, name: str) -> RestoreChoice:
 
 
 def _replace(index: int, name: str, profile_id: int) -> RestoreChoice:
-    return RestoreChoice(index=index, action="replace", name=name, replace_profile_id=profile_id)
+    return RestoreChoice(index=index, action="replace", name=name, replace_profile_id=_id(profile_id))
 
 
 EXCLUDED = {
@@ -198,14 +203,14 @@ def test_suggestions_never_delete_data():
 def test_five_profiles_fit_in_a_new_account():
     mine = _mine("Developer")
     suggestions = _suggest("ABCDE", mine, empty=mine[0])
-    assert suggestions[0] == ("replace", "A", 1)
+    assert suggestions[0] == ("replace", "A", _id(1))
     assert [action for action, _, _ in suggestions[1:]] == ["add"] * 4
 
 
 def test_the_empty_default_profile_is_used_next_to_the_sample_one():
     mine = _mine("Developer", "Sample")
     assert _suggest(["Sample", "Developer"], mine, empty=mine[0]) == [
-        ("replace", "Sample (2)", 1),
+        ("replace", "Sample (2)", _id(1)),
         ("add", "Developer", None),
     ]
 
@@ -224,7 +229,7 @@ def client(monkeypatch):
     )
     app.dependency_overrides[get_db] = lambda: FakeSession()
     app.dependency_overrides[get_current_user] = lambda: actor("user", ANA)
-    yield SimpleNamespace(http=TestClient(app), mine=profiles[ANA].id, theirs=profiles[BRUNO].id)
+    yield SimpleNamespace(http=TestClient(app), mine=str(profiles[ANA].id), theirs=str(profiles[BRUNO].id))
     app.dependency_overrides.clear()
 
 
@@ -243,7 +248,7 @@ def test_export_gives_only_the_callers_profiles(client):
     "choice",
     [
         {"index": 0, "action": "replace", "name": "A"},
-        {"index": 0, "action": "add", "name": "A", "replace_profile_id": 1},
+        {"index": 0, "action": "add", "name": "A", "replace_profile_id": str(_id(1))},
         {"index": -1, "action": "add", "name": "A"},
         {"index": 0, "action": "delete", "name": "A"},
     ],

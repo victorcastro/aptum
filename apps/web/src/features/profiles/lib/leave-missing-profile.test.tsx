@@ -23,5 +23,5 @@ it('shows one notice, with the way out, when the failed request shows its error 
   expect(reloadForProfileChange).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole('button', { name: 'Open default CV' }));
-  expect(reloadForProfileChange).toHaveBeenCalledWith(null, 'Gone');
+  expect(reloadForProfileChange).toHaveBeenCalledWith(null, expect.stringContaining('Gone'));
 });

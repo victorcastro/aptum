@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
@@ -43,7 +44,7 @@ def _pdf(content: bytes, filename: str) -> Response:
 def list_cv_templates(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return CVService(db, profile_id).list_templates(current_user.id)
 
@@ -52,7 +53,7 @@ def list_cv_templates(
 def read_cv_settings(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return CVService(db, profile_id).get_settings(current_user.id)
 
@@ -62,7 +63,7 @@ def update_cv_settings(
     data: CVSettingsUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ):
     return CVService(db, profile_id).update_settings(current_user.id, data)
 
@@ -71,7 +72,7 @@ def update_cv_settings(
 def reset_cv_settings(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> None:
     CVService(db, profile_id).reset_settings(current_user.id)
 
@@ -94,7 +95,7 @@ def export_cv(
     format: Literal["pdf", "docx"] = Query(default="pdf", description="docx ignores template"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     service = CVService(db, profile_id)
     if format == "docx":
@@ -114,7 +115,7 @@ def export_cv(
 def export_cv_markdown(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> CVMarkdownOut:
     """The complete CV as Markdown text, to show, copy or download as `.md` and hand to another AI agent."""
     content, filename = CVService(db, profile_id).export_markdown(current_user.id)
@@ -130,7 +131,7 @@ def export_ats_cv(
     data: ATSGenerateRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> Response:
     """ATS-friendly PDF, optionally tailored to `job_description`."""
     result, filename = CVService(db, profile_id).generate_ats(current_user.id, data.job_description)
@@ -142,7 +143,7 @@ def ats_cv_report(
     data: ATSGenerateRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    profile_id: int | None = Depends(get_selected_profile_id),
+    profile_id: UUID | None = Depends(get_selected_profile_id),
 ) -> ATSReport:
     """Report for the same CV that POST /cv/ats/export renders with the same body: warnings
     (missing metrics, removed duplicates/filler, trimming), fidelity issues, years of

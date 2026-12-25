@@ -8,7 +8,7 @@ import type {
   CurrentUserRead,
   ProfileSummary
 } from '@/lib/api/generated/models';
-import { adminFixture, profileFixture, userFixture } from '@/test/fixtures';
+import { adminFixture, cvId, profileFixture, userFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import {
   DAMAGED_BACKUP_MESSAGE,
@@ -18,7 +18,7 @@ import {
 import { BackupCard } from './backup-card';
 
 const summary = (id: number, name: string, is_default = false): ProfileSummary => ({
-  id,
+  id: cvId(id),
   name,
   is_default,
   headline: null,
@@ -113,7 +113,7 @@ describe('Download backup', () => {
 
     await waitFor(() => expect(downloads).toHaveLength(1));
     expect(downloads[0]).toMatch(/^Aptum-backup-\d{4}-\d{2}-\d{2}\.json$/);
-    expect(bodyOf(fetchMock, 'export')).toEqual({ profile_ids: [1] });
+    expect(bodyOf(fetchMock, 'export')).toEqual({ profile_ids: [cvId(1)] });
   });
 
   it('needs at least one profile', async () => {
@@ -171,7 +171,7 @@ describe('Restore backup', () => {
 
   it('adds with the suggested name and leaves out what the user skips', async () => {
     const fetchMock = stub([
-      preview(0, 'Main', { same_name_profile_id: 1, suggested_name: 'Main (2)' }),
+      preview(0, 'Main', { same_name_profile_id: cvId(1), suggested_name: 'Main (2)' }),
       preview(1, 'Data')
     ]);
     await restoreFile();
@@ -203,9 +203,11 @@ describe('Restore backup', () => {
     expect(bodyOf(fetchMock, 'restore')).toBeUndefined();
     await userEvent.click(screen.getByRole('button', { name: 'Replace and restore' }));
 
-    await waitFor(() => expect(reloadForProfileChange).toHaveBeenCalledWith(1, 'Backup restored.'));
+    await waitFor(() =>
+      expect(reloadForProfileChange).toHaveBeenCalledWith(cvId(1), 'Backup restored.')
+    );
     expect(bodyOf(fetchMock, 'restore').profiles).toEqual([
-      { index: 0, action: 'replace', name: 'Main', replace_profile_id: 1 }
+      { index: 0, action: 'replace', name: 'Main', replace_profile_id: cvId(1) }
     ]);
   });
 

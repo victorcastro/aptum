@@ -1,22 +1,21 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
+import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useEffect, useId, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
 
-import { Icons } from '@/components/icons';
+import { Icons, type Icon } from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { trackEvent } from '@/lib/analytics';
@@ -31,6 +30,7 @@ import {
 } from '@/lib/api/generated/endpoints/cv/cv';
 import type { CVMarkdownOut, CVTemplateOut } from '@/lib/api/generated/models';
 import { docxFilename, downloadBlob, downloadUrl, pdfFilename } from '@/lib/download';
+import { cn } from '@/lib/utils';
 
 interface Preview {
   url: string;
@@ -48,10 +48,43 @@ const BASIC_TEMPLATE: CVTemplateOut = {
 
 type ExportFormat = 'pdf' | 'word' | 'markdown';
 
-const EXPORT_FORMATS: readonly ExportFormat[] = ['pdf', 'markdown', 'word'];
+const FORMATS: readonly { id: ExportFormat; name: string; use: string; icon: Icon }[] = [
+  { id: 'pdf', name: 'PDF', use: 'To send it or apply for a job.', icon: Icons.fileTypePdf },
+  { id: 'word', name: 'Word', use: 'To edit it on your computer.', icon: Icons.fileTypeDoc },
+  {
+    id: 'markdown',
+    name: 'Markdown',
+    use: 'Plain text, for example for an AI assistant.',
+    icon: Icons.fileTypeMd
+  }
+];
 
-const parseFormat = (value: string | null | undefined): ExportFormat =>
-  EXPORT_FORMATS.find((format) => format === value) ?? 'pdf';
+const formatParser = parseAsStringLiteral(FORMATS.map((format) => format.id)).withDefault('pdf');
+
+function OptionCard({
+  id,
+  value,
+  title,
+  description
+}: {
+  id: string;
+  value: string;
+  title: React.ReactNode;
+  description: string;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className='has-data-checked:border-primary has-data-checked:bg-primary/5 flex cursor-pointer items-start gap-3 rounded-lg border p-3'
+    >
+      <RadioGroupItem id={id} value={value} className='mt-0.5' />
+      <span className='flex min-w-0 flex-col gap-0.5'>
+        <span className='flex flex-wrap items-center gap-2 text-sm font-medium'>{title}</span>
+        <span className='text-muted-foreground text-xs'>{description}</span>
+      </span>
+    </label>
+  );
+}
 
 export function CvExport() {
   const groupId = useId();
@@ -60,13 +93,7 @@ export function CvExport() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [markdown, setMarkdown] = useState<CVMarkdownOut | null>(null);
-  const formatParam = useSearchParams()?.get('format') ?? null;
-  const [format, setFormat] = useState<ExportFormat>(() => parseFormat(formatParam));
-  const [seenFormatParam, setSeenFormatParam] = useState(formatParam);
-  if (formatParam !== seenFormatParam) {
-    setSeenFormatParam(formatParam);
-    setFormat(parseFormat(formatParam));
-  }
+  const [format, setFormat] = useQueryState('format', formatParser);
   const [draft, setDraft] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -216,274 +243,279 @@ export function CvExport() {
 
   const autoStartedRef = useRef(false);
   useEffect(() => {
-    if (templates.isPending || autoStartedRef.current) return;
+    if (format !== 'pdf' || templates.isPending || autoStartedRef.current) return;
     autoStartedRef.current = true;
     void buildPreview(selectedId);
   });
 
-  if (templates.isPending) {
-    return (
-      <div className='grid gap-4 lg:grid-cols-[22rem_1fr]' role='status' aria-label='Loading'>
-        <Skeleton className='h-72 rounded-xl' />
-        <Skeleton className='h-[70svh] rounded-xl' />
-      </div>
-    );
-  }
-
-  return (
-    <div className='flex flex-col gap-4'>
-      <Tabs value={format} className='gap-4'>
-        <TabsContent value='pdf'>
-          <div className='grid items-start gap-4 lg:grid-cols-[22rem_1fr]'>
-            <div className='flex flex-col gap-4'>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Template</CardTitle>
-                  <CardDescription>
-                    Each template lays out the same CV differently. Only the PDF uses them.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className='flex flex-col gap-4'>
-                  <RadioGroup
-                    aria-label='Template'
-                    value={selectedId}
-                    onValueChange={(value) => pickTemplate(String(value))}
-                  >
-                    {options.map((template) => (
-                      <label
-                        key={template.id}
-                        htmlFor={`${groupId}-${template.id}`}
-                        className='has-data-checked:border-primary has-data-checked:bg-primary/5 flex cursor-pointer items-start gap-3 rounded-lg border p-3'
-                      >
-                        <RadioGroupItem
-                          id={`${groupId}-${template.id}`}
-                          value={template.id}
-                          className='mt-0.5'
-                        />
-                        <span className='flex min-w-0 flex-col gap-0.5'>
-                          <span className='flex flex-wrap items-center gap-2 text-sm font-medium'>
-                            {template.name}
-                            {template.id === defaultId && (
-                              <Badge variant='secondary'>Default</Badge>
-                            )}
-                          </span>
-                          <span className='text-muted-foreground text-xs'>
-                            {template.description}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </RadioGroup>
-                  {templates.isError && (
-                    <Alert variant='destructive'>
-                      <Icons.alertCircle />
-                      <AlertTitle>Could not load the other templates</AlertTitle>
-                      <AlertDescription>
-                        <p>{errorMessage(templates.error)}</p>
-                        <p>The Basic CV can still be downloaded.</p>
-                        <div className='mt-3'>
-                          <Button
-                            size='sm'
-                            variant='outline'
-                            onClick={() => void templates.refetch()}
-                          >
-                            <Icons.refresh />
-                            Try again
-                          </Button>
-                        </div>
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                  <div className='flex flex-wrap gap-2'>
-                    <LoadingButton
-                      className='flex-1'
-                      loading={generate.isPending}
-                      onClick={() => void download(selectedId)}
-                    >
-                      <Icons.download />
-                      Download PDF
-                    </LoadingButton>
-                    {!templates.isError && selectedId !== defaultId && (
-                      <LoadingButton
-                        variant='outline'
-                        aria-label={`Set ${selectedOption?.name ?? 'this template'} as default`}
-                        loading={setDefault.isPending}
-                        onClick={() =>
-                          setDefault.mutate({
-                            data: { template_id: selectedId }
-                          })
-                        }
-                      >
-                        <Icons.check />
-                        Set as default
-                      </LoadingButton>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card className='min-w-0'>
-              <CardContent>
-                {preview ? (
-                  <div className='flex flex-col gap-2'>
-                    <div className='relative'>
-                      <object
-                        data={preview.url}
-                        type='application/pdf'
-                        aria-label='CV preview'
-                        className='bg-muted h-[70svh] w-full rounded-lg border'
-                      >
-                        <p className='text-muted-foreground p-4 text-sm'>
-                          This browser cannot show PDFs inline. Use the link below or download the
-                          file.
-                        </p>
-                      </object>
-                      {generate.isPending && (
-                        <div
-                          role='status'
-                          aria-label='Generating preview'
-                          className='bg-background/70 absolute inset-0 flex items-center justify-center rounded-lg'
-                        >
-                          <Spinner className='size-6' />
-                        </div>
-                      )}
-                    </div>
-                    <div className='flex flex-wrap items-center justify-between gap-2'>
-                      <a
-                        href={preview.url}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        className='text-primary text-sm underline-offset-4 hover:underline'
-                      >
-                        Preview not showing? Open the PDF in a new tab
-                      </a>
-                      <LoadingButton
-                        size='sm'
-                        variant='outline'
-                        loading={generate.isPending}
-                        onClick={() => void buildPreview(selectedId)}
-                      >
-                        <Icons.refresh />
-                        Refresh preview
-                      </LoadingButton>
-                    </div>
-                  </div>
-                ) : !generate.isError ? (
-                  <Skeleton
-                    role='status'
-                    aria-label='Generating preview'
-                    className='h-[70svh] w-full rounded-lg'
-                  />
-                ) : (
-                  <div className='text-muted-foreground flex h-64 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-center text-sm'>
-                    <Icons.fileTypePdf className='size-8' />
-                    Your CV preview will appear here.
-                    <Button onClick={() => void buildPreview(selectedId)}>
-                      <Icons.eye />
-                      Generate preview
-                    </Button>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        <TabsContent value='word'>
-          <Card className='max-w-xl'>
-            <CardHeader>
-              <CardTitle>Editable Word file</CardTitle>
-              <CardDescription>
-                The same CV as a .docx you can open in Word or Google Docs and adjust on your
-                computer. It does not use a template.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <LoadingButton loading={generateWord.isPending} onClick={() => generateWord.mutate()}>
-                <Icons.download />
-                Download Word
-              </LoadingButton>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value='markdown' className='flex flex-col gap-4'>
-          {markdown && (
-            <div className='flex flex-wrap items-center justify-between gap-2'>
-              {markdownEdited && (
-                <span className='text-muted-foreground text-xs'>Edited, not saved</span>
-              )}
-              <div className='ml-auto flex gap-2'>
-                <Button size='sm' onClick={downloadMarkdown}>
-                  <Icons.download />
-                  Download .md
+  const templateSection = (
+    <Card>
+      <CardHeader>
+        <CardTitle>Template</CardTitle>
+        <CardDescription>Each one lays out the same CV differently.</CardDescription>
+      </CardHeader>
+      <CardContent className='flex flex-col gap-4'>
+        {templates.isPending ? (
+          <Skeleton role='status' aria-label='Loading templates' className='h-32 rounded-lg' />
+        ) : (
+          <RadioGroup
+            aria-label='Template'
+            value={selectedId}
+            onValueChange={(value) => pickTemplate(String(value))}
+          >
+            {options.map((template) => (
+              <OptionCard
+                key={template.id}
+                id={`${groupId}-${template.id}`}
+                value={template.id}
+                title={
+                  <>
+                    {template.name}
+                    {template.id === defaultId && <Badge variant='secondary'>Default</Badge>}
+                  </>
+                }
+                description={template.description}
+              />
+            ))}
+          </RadioGroup>
+        )}
+        {templates.isError && (
+          <Alert variant='destructive'>
+            <Icons.alertCircle />
+            <AlertTitle>Could not load the other templates</AlertTitle>
+            <AlertDescription>
+              <p>{errorMessage(templates.error)}</p>
+              <p>The Basic CV can still be downloaded.</p>
+              <div className='mt-3'>
+                <Button size='sm' variant='outline' onClick={() => void templates.refetch()}>
+                  <Icons.refresh />
+                  Try again
                 </Button>
               </div>
-            </div>
-          )}
-          {markdown ? (
-            <div className='grid gap-4 lg:grid-cols-2'>
-              <Card className='relative min-w-0 overflow-hidden py-0'>
-                <Textarea
-                  ref={editorRef}
-                  aria-label='Markdown editor'
-                  onScroll={(event) => syncScroll(event.currentTarget, previewRef.current)}
-                  spellCheck={false}
-                  value={markdownText}
-                  onChange={(event) => setDraft(event.target.value)}
-                  className='field-sizing-fixed h-[40svh] lg:h-[70svh] resize-none border-0 p-8 font-mono text-xs focus-visible:ring-0'
-                />
-                <div className='absolute top-2 right-4 flex gap-1'>
-                  {markdownEdited && (
-                    <Button
-                      size='icon-sm'
-                      variant='ghost'
-                      aria-label='Restore'
-                      title='Restore'
-                      onClick={() => setDraft(null)}
-                    >
-                      <Icons.refresh />
-                    </Button>
-                  )}
-                  <Button
-                    size='icon-sm'
-                    variant='ghost'
-                    aria-label={copied ? 'Copied' : 'Copy'}
-                    title={copied ? 'Copied' : 'Copy'}
-                    onClick={() => void copyMarkdown()}
-                  >
-                    {copied ? <Icons.check /> : <Icons.copy />}
-                  </Button>
-                </div>
-              </Card>
-              <div
-                ref={previewRef}
-                aria-label='Markdown preview'
-                onScroll={(event) => syncScroll(event.currentTarget, editorRef.current)}
-                className='prose prose-sm dark:prose-invert h-[40svh] lg:h-[70svh] min-w-0 max-w-none overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-8'
-              >
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{markdownText}</ReactMarkdown>
-              </div>
-            </div>
-          ) : generateMarkdown.isError ? (
-            <div className='text-muted-foreground flex h-64 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-center text-sm'>
-              <Icons.fileTypeMd className='size-8' />
-              Could not load the Markdown.
-              <Button onClick={() => generateMarkdown.mutate()}>
-                <Icons.refresh />
-                Try again
-              </Button>
-            </div>
-          ) : (
-            <Skeleton
+            </AlertDescription>
+          </Alert>
+        )}
+        {templates.data && selectedId !== defaultId && (
+          <LoadingButton
+            variant='outline'
+            aria-label={`Set ${selectedOption?.name ?? 'this template'} as default`}
+            loading={setDefault.isPending}
+            onClick={() => setDefault.mutate({ data: { template_id: selectedId } })}
+          >
+            <Icons.check />
+            Set as default
+          </LoadingButton>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  const downloadButton = {
+    pdf: (
+      <LoadingButton
+        size='lg'
+        disabled={templates.isPending}
+        loading={generate.isPending}
+        onClick={() => void download(selectedId)}
+      >
+        <Icons.download />
+        Download PDF
+      </LoadingButton>
+    ),
+    word: (
+      <LoadingButton
+        size='lg'
+        loading={generateWord.isPending}
+        onClick={() => generateWord.mutate()}
+      >
+        <Icons.download />
+        Download Word
+      </LoadingButton>
+    ),
+    markdown: (
+      <Button size='lg' disabled={!markdown} onClick={downloadMarkdown}>
+        <Icons.download />
+        Download Markdown
+      </Button>
+    )
+  }[format];
+
+  const pdfPreview = preview ? (
+    <Card className='min-w-0'>
+      <CardContent className='flex flex-col gap-2'>
+        <div className='relative hidden md:block'>
+          <object
+            data={preview.url}
+            type='application/pdf'
+            aria-label='CV preview'
+            className='bg-muted h-[75svh] w-full rounded-lg border'
+          >
+            <p className='text-muted-foreground p-4 text-sm'>
+              This browser cannot show PDFs inline. Use the link below or download the file.
+            </p>
+          </object>
+          {generate.isPending && (
+            <div
               role='status'
-              aria-label='Generating Markdown'
-              className='h-[40svh] lg:h-[70svh] w-full rounded-lg'
-            />
+              aria-label='Generating preview'
+              className='bg-background/70 absolute inset-0 flex items-center justify-center rounded-lg'
+            >
+              <Spinner className='size-6' />
+            </div>
           )}
-        </TabsContent>
-      </Tabs>
+        </div>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <a
+            href={preview.url}
+            target='_blank'
+            rel='noopener noreferrer'
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'max-md:w-full')}
+          >
+            <Icons.eye />
+            Open preview in a new tab
+          </a>
+          <LoadingButton
+            size='sm'
+            variant='ghost'
+            className='max-md:hidden'
+            loading={generate.isPending}
+            onClick={() => void buildPreview(selectedId)}
+          >
+            <Icons.refresh />
+            Refresh preview
+          </LoadingButton>
+        </div>
+      </CardContent>
+    </Card>
+  ) : !generate.isError ? (
+    <Skeleton
+      role='status'
+      aria-label='Generating preview'
+      className='h-24 w-full rounded-xl md:h-[75svh]'
+    />
+  ) : (
+    <div className='text-muted-foreground flex h-64 flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center text-sm'>
+      <Icons.fileTypePdf className='size-8' />
+      Your CV preview will appear here.
+      <Button onClick={() => void buildPreview(selectedId)}>
+        <Icons.eye />
+        Generate preview
+      </Button>
+    </div>
+  );
+
+  const wordPreview = (
+    <div className='text-muted-foreground flex min-h-64 flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-6 text-center text-sm md:min-h-[50svh]'>
+      <Icons.fileTypeDoc className='size-8' />
+      <p className='text-foreground font-medium'>Word files have no preview here</p>
+      <p className='max-w-md'>
+        You get this same CV as a .docx file, without a template. Open it in Word or Google Docs to
+        change anything you want.
+      </p>
+    </div>
+  );
+
+  const markdownPreview = markdown ? (
+    <div className='grid gap-4 xl:grid-cols-2'>
+      <Card className='relative min-w-0 overflow-hidden py-0'>
+        <Textarea
+          ref={editorRef}
+          aria-label='Markdown editor'
+          onScroll={(event) => syncScroll(event.currentTarget, previewRef.current)}
+          spellCheck={false}
+          value={markdownText}
+          onChange={(event) => setDraft(event.target.value)}
+          className='field-sizing-fixed h-[40svh] xl:h-[75svh] resize-none border-0 p-8 font-mono text-xs focus-visible:ring-0'
+        />
+        <div className='absolute top-2 right-4 flex items-center gap-1'>
+          {markdownEdited && (
+            <span className='text-muted-foreground text-xs'>Edited, not saved</span>
+          )}
+          {markdownEdited && (
+            <Button
+              size='icon-sm'
+              variant='ghost'
+              aria-label='Restore'
+              title='Restore'
+              onClick={() => setDraft(null)}
+            >
+              <Icons.refresh />
+            </Button>
+          )}
+          <Button
+            size='icon-sm'
+            variant='ghost'
+            aria-label={copied ? 'Copied' : 'Copy'}
+            title={copied ? 'Copied' : 'Copy'}
+            onClick={() => void copyMarkdown()}
+          >
+            {copied ? <Icons.check /> : <Icons.copy />}
+          </Button>
+        </div>
+      </Card>
+      <div
+        ref={previewRef}
+        aria-label='Markdown preview'
+        onScroll={(event) => syncScroll(event.currentTarget, editorRef.current)}
+        className='prose prose-sm dark:prose-invert h-[40svh] xl:h-[75svh] min-w-0 max-w-none overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-8'
+      >
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>{markdownText}</ReactMarkdown>
+      </div>
+    </div>
+  ) : generateMarkdown.isError ? (
+    <div className='text-muted-foreground flex h-64 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-center text-sm'>
+      <Icons.fileTypeMd className='size-8' />
+      Could not load the Markdown.
+      <Button onClick={() => generateMarkdown.mutate()}>
+        <Icons.refresh />
+        Try again
+      </Button>
+    </div>
+  ) : (
+    <Skeleton
+      role='status'
+      aria-label='Generating Markdown'
+      className='h-[40svh] xl:h-[75svh] w-full rounded-lg'
+    />
+  );
+
+  return (
+    <div className='grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]'>
+      <div className='flex flex-col gap-4 lg:sticky lg:top-18'>
+        <Card>
+          <CardHeader>
+            <CardTitle>Format</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RadioGroup
+              aria-label='Format'
+              value={format}
+              onValueChange={(value) => void setFormat(value as ExportFormat)}
+            >
+              {FORMATS.map(({ id, name, use, icon: FormatIcon }) => (
+                <OptionCard
+                  key={id}
+                  id={`${groupId}-format-${id}`}
+                  value={id}
+                  title={
+                    <>
+                      <FormatIcon aria-hidden className='size-4' />
+                      {name}
+                      {id === 'pdf' && <Badge variant='secondary'>Recommended</Badge>}
+                    </>
+                  }
+                  description={use}
+                />
+              ))}
+            </RadioGroup>
+          </CardContent>
+        </Card>
+        {format === 'pdf' && templateSection}
+        {downloadButton}
+      </div>
+      <section aria-label='Preview' className='min-w-0'>
+        {{ pdf: pdfPreview, word: wordPreview, markdown: markdownPreview }[format]}
+      </section>
     </div>
   );
 }

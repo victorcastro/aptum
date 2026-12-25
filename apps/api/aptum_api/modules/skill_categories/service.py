@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,7 +21,7 @@ class SkillCategoryService:
     """The skill categories of the caller's selected profile (`profile_id`; None is their
     default). Another profile's category is 404."""
 
-    def __init__(self, db: Session, profile_id: int | None = None) -> None:
+    def __init__(self, db: Session, profile_id: UUID | None = None) -> None:
         self.db = db
         self.profile_id = profile_id
         self.repository = SkillCategoryRepository(db)
@@ -66,13 +68,13 @@ class SkillCategoryService:
             raise NotFoundError("CV not found")
         return profile
 
-    def _get(self, profile_id: int, category_id: int) -> SkillCategory:
+    def _get(self, profile_id: UUID, category_id: int) -> SkillCategory:
         category = self.repository.get_owned(profile_id, category_id)
         if category is None:
             raise NotFoundError("Skill category not found")
         return category
 
-    def _check_name(self, profile_id: int, name: str, category_id: int | None) -> str:
+    def _check_name(self, profile_id: UUID, name: str, category_id: int | None) -> str:
         """Clean name, or 400 without letters or digits, or 409 when another category of the
         profile has the same normalized name."""
         name = name.strip()

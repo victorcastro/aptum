@@ -15,7 +15,7 @@ export function useAccountName(): string {
   const { data: defaultName } = useQuery({
     queryKey: ['account-name', defaultId],
     queryFn: async ({ signal }) =>
-      fullName(await readMyProfile({ signal, headers: { [PROFILE_HEADER]: String(defaultId) } })),
+      fullName(await readMyProfile({ signal, headers: { [PROFILE_HEADER]: defaultId ?? '' } })),
     enabled: elsewhere && defaultId !== undefined
   });
 

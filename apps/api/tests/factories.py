@@ -7,6 +7,7 @@ import json
 from collections.abc import Iterable
 from datetime import date
 from types import SimpleNamespace
+from uuid import uuid4
 
 from aptum_api.common.enums import UserRole
 from aptum_api.common.utils import normalize_name, slugify
@@ -149,7 +150,7 @@ def base_profile(**fields) -> Profile:
             {"kind": "github", "label": "GitHub", "url": "https://github.com/example-alex", "visible": True},
         ],
     }
-    profile = Profile(id=next(_ids), user_id=next(_ids), name="Main", is_default=True, **{**defaults, **fields})
+    profile = Profile(id=uuid4(), user_id=next(_ids), name="Main", is_default=True, **{**defaults, **fields})
     profile.experiences = [
         experience(
             "AI Engineer",

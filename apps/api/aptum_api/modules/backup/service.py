@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from importlib.metadata import version
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
@@ -58,7 +58,7 @@ class BackupService:
         self.skills = SkillRepository(db)
         self.users = UserRepository(db)
 
-    def export(self, user_id: int, profile_ids: list[int]) -> BackupFile:
+    def export(self, user_id: int, profile_ids: list[UUID]) -> BackupFile:
         profiles = self.repository.list_by_user(user_id)
         if set(profile_ids) - {profile.id for profile in profiles}:
             raise NotFoundError("CV not found")
@@ -131,7 +131,7 @@ class BackupService:
             raise AptumError("The backup has values that cannot be saved") from exc
         return self.repository.list_by_user(user.id)
 
-    def _targets(self, user_id: int, choices: list[RestoreChoice], profiles: dict[int, Profile]) -> list[Profile]:
+    def _targets(self, user_id: int, choices: list[RestoreChoice], profiles: dict[UUID, Profile]) -> list[Profile]:
         """The profile each choice writes on, with an empty CV and its final name. Replaced profiles keep
         their id and stay the default. They get a temporary name first, so they can swap names."""
         targets = []

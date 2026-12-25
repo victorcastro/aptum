@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { bindProfile, getBoundProfile } from '@/lib/profile/profile-binding';
 import type { AccountMessage } from '../lib/session-client';
 import { SessionSync } from './session-sync';
+import { cvId } from '@/test/fixtures';
 
 const channel = vi.hoisted(() => ({
   send: (_message: AccountMessage): void => undefined
@@ -21,7 +22,7 @@ vi.mock('../lib/session-client', () => ({
 it('forgets the profile when another tab signs out', () => {
   const assign = vi.fn();
   vi.stubGlobal('location', { ...window.location, assign });
-  bindProfile(4);
+  bindProfile(cvId(4));
   render(<SessionSync />);
 
   channel.send({ type: 'signed-out' });

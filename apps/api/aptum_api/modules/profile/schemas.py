@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Annotated, ClassVar
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import (
     AfterValidator,
@@ -445,7 +446,7 @@ class ProfileSummary(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: UUID
     name: str
     is_default: bool
     headline: str | None
@@ -454,7 +455,7 @@ class ProfileSummary(BaseModel):
 
 class ProfileCreate(BaseModel):
     name: ProfileName
-    source_profile_id: int | None = Field(
+    source_profile_id: UUID | None = Field(
         default=None, description="Copy the whole CV of this profile of the caller. Omitted or null: start empty."
     )
 
@@ -466,7 +467,7 @@ class ProfileRename(BaseModel):
 class ProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: UUID
     user_id: int
     name: str
     is_default: bool

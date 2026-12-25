@@ -23,7 +23,6 @@ import {
   useSidebar
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { navGroups } from '@/config/nav-config';
 import { useAdminNavGroups } from '@/features/admin/hooks/use-admin-nav';
 import { AccountAvatar, AccountText } from '@/features/auth/components/account-identity';
 import { CurrentAccountHeader } from '@/features/auth/components/account-menu-header';
@@ -44,6 +43,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { NavGroup } from '@/types';
 import { findActiveNavItem } from '@/lib/active-nav-item';
 import { HOME_PATH } from '@/lib/auth/constants';
+import { AptumIcon } from '@/components/brand';
 import { Icons } from '../icons';
 import { ThemeModeItem } from '../themes/theme-mode-item';
 
@@ -113,9 +113,7 @@ export default function AppSidebar({ installationName }: { installationName: str
               size='lg'
               render={<Link href={HOME_PATH} aria-label={installationName} />}
             >
-              <div className='bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg'>
-                <Icons.post className='size-4' />
-              </div>
+              <AptumIcon className='size-8!' />
               <div className='grid flex-1 text-left text-sm leading-tight'>
                 <span className='truncate font-semibold'>{installationName}</span>
                 <span className='truncate text-xs'>CV builder</span>
@@ -126,14 +124,6 @@ export default function AppSidebar({ installationName }: { installationName: str
       </SidebarHeader>
       <SidebarContent className='overflow-x-hidden'>
         <ProfileNavGroup />
-        {navGroups.map((group) => (
-          <NavGroupMenu
-            key={group.label}
-            group={group}
-            pathname={pathname}
-            onNavigate={() => setOpenMobile(false)}
-          />
-        ))}
         {adminGroups.length > 0 && (
           <div className='mt-auto shrink-0 pt-6'>
             {adminGroups.map((group) => (

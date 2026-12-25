@@ -3,6 +3,7 @@
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
+from uuid import UUID, uuid4
 
 from aptum_api.common.constants import MAX_PROFILES_PER_USER
 from aptum_api.common.utils import normalize_name
@@ -19,12 +20,12 @@ NAME_MAX_LENGTH = 60
 class Suggestion:
     action: Literal["add", "replace", "skip"]
     name: str
-    profile_id: int | None = None
+    profile_id: UUID | None = None
 
 
 @dataclass
 class _FinalProfile:
-    id: int
+    id: UUID
     name: str
     is_default: bool = False
 
@@ -46,10 +47,10 @@ def check_choices(
         raise ForbiddenError(f"Missing permission: {Permission.profile_manage_multiple.value}")
 
     final = [_FinalProfile(profile.id, profile.name) for profile in profiles if profile.id not in replaced]
-    for position, choice in enumerate(choices, start=1):
+    for choice in choices:
         profile_policy.check_can_add(len(final))
         profile_policy.check_name(choice.name, final)
-        final.append(_FinalProfile(-position, choice.name))
+        final.append(_FinalProfile(uuid4(), choice.name))
 
 
 def free_name(name: str, taken: Iterable[str]) -> str:

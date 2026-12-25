@@ -12,6 +12,7 @@ import {
   changePasswordPath,
   unavailablePath
 } from '@/lib/auth/constants';
+import { cvIdFromPath } from '@/lib/profile/paths';
 import { bindProfile, resetProfileBinding } from '@/lib/profile/profile-binding';
 import { getQueryClient } from '@/lib/query-client';
 import { parseRetryAfter } from '@/lib/wait-time';
@@ -206,18 +207,22 @@ function currentDashboardPath(): string {
   return inDashboard ? `${pathname}${search}` : HOME_PATH;
 }
 
+function pathOutsideCv(): string {
+  return cvIdFromPath(window.location.pathname) === null ? currentDashboardPath() : HOME_PATH;
+}
+
 export function reloadForAccountChange(notice: string): void {
   resetAccountBinding();
   resetProfileBinding();
   getQueryClient().clear();
   leaveNotice(notice);
-  window.location.assign(currentDashboardPath());
+  window.location.assign(pathOutsideCv());
 }
 
 export function reloadForProfileChange(
-  profileId: number | null,
+  profileId: string | null,
   notice: string,
-  path = currentDashboardPath()
+  path = profileId === null ? pathOutsideCv() : currentDashboardPath()
 ): void {
   if (profileId === null) resetProfileBinding();
   else bindProfile(profileId);

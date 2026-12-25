@@ -6,7 +6,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import type { BackupProfilePreview, ProfileSummary } from '@/lib/api/generated/models';
-import { retarget, type Choice, type Target } from '../lib/restore-plan';
+import { retarget, type Choice } from '../lib/restore-plan';
 
 const PROFILE_NAME_MAX_LENGTH = 60;
 
@@ -23,10 +23,6 @@ function summary(preview: BackupProfilePreview): string {
     .filter(([count]) => count > 0)
     .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
   return parts.length > 0 ? parts.join(', ') : 'Empty CV';
-}
-
-function toTarget(value: string): Target {
-  return value === 'add' || value === 'skip' ? value : Number(value);
 }
 
 interface RestoreProfileItemProps {
@@ -60,8 +56,8 @@ export function RestoreProfileItem({
         <NativeSelect
           id={`${id}-action`}
           className='w-full'
-          value={String(choice.target)}
-          onChange={(event) => onChange(retarget(preview, toTarget(event.target.value)))}
+          value={choice.target}
+          onChange={(event) => onChange(retarget(preview, event.target.value))}
         >
           {canAdd && <NativeSelectOption value='add'>Add as a new CV</NativeSelectOption>}
           {profiles.map((profile) => (

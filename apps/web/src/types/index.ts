@@ -11,7 +11,6 @@ export interface NavItem {
   label?: string;
   description?: string;
   isActive?: boolean;
-  primary?: boolean;
   items?: NavItem[];
   permissions?: readonly Permission[];
 }

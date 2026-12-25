@@ -49,8 +49,8 @@ describe('proxy once installed', () => {
   });
 
   it('sends a visitor to login with the way back', async () => {
-    expect(await destination('/dashboard/export?format=word')).toBe(
-      '/login?next=%2Fdashboard%2Fexport%3Fformat%3Dword'
+    expect(await destination('/dashboard/settings?format=word')).toBe(
+      '/login?next=%2Fdashboard%2Fsettings%3Fformat%3Dword'
     );
   });
 
@@ -110,8 +110,8 @@ describe('proxy when the installation cannot be checked', () => {
     stubFetch({ [`GET ${TEST_API_URL}/setup/status`]: answer });
     expect(await destination('/login')).toBe('/unavailable?next=%2Flogin');
     expect(await destination('/setup')).toBe('/unavailable?next=%2Fsetup');
-    expect(await destination('/dashboard/export?format=word', { signedIn: true })).toBe(
-      '/unavailable?next=%2Fdashboard%2Fexport%3Fformat%3Dword'
+    expect(await destination('/dashboard/settings?format=word', { signedIn: true })).toBe(
+      '/unavailable?next=%2Fdashboard%2Fsettings%3Fformat%3Dword'
     );
     expect(await destination('/unavailable?next=%2Flogin')).toBeNull();
   });

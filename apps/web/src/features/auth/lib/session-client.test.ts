@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { bindAccount, getBoundAccount, resetAccountBinding } from '@/lib/auth/account-binding';
+import { cvExportPath } from '@/lib/profile/paths';
 import { bindProfile, getBoundProfile } from '@/lib/profile/profile-binding';
 import { json, stubFetch } from '@/test/utils';
+import { cvId } from '@/test/fixtures';
 
 vi.unmock('@/features/auth/lib/session-client');
 
@@ -42,7 +44,7 @@ describe('session client', () => {
   afterEach(() => resetAccountBinding());
 
   it('signs in, binds the tab and forgets the previous profile', async () => {
-    bindProfile(4);
+    bindProfile(cvId(4));
     const otherTab = new BroadcastChannel('aptum-account');
     const announced = new Promise((resolve) =>
       otherTab.addEventListener('message', (event: MessageEvent) => resolve(event.data))
@@ -109,7 +111,7 @@ describe('session client', () => {
       'DELETE /api/auth/session': () => new Response(null, { status: 204 })
     });
     bindAccount(7);
-    bindProfile(4);
+    bindProfile(cvId(4));
 
     await Promise.all([endSession('expired'), endSession('expired')]);
 
@@ -120,10 +122,10 @@ describe('session client', () => {
   });
 
   it('comes back to the same page after a forced password change', () => {
-    showPage('/dashboard/export', '?format=word');
+    showPage('/dashboard/settings', '?format=word');
     leaveForPasswordChange();
     expect(assign).toHaveBeenCalledWith(
-      '/change-password?next=%2Fdashboard%2Fexport%3Fformat%3Dword'
+      '/change-password?next=%2Fdashboard%2Fsettings%3Fformat%3Dword'
     );
 
     assign.mockClear();
@@ -140,7 +142,7 @@ describe('session client', () => {
 
   it('reloads for another account on the page it was showing', () => {
     showPage('/dashboard/skills', '?tab=2');
-    bindProfile(4);
+    bindProfile(cvId(4));
 
     reloadForAccountChange('The active account changed in another tab.');
 
@@ -150,15 +152,28 @@ describe('session client', () => {
 
   it('changes profile with a reload that keeps the page and the account', () => {
     bindAccount(7);
-    reloadForProfileChange(5, 'Switched to Backend');
+    reloadForProfileChange(cvId(5), 'Switched to Backend');
 
-    expect(getBoundProfile()).toBe(5);
+    expect(getBoundProfile()).toBe(cvId(5));
     expect(getBoundAccount()).toBe(7);
     expect(assign).toHaveBeenCalledOnce();
     expect(window.sessionStorage.getItem('aptum_account_notice')).toBe('Switched to Backend');
 
     reloadForProfileChange(null, 'Gone');
     expect(getBoundProfile()).toBeNull();
+  });
+
+  it('leaves the address of a CV that is not available', () => {
+    showPage(cvExportPath(cvId(5)), '?format=word');
+    reloadForProfileChange(null, 'Gone');
+    expect(assign).toHaveBeenLastCalledWith('/dashboard/cv');
+
+    reloadForAccountChange('Other account');
+    expect(assign).toHaveBeenLastCalledWith('/dashboard/cv');
+
+    showPage('/dashboard/cvs');
+    reloadForProfileChange(null, 'Deleted');
+    expect(assign).toHaveBeenLastCalledWith('/dashboard/cvs');
   });
 
   it.each([

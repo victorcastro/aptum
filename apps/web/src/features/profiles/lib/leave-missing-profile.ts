@@ -13,7 +13,7 @@ function dismissRepeated(message: string): void {
 }
 
 export function leaveMissingProfile(message: string): void {
-  const leave = () => reloadForProfileChange(null, message);
+  const leave = () => reloadForProfileChange(null, `${message}\nThis is your default CV.`);
   if (!hasUnsavedChanges()) {
     leave();
     return;

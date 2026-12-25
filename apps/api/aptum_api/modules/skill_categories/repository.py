@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -10,7 +12,7 @@ class SkillCategoryRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def list_for(self, profile_id: int) -> list[SkillCategory]:
+    def list_for(self, profile_id: UUID) -> list[SkillCategory]:
         return (
             self.db.query(SkillCategory)
             .filter(SkillCategory.profile_id == profile_id)
@@ -18,20 +20,20 @@ class SkillCategoryRepository:
             .all()
         )
 
-    def get_owned(self, profile_id: int, category_id: int) -> SkillCategory | None:
+    def get_owned(self, profile_id: UUID, category_id: int) -> SkillCategory | None:
         return (
             self.db.query(SkillCategory)
             .filter(SkillCategory.profile_id == profile_id, SkillCategory.id == category_id)
             .first()
         )
 
-    def next_position(self, profile_id: int) -> int:
+    def next_position(self, profile_id: UUID) -> int:
         current = self.db.scalar(
             select(func.max(SkillCategory.position)).where(SkillCategory.profile_id == profile_id)
         )
         return (current or 0) + 1
 
-    def create(self, profile_id: int, name: str, position: int) -> SkillCategory:
+    def create(self, profile_id: UUID, name: str, position: int) -> SkillCategory:
         """No commit. Flushes, so a name clash raises IntegrityError here."""
         category = SkillCategory(profile_id=profile_id, name=name, position=position)
         self.db.add(category)

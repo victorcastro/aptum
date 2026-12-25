@@ -44,12 +44,12 @@ beforeEach(() => {
 
 it('goes to the page the user came from', async () => {
   answer(false);
-  await submit('next=%2Fdashboard%2Fexport');
+  await submit('next=%2Fdashboard%2Fsettings');
   expect(signIn).toHaveBeenCalledWith({
     email: 'jane@example.com',
     password: 'correct horse battery'
   });
-  expect(assign).toHaveBeenCalledWith('/dashboard/export');
+  expect(assign).toHaveBeenCalledWith('/dashboard/settings');
 });
 
 it('ignores a destination on another site', async () => {
@@ -60,8 +60,8 @@ it('ignores a destination on another site', async () => {
 
 it('asks for a new password first when it is required', async () => {
   answer(true);
-  await submit('next=%2Fdashboard%2Fexport');
-  expect(assign).toHaveBeenCalledWith('/change-password?next=%2Fdashboard%2Fexport');
+  await submit('next=%2Fdashboard%2Fsettings');
+  expect(assign).toHaveBeenCalledWith('/change-password?next=%2Fdashboard%2Fsettings');
 });
 
 it.each([

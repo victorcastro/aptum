@@ -5,7 +5,11 @@ import type {
 } from '@/lib/api/generated/models';
 import { MAX_PROFILES } from '@/lib/profile/constants';
 
-export type Target = 'add' | 'skip' | number;
+export type Target = string;
+
+export function replacesCv(target: Target): boolean {
+  return target !== 'add' && target !== 'skip';
+}
 
 export interface Choice {
   target: Target;
@@ -23,7 +27,7 @@ export function suggestedChoice(preview: BackupProfilePreview): Choice {
 }
 
 export function retarget(preview: BackupProfilePreview, target: Target): Choice {
-  return { target, name: typeof target === 'number' ? preview.name : preview.suggested_name };
+  return { target, name: replacesCv(target) ? preview.name : preview.suggested_name };
 }
 
 export function finalCount(choices: Choice[], profiles: ProfileSummary[]): number {
@@ -42,7 +46,7 @@ export function choiceErrors(
   const kept = profiles.filter((profile) => !targets.includes(profile.id));
   return choices.map((choice, index) => {
     if (choice.target === 'skip') return undefined;
-    if (typeof choice.target === 'number' && targets.indexOf(choice.target) !== index) {
+    if (replacesCv(choice.target) && targets.indexOf(choice.target) !== index) {
       return 'Another CV of the backup already replaces this one';
     }
     const name = comparable(choice.name);

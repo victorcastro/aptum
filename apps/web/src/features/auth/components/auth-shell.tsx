@@ -1,12 +1,14 @@
-import { Icons } from '@/components/icons';
+import { AptumIcon, AptumLogo } from '@/components/brand';
 import { ThemeModeToggle } from '@/components/themes/theme-mode-toggle';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
+const DEFAULT_BRAND = 'Aptum';
+
 export function AuthShell({
   title,
   description,
-  brand = 'Aptum',
+  brand = DEFAULT_BRAND,
   wide = false,
   children
 }: {
@@ -21,12 +23,14 @@ export function AuthShell({
       <div className='absolute top-4 right-4'>
         <ThemeModeToggle />
       </div>
-      <div className='flex max-w-full items-center gap-2 text-lg font-semibold'>
-        <div className='bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg'>
-          <Icons.post className='size-4' />
+      {brand === DEFAULT_BRAND ? (
+        <AptumLogo className='h-10' />
+      ) : (
+        <div className='flex max-w-full items-center gap-2 text-lg font-semibold'>
+          <AptumIcon className='h-9' />
+          <span className='truncate'>{brand}</span>
         </div>
-        <span className='truncate'>{brand}</span>
-      </div>
+      )}
       <Card className={cn('w-full', wide ? 'max-w-xl' : 'max-w-sm')}>
         <CardHeader>
           <CardTitle className='text-xl' role='heading' aria-level={1}>

@@ -71,3 +71,25 @@ it('keeps the error, the status and Retry-After', async () => {
   expect(response.headers.get('retry-after')).toBe('30');
   expect(await response.json()).toEqual({ detail: 'Too many attempts' });
 });
+
+it('clears the session of an earlier installation once Aptum is installed', async () => {
+  stubFetch({
+    [`POST ${TEST_API_URL}/setup/install`]: () => json({ state: 'installed' }, 201)
+  });
+  const response = await call('POST', ['install'], { body: '{}' });
+  expect(response.status).toBe(201);
+  expect(response.cookies.get('aptum_session')).toMatchObject({ value: '', path: '/' });
+  expect(response.headers.get('set-cookie')).toContain('Expires=Thu, 01 Jan 1970');
+});
+
+it.each([
+  ['install', 409],
+  ['database', 200]
+])('keeps the session when %s answers %i', async (endpoint, status) => {
+  stubFetch({
+    [`POST ${TEST_API_URL}/setup/${endpoint}`]: () => json({}, status)
+  });
+  const response = await call('POST', [endpoint], { body: '{}' });
+  expect(response.status).toBe(status);
+  expect(response.headers.get('set-cookie')).toBeNull();
+});

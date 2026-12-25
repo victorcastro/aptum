@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 
 import { bindProfile } from '@/lib/profile/profile-binding';
-import { profileFixture } from '@/test/fixtures';
+import { cvId, profileFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { useAccountName } from './use-account-name';
 
@@ -30,7 +30,7 @@ function stub(defaultId: number) {
 }
 
 beforeEach(() => {
-  bindProfile(2);
+  bindProfile(cvId(2));
 });
 
 it('uses the open profile when it is the default', async () => {

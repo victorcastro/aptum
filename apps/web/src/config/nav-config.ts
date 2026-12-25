@@ -16,27 +16,6 @@ export const cvNavItem: NavItem = {
   shortcut: ['g', 'v']
 };
 
-export const navGroups: NavGroup[] = [
-  {
-    label: 'Exports',
-    items: [
-      { title: 'PDF', url: '/dashboard/export?format=pdf', icon: 'fileTypePdf' },
-      { title: 'Word', url: '/dashboard/export?format=word', icon: 'fileTypeDoc' },
-      { title: 'Markdown', url: '/dashboard/export?format=markdown', icon: 'fileTypeMd' }
-    ]
-  }
-];
-
-export const headerNavItems: NavItem[] = [
-  {
-    title: 'Export CV',
-    url: '/dashboard/export',
-    icon: 'fileTypePdf',
-    shortcut: ['g', 'o'],
-    primary: true
-  }
-];
-
 export const ADMIN_USERS_PATH = '/dashboard/admin/users';
 export const ADMIN_AUDIT_PATH = '/dashboard/admin/audit';
 export const ADMIN_CATALOG_PATH = '/dashboard/admin/catalog';

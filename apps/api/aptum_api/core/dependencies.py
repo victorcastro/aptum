@@ -1,6 +1,7 @@
 import logging
 import re
 from collections.abc import Generator
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -20,7 +21,7 @@ ACCOUNT_HEADER = "X-Aptum-Account"
 ACCOUNT_MISMATCH_DETAIL = "Account mismatch"
 PASSWORD_CHANGE_DETAIL = "Password change required"
 PROFILE_HEADER = "X-Aptum-Profile"
-MAX_ID = 2**31 - 1
+UUID_PATTERN = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 
 
 def check_expected_account(user_id: int, expected: str | None) -> None:
@@ -69,18 +70,18 @@ def get_current_user(user: User = Depends(get_signed_in_user)) -> User:
     return user
 
 
-def get_selected_profile_id(request: Request, _: User = Depends(get_current_user)) -> int | None:
+def get_selected_profile_id(request: Request, _: User = Depends(get_current_user)) -> UUID | None:
     """The profile the client works on, from `X-Aptum-Profile`; None means the default one.
     Only parsed here: the services check that the caller owns it. A malformed value is an error,
     never the default profile, so a client bug cannot edit the wrong CV."""
     value = request.headers.get(PROFILE_HEADER)
     if value is None:
         return None
-    if not re.fullmatch(r"[0-9]{1,10}", value.strip()) or int(value) > MAX_ID:
+    if not UUID_PATTERN.fullmatch(value.strip()):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{PROFILE_HEADER} must be a CV id"
         )
-    return int(value)
+    return UUID(value.strip())
 
 
 def get_embedding_client() -> EmbeddingClient:

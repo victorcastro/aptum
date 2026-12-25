@@ -41,3 +41,16 @@ it.each([
   expect(response.status).toBe(404);
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it('keeps the browser from reusing the answer of another CV', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('{}'))
+  );
+
+  const response = await GET(new NextRequest('http://localhost/api/proxy/profile/me'), {
+    params: Promise.resolve({ path: ['profile', 'me'] })
+  });
+
+  expect(response.headers.get('cache-control')).toBe('no-store');
+});

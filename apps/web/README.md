@@ -53,7 +53,11 @@ CI and the Docker image generate their own. If a change in the API breaks the we
 - `/api/auth/session` signs in and keeps the API token in an httpOnly cookie. Browser JavaScript never sees it.
 - The browser calls `/api/proxy/*`, which adds the token and forwards the request to the API.
 - `src/proxy.ts` sets the Content-Security-Policy and redirects: to `/setup` until Aptum is installed, to `/login` without a session, and to `/unavailable` when the API or its database does not answer.
-- `/api/setup/*` forwards only the setup endpoints.
+- `/api/setup/*` forwards only the setup endpoints. A finished installation clears the session cookie that an earlier one may have left.
+
+## CV addresses
+
+A CV lives at `/dashboard/cv/<id>` and its export page at `/dashboard/cv/<id>/export?format=word`. The ID in the address decides which CV the tab works on, and every request sends it as `X-Aptum-Profile`. `/dashboard/cv` opens the current CV, or the default one.
 
 ## Project structure
 

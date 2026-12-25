@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,28 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CVTemplateOut } from '@/lib/api/generated/models';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { CvExport } from './cv-export';
-
-const formatStore = vi.hoisted(() => ({
-  value: null as string | null,
-  listeners: new Set<() => void>()
-}));
-
-vi.mock('next/navigation', async () => {
-  const React = await import('react');
-  return {
-    useSearchParams: () => {
-      const value = React.useSyncExternalStore(
-        (listener) => {
-          formatStore.listeners.add(listener);
-          return () => formatStore.listeners.delete(listener);
-        },
-        () => formatStore.value,
-        () => formatStore.value
-      );
-      return new URLSearchParams(value ? `format=${value}` : '');
-    }
-  };
-});
 
 const templates: CVTemplateOut[] = [
   { id: 'basic', name: 'Basic', description: 'One column.', selected: true },
@@ -45,12 +23,10 @@ const pdf = (filename: string) =>
     }
   });
 
-const openTab = async (name: string) => {
-  await act(async () => {
-    formatStore.value = name.toLowerCase();
-    formatStore.listeners.forEach((listener) => listener());
-  });
-};
+const pickFormat = async (name: string) =>
+  userEvent.click(screen.getByRole('radio', { name: new RegExp(`^${name}`) }));
+const loadedTemplates = async () =>
+  within(await screen.findByRole('radiogroup', { name: 'Template' })).getAllByRole('radio');
 const radio = (name: RegExp) => screen.getByRole('radio', { name });
 const requested = (fetchMock: ReturnType<typeof stubFetch>) =>
   fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}`);
@@ -59,7 +35,6 @@ describe('CvExport', () => {
   let downloads: string[];
 
   beforeEach(() => {
-    formatStore.value = null;
     downloads = [];
     URL.createObjectURL = vi.fn(() => 'blob:test/1');
     URL.revokeObjectURL = vi.fn();
@@ -74,7 +49,7 @@ describe('CvExport', () => {
     stubFetch({ 'GET /api/proxy/cv/templates': () => json(templates) });
     renderWithQuery(<CvExport />);
 
-    const options = await screen.findAllByRole('radio');
+    const options = await loadedTemplates();
     expect(options[0].getAttribute('aria-labelledby')).toBe(
       radio(/^Basic/).getAttribute('aria-labelledby')
     );
@@ -88,7 +63,7 @@ describe('CvExport', () => {
     stubFetch({ 'GET /api/proxy/cv/templates': () => json(withDefault('software-engineer')) });
     renderWithQuery(<CvExport />);
 
-    await screen.findAllByRole('radio');
+    await loadedTemplates();
     expect(radio(/Software engineer/).getAttribute('aria-checked')).toBe('true');
     expect(radio(/^Basic/).getAttribute('aria-checked')).toBe('false');
   });
@@ -121,7 +96,7 @@ describe('CvExport', () => {
     renderWithQuery(<CvExport />);
 
     await userEvent.click(await screen.findByText('Software engineer'));
-    await openTab('Word');
+    await pickFormat('Word');
     await userEvent.click(screen.getByRole('button', { name: /Download Word/ }));
 
     await waitFor(() => expect(downloads).toEqual(['Jane_Example_CV.docx']));
@@ -137,8 +112,8 @@ describe('CvExport', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     renderWithQuery(<CvExport />);
 
-    await screen.findAllByRole('radio');
-    await openTab('Word');
+    await loadedTemplates();
+    await pickFormat('Word');
     await userEvent.click(screen.getByRole('button', { name: /Download Word/ }));
 
     await waitFor(() =>
@@ -157,8 +132,8 @@ describe('CvExport', () => {
       });
       renderWithQuery(<CvExport />);
 
-      await screen.findAllByRole('radio');
-      await openTab('Markdown');
+      await loadedTemplates();
+      await pickFormat('Markdown');
 
       const editor = (await screen.findByLabelText('Markdown editor')) as HTMLTextAreaElement;
       expect(editor.value).toBe(markdown.content);
@@ -178,8 +153,8 @@ describe('CvExport', () => {
       });
       renderWithQuery(<CvExport />);
 
-      await screen.findAllByRole('radio');
-      await openTab('Markdown');
+      await loadedTemplates();
+      await pickFormat('Markdown');
       await userEvent.click(await screen.findByRole('button', { name: 'Copy' }));
 
       expect(writeText).toHaveBeenCalledWith(markdown.content);
@@ -194,9 +169,9 @@ describe('CvExport', () => {
       });
       renderWithQuery(<CvExport />);
 
-      await screen.findAllByRole('radio');
-      await openTab('Markdown');
-      await userEvent.click(await screen.findByRole('button', { name: /Download \.md/ }));
+      await loadedTemplates();
+      await pickFormat('Markdown');
+      await userEvent.click(await screen.findByRole('button', { name: /Download Markdown/ }));
 
       expect(downloads).toContain(markdown.filename);
     });
@@ -211,8 +186,8 @@ describe('CvExport', () => {
       });
       renderWithQuery(<CvExport />);
 
-      await screen.findAllByRole('radio');
-      await openTab('Markdown');
+      await loadedTemplates();
+      await pickFormat('Markdown');
       const editor = (await screen.findByLabelText('Markdown editor')) as HTMLTextAreaElement;
       expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
 
@@ -237,8 +212,8 @@ describe('CvExport', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       renderWithQuery(<CvExport />);
 
-      await screen.findAllByRole('radio');
-      await openTab('Markdown');
+      await loadedTemplates();
+      await pickFormat('Markdown');
 
       await waitFor(() =>
         expect(toastError).toHaveBeenCalledWith('Could not generate the Markdown')
@@ -246,7 +221,7 @@ describe('CvExport', () => {
     });
   });
 
-  it('shows the templates only in the PDF tab', async () => {
+  it('shows the templates only for the PDF', async () => {
     stubFetch({
       'GET /api/proxy/cv/templates': () => json(templates),
       'GET /api/proxy/cv/export?template=basic': () => pdf('CV.pdf'),
@@ -255,19 +230,19 @@ describe('CvExport', () => {
     });
     renderWithQuery(<CvExport />);
 
-    expect((await screen.findAllByRole('radio')).length).toBe(2);
+    expect((await loadedTemplates()).length).toBe(2);
     expect(screen.getByRole('button', { name: /Download PDF/ })).toBeTruthy();
 
-    await openTab('Word');
-    await waitFor(() => expect(screen.queryAllByRole('radio')).toHaveLength(0));
+    await pickFormat('Word');
+    await waitFor(() => expect(screen.queryByRole('radiogroup', { name: 'Template' })).toBeNull());
     expect(screen.queryByRole('button', { name: /Download PDF/ })).toBeNull();
     expect(screen.getByRole('button', { name: /Download Word/ })).toBeTruthy();
 
-    await openTab('Markdown');
+    await pickFormat('Markdown');
     await screen.findByLabelText('Markdown preview');
 
-    await openTab('PDF');
-    expect((await screen.findAllByRole('radio')).length).toBe(2);
+    await pickFormat('PDF');
+    expect((await loadedTemplates()).length).toBe(2);
   });
 
   it('sets the picked template as the default with PATCH /cv/settings', async () => {
@@ -376,5 +351,31 @@ describe('CvExport', () => {
     );
     expect(screen.getByText('Basic')).toBeTruthy();
     expect(await screen.findByRole('button', { name: /Generate preview/ })).toBeTruthy();
+  });
+
+  it('opens with the format in the address and generates no PDF for it', async () => {
+    const fetchMock = stubFetch({
+      'GET /api/proxy/cv/templates': () => json(templates),
+      'GET /api/proxy/cv/export?template=basic': () => pdf('CV.pdf')
+    });
+    renderWithQuery(<CvExport />, '?format=word');
+
+    expect(screen.getByRole('button', { name: /Download Word/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Word/ }).getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(requested(fetchMock)).toEqual(['GET /api/proxy/cv/templates']));
+
+    await pickFormat('PDF');
+    expect(await screen.findByLabelText('CV preview')).toBeTruthy();
+  });
+
+  it('opens the PDF for an unknown format', async () => {
+    stubFetch({
+      'GET /api/proxy/cv/templates': () => json(templates),
+      'GET /api/proxy/cv/export?template=basic': () => pdf('CV.pdf')
+    });
+    renderWithQuery(<CvExport />, '?format=xml');
+
+    expect(await screen.findByLabelText('CV preview')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download PDF/ })).toBeTruthy();
   });
 });

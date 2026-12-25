@@ -3,6 +3,7 @@ the cascade. Skipped unless MIGRATION_TEST_DATABASE_URL is set (see tests/test_m
 also explains how to start one). Never point it at real data."""
 
 from datetime import date
+from uuid import uuid4
 
 import pytest
 import sqlalchemy as sa
@@ -142,4 +143,4 @@ def test_an_empty_profile_has_no_cv(client):
     blank = client.get("/profile/me", headers={HEADER: str(created["id"])}).json()
     assert blank["experiences"] == [] and blank["first_name"] is None
     assert client.post("/profiles", json={"name": "blank"}).status_code == 409
-    assert client.get("/profile/me", headers={HEADER: "2147483647"}).status_code == 404
+    assert client.get("/profile/me", headers={HEADER: str(uuid4())}).status_code == 404

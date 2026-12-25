@@ -17,6 +17,7 @@ import {
   PROFILE_NOT_FOUND_DETAIL,
   isProfileScoped
 } from '@/lib/profile/constants';
+import { parseCvId } from '@/lib/profile/paths';
 import { getBoundProfile, getProfileGeneration, pinProfile } from '@/lib/profile/profile-binding';
 
 export const INACTIVE_USER_DETAIL = 'Inactive user';
@@ -24,7 +25,7 @@ export const INACTIVE_USER_MESSAGE = 'Your account has been deactivated.';
 export const PASSWORD_CHANGE_DETAIL = 'Password change required';
 export const PASSWORD_CHANGE_MESSAGE = 'Choose a new password to continue.';
 export const ACCOUNT_CHANGED_MESSAGE = 'The active account changed in another tab.';
-export const PROFILE_GONE_MESSAGE = 'That CV is no longer available.';
+export const PROFILE_GONE_MESSAGE = 'That CV is not available.';
 export const PROFILE_UNKNOWN_MESSAGE = 'Could not tell which CV is open. Try again.';
 
 const CURRENT_USER_PATH = '/users/me';
@@ -87,6 +88,12 @@ function bodyId(body: unknown): number | null {
     : null;
 }
 
+function bodyCvId(body: unknown): string | null {
+  return typeof body === 'object' && body !== null && 'id' in body && typeof body.id === 'string'
+    ? parseCvId(body.id)
+    : null;
+}
+
 let pendingBinding: Promise<void> | null = null;
 
 function ensureAccountBound(): Promise<void> {
@@ -121,10 +128,10 @@ function ensureProfileBound(): Promise<void> {
   return pendingProfile;
 }
 
-function withProfileHeader(options: RequestInit, profileId: number | null): RequestInit {
+function withProfileHeader(options: RequestInit, profileId: string | null): RequestInit {
   if (profileId === null) return options;
   const headers = new Headers(options.headers);
-  headers.set(PROFILE_HEADER, String(profileId));
+  headers.set(PROFILE_HEADER, profileId);
   return { ...options, headers };
 }
 
@@ -165,7 +172,7 @@ export async function apiFetch<T>(url: string, options?: RequestInit): Promise<T
     if (id !== null) bindAccount(id);
   }
   if (res.ok && url === CURRENT_PROFILE_PATH && !named) {
-    const id = bodyId(body);
+    const id = bodyCvId(body);
     if (id !== null) pinProfile(id, generation);
   }
   if (

@@ -85,7 +85,7 @@ export function CompanyCombobox({
               aria-invalid={invalid || undefined}
               disabled={disabled}
               className={cn(
-                'w-full justify-between font-normal',
+                'min-w-0 flex-1 justify-between font-normal',
                 !value && 'text-muted-foreground'
               )}
             />
