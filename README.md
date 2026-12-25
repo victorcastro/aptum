@@ -129,7 +129,7 @@ For `compose.yml`. All are optional. Put them in a `.env` file next to it.
 | `APTUM_SETUP_CODE` | generated | Setup code of your own. |
 | `DATABASE_URL` | none | External Postgres. Skips the database step of the installer. |
 | `GA_ID` | none | Google Analytics 4 measurement ID. |
-| `UPDATE_CHECK` | `true` | Tells administrators when there is a new version. For that, the server asks Docker Hub once a day; it sends nothing about you or your CVs. `false` turns it off. |
+| `UPDATE_CHECK` | `true` | Tells administrators when there is a new version. For that, the server asks Docker Hub at most once an hour, and when an administrator chooses **Check for updates**; it sends nothing about you or your CVs. `false` turns it off. |
 
 </details>
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.0] - 2026-12-25
+
+- **Check for updates:** administrators can look for a new version at any time, from the account menu.
+- **Update notice:** it appears within about an hour of a release. Before, it could take a day.
+
 ## [0.2.0] - 2026-12-25
 
 - **Back up your data:** in Settings, download a file with the profiles you choose and their whole CVs. It does not include your password or your login email.

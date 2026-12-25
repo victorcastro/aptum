@@ -3,8 +3,9 @@ import { NextResponse } from 'next/server';
 import * as z from 'zod';
 
 import { SESSION_COOKIE } from '@/lib/auth/constants';
+import { isSameOriginRequest } from '@/lib/auth/same-origin';
 import { NO_STORE, detailResponse } from '@/lib/server/api-response';
-import { latestVersion } from '@/lib/server/latest-version';
+import { checkLatestVersion, latestVersion } from '@/lib/server/latest-version';
 import { apiUrl, updateCheckEnabled } from '@/lib/server/runtime-config';
 import { isNewerVersion } from '@/lib/versions';
 
@@ -24,7 +25,7 @@ async function readAccount(token: string): Promise<Response | null> {
   }
 }
 
-export async function GET() {
+async function refuseUnlessAdmin(): Promise<NextResponse | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return detailResponse(401, 'Not authenticated');
@@ -39,8 +40,35 @@ export async function GET() {
     return detailResponse(403, 'Only administrators can look for updates');
   }
 
-  const latest = updateCheckEnabled() ? await latestVersion() : null;
+  return null;
+}
+
+function availableResponse(latest: string | null) {
   const installed = process.env.NEXT_PUBLIC_APP_VERSION ?? '';
   const available = latest !== null && isNewerVersion(latest, installed) ? latest : null;
   return NextResponse.json({ available }, { headers: NO_STORE });
+}
+
+export async function GET() {
+  const refusal = await refuseUnlessAdmin();
+  if (refusal) return refusal;
+  return availableResponse(updateCheckEnabled() ? await latestVersion() : null);
+}
+
+export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    console.error('[updates] cross-origin POST refused');
+    return detailResponse(403, 'This request is not allowed.');
+  }
+  const refusal = await refuseUnlessAdmin();
+  if (refusal) return refusal;
+  if (!updateCheckEnabled()) {
+    return detailResponse(409, 'Looking for updates is turned off in this installation.');
+  }
+  try {
+    return availableResponse(await checkLatestVersion());
+  } catch (error) {
+    console.warn('[updates] could not look for a new version', error);
+    return detailResponse(502, 'Could not reach Docker Hub. Try again later.');
+  }
 }
