@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1] - 2026-12-25
+
+- **Tailor CV to a job:** this page is turned off until it is ready. It was not in the menu, but its address opened it.
+
 ## [0.1.0] - 2026-12-25
 
 First public release of Aptum, a free CV builder that you install yourself.
