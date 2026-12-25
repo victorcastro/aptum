@@ -58,6 +58,7 @@ jobs:
 
   security:
     name: Security
+    needs: preflight
     uses: ./.github/workflows/security.yml
     permissions:
       contents: read
