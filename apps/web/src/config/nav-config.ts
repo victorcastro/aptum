@@ -83,7 +83,7 @@ export const adminNavGroups: NavGroup[] = [
   }
 ];
 
-export const PROFILES_PATH = '/dashboard/profiles';
+export const PROFILES_PATH = '/dashboard/cvs';
 
 export const accountNavItems: NavItem[] = [
   { title: 'Settings', url: '/dashboard/settings', icon: 'settings', shortcut: ['g', ','] }

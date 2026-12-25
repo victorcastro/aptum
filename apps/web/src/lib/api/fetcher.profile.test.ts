@@ -11,7 +11,7 @@ import { ApiError, PROFILE_GONE_MESSAGE, apiFetch } from './fetcher';
 const profileHeader = (init: RequestInit | undefined) =>
   new Headers(init?.headers).get('X-Aptum-Profile');
 const echo = (init: RequestInit | undefined) => json({ header: profileHeader(init) });
-const notFound = () => json({ detail: 'Profile not found' }, 404);
+const notFound = () => json({ detail: 'CV not found' }, 404);
 
 describe('apiFetch profile binding', () => {
   beforeEach(() => {

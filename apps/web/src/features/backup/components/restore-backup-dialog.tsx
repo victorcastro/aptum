@@ -144,11 +144,11 @@ export function RestoreBackupDialog({
   const updateChoice = (index: number, choice: Choice) =>
     setChoices((all) => all.map((other, position) => (position === index ? choice : other)));
 
-  const title = confirming ? 'Replace these profiles?' : 'Restore backup';
+  const title = confirming ? 'Replace these CVs?' : 'Restore backup';
   const description = confirming
-    ? 'Their current CVs are deleted for good. This cannot be undone.'
+    ? 'Their current content is deleted for good. This cannot be undone.'
     : opened
-      ? 'Choose what to do with each profile of the backup.'
+      ? 'Choose what to do with each CV of the backup.'
       : 'Open a backup downloaded from Aptum. Nothing changes until you confirm.';
 
   return (
@@ -207,7 +207,7 @@ export function RestoreBackupDialog({
                 role='status'
                 className={overLimit ? 'text-destructive' : 'text-muted-foreground tabular-nums'}
               >
-                You will have {finalCount(choices, profiles)} of {MAX_PROFILES} profiles.
+                You will have {finalCount(choices, profiles)} of {MAX_PROFILES} CVs.
                 {overLimit && ' Replace or leave out some of them.'}
               </p>
               {missingDegrees.length > 0 && (

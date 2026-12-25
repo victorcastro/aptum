@@ -50,7 +50,7 @@ export function OptionsStep({ defaultValues, onBack, onInstall }: OptionsStepPro
           control={form.control}
           name='install_demo'
           label='Add a sample CV'
-          description='An example to look around, in a separate profile. You can delete it later.'
+          description='An example to look around, separate from your own CV. You can delete it later.'
           disabled={installing}
         />
       </FieldGroup>

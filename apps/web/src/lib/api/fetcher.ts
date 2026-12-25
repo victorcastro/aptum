@@ -24,8 +24,8 @@ export const INACTIVE_USER_MESSAGE = 'Your account has been deactivated.';
 export const PASSWORD_CHANGE_DETAIL = 'Password change required';
 export const PASSWORD_CHANGE_MESSAGE = 'Choose a new password to continue.';
 export const ACCOUNT_CHANGED_MESSAGE = 'The active account changed in another tab.';
-export const PROFILE_GONE_MESSAGE = 'That profile is no longer available.';
-export const PROFILE_UNKNOWN_MESSAGE = 'Could not tell which profile is open. Try again.';
+export const PROFILE_GONE_MESSAGE = 'That CV is no longer available.';
+export const PROFILE_UNKNOWN_MESSAGE = 'Could not tell which CV is open. Try again.';
 
 const CURRENT_USER_PATH = '/users/me';
 const SAFE_METHODS = new Set(['GET', 'HEAD']);

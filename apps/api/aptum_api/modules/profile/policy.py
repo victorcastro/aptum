@@ -16,16 +16,16 @@ class ProfileLike(Protocol):
 
 def check_can_add(count: int) -> None:
     if count >= MAX_PROFILES_PER_USER:
-        raise ConflictError(f"An account can have at most {MAX_PROFILES_PER_USER} profiles")
+        raise ConflictError(f"An account can have at most {MAX_PROFILES_PER_USER} CVs")
 
 
 def check_name(name: str, profiles: Iterable[ProfileLike], profile_id: int | None = None) -> None:
     """409 when another profile of the user has the same normalized name."""
     if any(p.id != profile_id and normalize_name(p.name) == normalize_name(name) for p in profiles):
-        raise ConflictError("A profile with that name already exists")
+        raise ConflictError("A CV with that name already exists")
 
 
 def check_can_delete(profile: ProfileLike) -> None:
     """The default stays, so a user always has one."""
     if profile.is_default:
-        raise ConflictError("The default profile cannot be deleted; make another one the default first")
+        raise ConflictError("The default CV cannot be deleted; make another one the default first")

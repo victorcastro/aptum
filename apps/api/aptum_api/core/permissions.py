@@ -53,7 +53,7 @@ PERMISSION_DESCRIPTIONS: dict[Permission, str] = {
     Permission.audit_read: "Read the audit log",
     Permission.role_read: "List roles and permissions",
     Permission.role_manage: "Create, edit and delete roles",
-    Permission.profile_manage_multiple: "Create additional profiles, each with its own CV",
+    Permission.profile_manage_multiple: "Create additional CVs",
 }
 
 _USER = frozenset({Permission.profile_manage_multiple})

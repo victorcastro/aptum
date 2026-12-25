@@ -4,6 +4,7 @@
 
 - **Updates:** administrators can check for a new version from the account menu. The notice now appears within about an hour.
 - **Restore a backup:** drag the file into the window or browse for it.
+- **CVs, not profiles:** what Aptum called a profile is now simply a CV.
 - **Appearance:** light and dark mode moved to the account menu. The other color themes are gone.
 
 ## [0.2.0] - 2026-12-25

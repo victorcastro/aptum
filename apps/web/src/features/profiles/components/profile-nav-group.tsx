@@ -41,11 +41,11 @@ export function ProfileNavGroup() {
       {visible && (
         <SidebarGroupAction
           className='top-1.5'
-          title='Manage profiles'
+          title='Manage CVs'
           render={
             <Link
               href={PROFILES_PATH}
-              aria-label='Manage profiles'
+              aria-label='Manage CVs'
               onClick={() => setOpenMobile(false)}
             />
           }
@@ -56,7 +56,7 @@ export function ProfileNavGroup() {
       <SidebarMenu>
         {isPending && (
           <SidebarMenuItem>
-            <Skeleton aria-label='Loading profiles' className='h-8 w-full' />
+            <Skeleton aria-label='Loading CVs' className='h-8 w-full' />
           </SidebarMenuItem>
         )}
         {!isPending && !current && (
@@ -122,8 +122,8 @@ export function ProfileNavGroup() {
         {visible && !list.data && list.isError && (
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip='Could not load your profiles. Try again'
-              aria-label='Could not load your profiles. Try again'
+              tooltip='Could not load your CVs. Try again'
+              aria-label='Could not load your CVs. Try again'
               onClick={() => void list.refetch()}
             >
               <Icons.refresh aria-hidden />

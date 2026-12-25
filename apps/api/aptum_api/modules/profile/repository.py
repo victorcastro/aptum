@@ -25,7 +25,7 @@ class ProfileRepository:
             return self.get_by_user_id(user_id)
         profile = self.get_owned(user_id, profile_id)
         if profile is None:
-            raise NotFoundError("Profile not found")
+            raise NotFoundError("CV not found")
         return profile
 
     def list_by_user(self, user_id: int) -> list[Profile]:

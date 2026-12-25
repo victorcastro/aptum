@@ -43,7 +43,7 @@ describe('ATS CV features without any environment variable', () => {
     });
     renderWithQuery(<CvProfileView />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit profile' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit header' }));
     for (const label of ['LinkedIn', 'GitHub', 'Portfolio']) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }

@@ -202,7 +202,7 @@ describe('CV profile view', () => {
     setup(fullProfile);
 
     await screen.findByRole('heading', { name: 'Jane Example' });
-    await user.click(screen.getByRole('button', { name: 'Edit profile' }));
+    await user.click(screen.getByRole('button', { name: 'Edit header' }));
     expect(await screen.findByLabelText('Headline')).toBeTruthy();
     expect(screen.queryByText('About', { selector: 'label' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close' }));

@@ -61,7 +61,7 @@ class BackupService:
     def export(self, user_id: int, profile_ids: list[int]) -> BackupFile:
         profiles = self.repository.list_by_user(user_id)
         if set(profile_ids) - {profile.id for profile in profiles}:
-            raise NotFoundError("Profile not found")
+            raise NotFoundError("CV not found")
         return BackupFile(
             format=BACKUP_FORMAT,
             format_version=FORMAT_VERSION,

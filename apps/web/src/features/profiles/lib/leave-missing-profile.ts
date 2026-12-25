@@ -22,7 +22,7 @@ export function leaveMissingProfile(message: string): void {
     id: TOAST_ID,
     description: 'This tab has unsaved changes. Copy what you need before you leave.',
     duration: Infinity,
-    action: { label: 'Open default profile', onClick: leave }
+    action: { label: 'Open default CV', onClick: leave }
   });
   setTimeout(() => dismissRepeated(message), REPEATED_TOAST_DELAY_MS);
 }

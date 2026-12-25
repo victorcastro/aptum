@@ -15,7 +15,7 @@ Free and open source. Your data stays with you.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.webp">
-  <img src="docs/images/demo-light.webp" alt="Aptum in use: a CV, its edit form, the profiles, two PDF templates and the Word export" width="100%">
+  <img src="docs/images/demo-light.webp" alt="Aptum in use: a CV, its edit form, the list of CVs, two PDF templates and the Word export" width="100%">
 </picture>
 
 </div>
@@ -78,7 +78,7 @@ An applicant tracking system: the program many companies use to receive and filt
 <details>
 <summary><strong>Does it work for any profession?</strong></summary>
 
-Yes. You write your own experience, studies and skills, and you can keep up to 5 profiles, one for each type of job you look for.
+Yes. You write your own experience, studies and skills, and you can keep up to 5 CVs, one for each type of job you look for.
 
 </details>
 
@@ -92,7 +92,7 @@ In the database of your own installation, on your computer or your server. Aptum
 <details>
 <summary><strong>Can I save a copy of my CVs, or move them to another Aptum?</strong></summary>
 
-Yes. In **Settings**, press **Download backup** and choose the profiles. The file has their whole CVs, so keep it in a safe place. To use it, press **Restore backup** in this Aptum or in another one.
+Yes. In **Settings**, press **Download backup** and choose the CVs. The file has all their content, so keep it in a safe place. To use it, press **Restore backup** in this Aptum or in another one.
 
 </details>
 

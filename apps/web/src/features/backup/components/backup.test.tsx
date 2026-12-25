@@ -177,7 +177,7 @@ describe('Restore backup', () => {
     await restoreFile();
     const data = await item('Data');
     await userEvent.selectOptions(data.getByLabelText('What to do'), 'Do not restore');
-    expect(screen.getByText('You will have 3 of 5 profiles.')).toBeTruthy();
+    expect(screen.getByText('You will have 3 of 5 CVs.')).toBeTruthy();
     await userEvent.click(restoreButton());
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -198,7 +198,7 @@ describe('Restore backup', () => {
     );
     await userEvent.click(restoreButton());
 
-    const dialog = await screen.findByRole('dialog', { name: 'Replace these profiles?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Replace these CVs?' });
     expect(within(dialog).getByText('Main')).toBeTruthy();
     expect(bodyOf(fetchMock, 'restore')).toBeUndefined();
     await userEvent.click(screen.getByRole('button', { name: 'Replace and restore' }));
@@ -225,15 +225,15 @@ describe('Restore backup', () => {
     stub(['A', 'B', 'C', 'D'].map((name, index) => preview(index, name)));
     await restoreFile();
     const first = await item('A');
-    expect(screen.getByText(/You will have 6 of 5 profiles/)).toBeTruthy();
+    expect(screen.getByText(/You will have 6 of 5 CVs/)).toBeTruthy();
     expect(restoreButton().disabled).toBe(true);
 
     await userEvent.selectOptions((await item('D')).getByLabelText('What to do'), 'Do not restore');
     expect(restoreButton().disabled).toBe(false);
-    const input = first.getByLabelText('Profile name');
+    const input = first.getByLabelText('CV name');
     await userEvent.clear(input);
     await userEvent.type(input, 'móbile');
-    expect(first.getByText('Another profile has this name')).toBeTruthy();
+    expect(first.getByText('Another CV has this name')).toBeTruthy();
     expect(restoreButton().disabled).toBe(true);
   });
 
@@ -241,7 +241,7 @@ describe('Restore backup', () => {
     stub([preview(0, 'Data', { suggested_action: 'skip' })], userFixture);
     await restoreFile();
     const data = await item('Data');
-    expect(data.queryByRole('option', { name: 'Add as a new profile' })).toBeNull();
+    expect(data.queryByRole('option', { name: 'Add as a new CV' })).toBeNull();
     expect(data.getByRole('option', { name: 'Replace Main' })).toBeTruthy();
     expect(restoreButton().disabled).toBe(true);
   });

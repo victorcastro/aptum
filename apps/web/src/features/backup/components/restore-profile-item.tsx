@@ -63,7 +63,7 @@ export function RestoreProfileItem({
           value={String(choice.target)}
           onChange={(event) => onChange(retarget(preview, toTarget(event.target.value)))}
         >
-          {canAdd && <NativeSelectOption value='add'>Add as a new profile</NativeSelectOption>}
+          {canAdd && <NativeSelectOption value='add'>Add as a new CV</NativeSelectOption>}
           {profiles.map((profile) => (
             <NativeSelectOption key={profile.id} value={String(profile.id)}>
               Replace {profile.name}
@@ -72,12 +72,12 @@ export function RestoreProfileItem({
           <NativeSelectOption value='skip'>Do not restore</NativeSelectOption>
         </NativeSelect>
         {preview.same_name_profile_id !== null && (
-          <FieldDescription>You already have a profile with this name.</FieldDescription>
+          <FieldDescription>You already have a CV with this name.</FieldDescription>
         )}
       </Field>
       {isRestored && (
         <Field data-invalid={error !== undefined || undefined}>
-          <FieldLabel htmlFor={`${id}-name`}>Profile name</FieldLabel>
+          <FieldLabel htmlFor={`${id}-name`}>CV name</FieldLabel>
           <Input
             id={`${id}-name`}
             value={choice.name}

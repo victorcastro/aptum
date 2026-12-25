@@ -31,7 +31,7 @@ import {
   type ProfileFormValues
 } from '../schemas/profile-form';
 
-const REPEATED_NAME_DETAIL = 'A profile with that name already exists';
+const REPEATED_NAME_DETAIL = 'A CV with that name already exists';
 
 function nameError(error: unknown): string | undefined {
   if (error instanceof ApiError && error.status === 409 && error.message === REPEATED_NAME_DETAIL) {
@@ -78,7 +78,7 @@ export function ProfileFormDialog({
       if (profile) {
         await renameMyProfile(profile.id, { name });
         await invalidateProfiles();
-        toast.success('Profile renamed');
+        toast.success('CV renamed');
         onClose();
         return;
       }
@@ -94,10 +94,7 @@ export function ProfileFormDialog({
         return;
       }
       toast.error(
-        errorMessage(
-          error,
-          profile ? 'Could not rename the profile' : 'Could not create the profile'
-        )
+        errorMessage(error, profile ? 'Could not rename the CV' : 'Could not create the CV')
       );
       void invalidateProfiles();
     }
@@ -107,18 +104,18 @@ export function ProfileFormDialog({
     <Dialog open onOpenChange={(open) => !open && !isSubmitting && onClose()}>
       <DialogContent showCloseButton={!isSubmitting}>
         <DialogHeader>
-          <DialogTitle>{profile ? 'Rename profile' : 'New CV'}</DialogTitle>
+          <DialogTitle>{profile ? 'Rename CV' : 'New CV'}</DialogTitle>
           <DialogDescription>
             {profile
               ? 'The name is only for you. It is never printed on the CV.'
-              : "Create one profile for each role you're targeting. Each has its own CV, and the name is never printed on it."}
+              : "Create one CV for each role you're targeting. The name is only for you. It is never printed on the CV."}
           </DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={(event) => void onSubmit(event)} className='flex flex-col gap-4'>
           <TextField
             control={form.control}
             name='name'
-            label='Profile name'
+            label='CV name'
             required
             placeholder='e.g. iOS Developer'
             autoComplete='off'

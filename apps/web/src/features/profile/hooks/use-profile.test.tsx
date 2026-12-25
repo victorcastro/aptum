@@ -72,7 +72,7 @@ it('refreshes the headline in the list of profiles after a save', async () => {
   stubFetch({ 'PATCH /api/proxy/profile/me': () => json({ id: 1, headline: 'New' }) });
   const queryClient = new QueryClient();
   queryClient.setQueryData(getListMyProfilesQueryKey(), []);
-  const { result } = renderHook(() => useSaveProfile('Profile', () => {}), {
+  const { result } = renderHook(() => useSaveProfile('Header', () => {}), {
     wrapper: ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     )

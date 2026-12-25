@@ -63,7 +63,7 @@ class SkillCategoryService:
     def _profile(self, user_id: int) -> Profile:
         profile = self.profiles.find_selected(user_id, self.profile_id)
         if profile is None:
-            raise NotFoundError("Profile not found")
+            raise NotFoundError("CV not found")
         return profile
 
     def _get(self, profile_id: int, category_id: int) -> SkillCategory:

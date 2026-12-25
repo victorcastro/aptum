@@ -43,7 +43,7 @@ export function choiceErrors(
   return choices.map((choice, index) => {
     if (choice.target === 'skip') return undefined;
     if (typeof choice.target === 'number' && targets.indexOf(choice.target) !== index) {
-      return 'Another profile of the backup already replaces this one';
+      return 'Another CV of the backup already replaces this one';
     }
     const name = comparable(choice.name);
     if (!name) return 'Enter a name';
@@ -53,7 +53,7 @@ export function choiceErrors(
         (other, position) =>
           position < index && other.target !== 'skip' && comparable(other.name) === name
       );
-    return repeated ? 'Another profile has this name' : undefined;
+    return repeated ? 'Another CV has this name' : undefined;
   });
 }
 

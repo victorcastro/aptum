@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 
 import { DASHBOARD_PATH } from '@/lib/auth/constants';
 import {
+  PROFILES_PATH,
   accountNavItems,
   adminNavGroups,
   cvNavItem,
@@ -16,14 +17,15 @@ type BreadcrumbItem = {
   link: string;
 };
 
-const titlesByUrl = new Map(
-  [
+const titlesByUrl = new Map([
+  [PROFILES_PATH, 'My CVs'] as const,
+  ...[
     cvNavItem,
     ...[...navGroups, ...adminNavGroups].flatMap((group) => group.items),
     ...headerNavItems,
     ...accountNavItems
   ].map((item) => [item.url, item.title] as const)
-);
+]);
 
 export function useBreadcrumbs(): BreadcrumbItem[] {
   const pathname = usePathname();

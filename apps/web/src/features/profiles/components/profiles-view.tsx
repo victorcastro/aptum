@@ -67,7 +67,7 @@ export function ProfilesView() {
     return (
       <SectionEmpty
         icon={Icons.lock}
-        title='Your account has one profile'
+        title='Your account has one CV'
         description='Creating more is not available for your account.'
       />
     );
@@ -83,9 +83,9 @@ export function ProfilesView() {
     setWorking(true);
     try {
       await setMyDefaultProfile(profile.id);
-      toast.success(`${profile.name} is now your default profile`);
+      toast.success(`${profile.name} is now your default CV`);
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not change the default profile'));
+      toast.error(errorMessage(error, 'Could not change the default CV'));
     }
     await invalidateProfiles();
     setWorking(false);
@@ -96,12 +96,12 @@ export function ProfilesView() {
     try {
       await deleteMyProfile(profile.id);
       if (profile.id === current.id) {
-        reloadForProfileChange(null, `${profile.name} was deleted. This is your default profile.`);
+        reloadForProfileChange(null, `${profile.name} was deleted. This is your default CV.`);
         return;
       }
       toast.success(`${profile.name} deleted`);
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not delete the profile'));
+      toast.error(errorMessage(error, 'Could not delete the CV'));
     }
     await invalidateProfiles();
     setWorking(false);
@@ -114,9 +114,9 @@ export function ProfilesView() {
     <div className='grid max-w-3xl gap-4'>
       <Card>
         <CardHeader>
-          <CardTitle>Your profiles</CardTitle>
+          <CardTitle>My CVs</CardTitle>
           <CardDescription>
-            Each profile has its own CV and default template. New tabs open the default profile.
+            Each CV has its own default template. New tabs open the default CV.
           </CardDescription>
           {canCreate && (
             <CardAction>
@@ -187,9 +187,7 @@ export function ProfilesView() {
                       size='icon-sm'
                       variant='ghost'
                       aria-label={`Delete ${profile.name}`}
-                      title={
-                        profile.is_default ? 'Make another profile the default first' : undefined
-                      }
+                      title={profile.is_default ? 'Make another CV the default first' : undefined}
                       className='text-destructive hover:text-destructive dark:hover:text-destructive'
                       disabled={working || profile.is_default}
                       onClick={() => setDialog({ kind: 'delete', profile })}
@@ -204,7 +202,7 @@ export function ProfilesView() {
         </CardContent>
         <CardFooter>
           <span className='text-muted-foreground text-sm tabular-nums'>
-            {profiles.length} of {MAX_PROFILES} profiles
+            {profiles.length} of {MAX_PROFILES} CVs
           </span>
         </CardFooter>
       </Card>
@@ -223,9 +221,9 @@ export function ProfilesView() {
         }}
         onConfirm={() => deleting && void remove(deleting)}
         loading={working}
-        title={`Delete ${deleting?.name ?? 'this profile'}?`}
-        description='Its whole CV is deleted for good. This cannot be undone.'
-        confirmLabel='Delete profile'
+        title={`Delete ${deleting?.name ?? 'this CV'}?`}
+        description='It is deleted for good. This cannot be undone.'
+        confirmLabel='Delete CV'
       />
     </div>
   );
