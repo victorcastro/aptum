@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.3] - 2026-12-25
+
+- **New logo:** Aptum has its own icon, a page with the letters CV. It appears in the browser tab, the README and the Dokploy template.
+- **Brand resources:** the icon and the full logo can be downloaded from [`docs/brand`](https://github.com/victorcastro/aptum/tree/main/docs/brand), with a transparent background.
+
 ## [0.1.2] - 2026-12-25
 
 - **Database:** the Dokploy template and `compose.yml` use a fixed version of the database image, so a new installation does not change on its own.

@@ -58,7 +58,13 @@ jobs:
 
   security:
     name: Security
+    needs: preflight
     uses: ./.github/workflows/security.yml
+
+  codeql:
+    name: CodeQL
+    needs: preflight
+    uses: ./.github/workflows/codeql.yml
     permissions:
       contents: read
       security-events: write
@@ -134,7 +140,7 @@ jobs:
 
   image:
     name: Docker image
-    needs: [preflight, security, api, web]
+    needs: [preflight, security, codeql, api, web]
     if: ${{ !failure() && !cancelled() && needs.preflight.outputs.image == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -154,8 +160,8 @@ jobs:
         run: .github/scripts/smoke-install.sh ci
 
   passed:
-    name: All checks passed
-    needs: [preflight, security, api, web, image]
+    name: Ready to merge
+    needs: [preflight, security, codeql, api, web, image]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

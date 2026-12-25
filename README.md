@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" alt="" width="72">
+<img src="docs/brand/aptum-icon.svg" alt="" width="64">
 
 # Aptum
 
@@ -11,7 +11,7 @@ Free and open source. Your data stays with you.
 
 [Install](#install) · [Questions](#questions) · [Changelog](CHANGELOG.md)
 
-[![Version](https://img.shields.io/docker/v/victorcastro/aptum?sort=semver&label=version&color=E05D38)](CHANGELOG.md) [![Security](https://github.com/victorcastro/aptum/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/victorcastro/aptum/actions/workflows/security.yml) [![License: MIT](https://img.shields.io/github/license/victorcastro/aptum?color=555)](LICENSE)
+[![Version](https://img.shields.io/docker/v/victorcastro/aptum?sort=semver&label=version&color=E05D38)](CHANGELOG.md) [![Security](https://github.com/victorcastro/aptum/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/victorcastro/aptum/actions/workflows/security.yml) [![CodeQL](https://github.com/victorcastro/aptum/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/victorcastro/aptum/actions/workflows/codeql.yml) [![License: MIT](https://img.shields.io/github/license/victorcastro/aptum?color=555)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.webp">
@@ -183,6 +183,17 @@ Follow the README of each app. To build and test the image:
 docker build -t victorcastro/aptum:dev .
 .github/scripts/smoke-install.sh dev
 ```
+
+## Brand resources
+
+The logo of Aptum, with a transparent background. Open a file and download it.
+
+| | Use | Files |
+| --- | --- | --- |
+| <img src="docs/brand/aptum-icon.svg" alt="Aptum icon" height="56"> | **Icon**, trimmed to its edges | [SVG](docs/brand/aptum-icon.svg) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/aptum-logo-dark.svg"><img src="docs/brand/aptum-logo.svg" alt="Aptum logo" height="56"></picture> | **Full logo**, icon and name | [SVG for light backgrounds](docs/brand/aptum-logo.svg) · [SVG for dark backgrounds](docs/brand/aptum-logo-dark.svg) |
+| <img src="docs/brand/aptum-icon-square.svg" alt="Aptum square icon" height="56"> | **Square icon**, with space around it for social networks and round avatars | [SVG](docs/brand/aptum-icon-square.svg) · [PNG, 1024 × 1024](docs/brand/aptum-icon-square.png) |
+| <img src="dokploy/blueprints/aptum/aptum.svg" alt="Aptum favicon" height="32"> | **Favicon**, 16 to 256 px | [ICO](apps/web/src/app/favicon.ico) |
 
 ## License
 
