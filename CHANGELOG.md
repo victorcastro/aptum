@@ -2,7 +2,8 @@
 
 ## [0.1.5] - 2026-12-25
 
-- **Releases:** the process that publishes a new version is simpler. Nothing changes in the app.
+- **Logo:** the letters CV are always white, also on dark backgrounds. Before, they showed the color behind the icon.
+- **Releases:** the process that publishes a new version is simpler.
 
 ## [0.1.4] - 2026-12-25
 
