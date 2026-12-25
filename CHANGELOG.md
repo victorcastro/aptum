@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.5] - 2026-12-25
+
+- **Releases:** the process that publishes a new version is simpler. Nothing changes in the app.
+
 ## [0.1.4] - 2026-12-25
 
 - **Releases:** every new version passes all the checks again before its image is published. Nothing changes in the app.
