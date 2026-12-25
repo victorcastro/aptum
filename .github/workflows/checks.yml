@@ -158,17 +158,3 @@ jobs:
           --ignore-unfixed --exit-code 1 victorcastro/aptum:ci
       - name: Install Aptum with the image
         run: .github/scripts/smoke-install.sh ci
-
-  passed:
-    name: Ready to merge
-    needs: [preflight, security, codeql, api, web, image]
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Fail if any job failed or was cancelled
-        run: |
-          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"$RESULTS"
-          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$RESULTS" >/dev/null
-        env:
-          RESULTS: ${{ toJSON(needs) }}

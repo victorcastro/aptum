@@ -20,3 +20,15 @@ jobs:
       security-events: write
     with:
       base-ref: origin/main
+
+  ready:
+    name: Ready to merge
+    needs: checks
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail if the checks failed or were cancelled
+        run: '[[ "$RESULT" == success ]]'
+        env:
+          RESULT: ${{ needs.checks.result }}
