@@ -160,7 +160,7 @@ jobs:
         run: .github/scripts/smoke-install.sh ci
 
   passed:
-    name: All checks passed
+    name: Ready to merge
     needs: [preflight, security, codeql, api, web, image]
     if: always()
     runs-on: ubuntu-24.04
