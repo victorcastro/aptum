@@ -39,7 +39,7 @@ Names in parentheses are the ones used before Dokploy 0.32.
 2. Press the **Template source** button next to the search box, paste this address and press **Apply** (paste it in the **Base URL** field):
 
    ```text
-   https://raw.githubusercontent.com/victorcastro/aptum/main/dokploy
+   https://raw.githubusercontent.com/victorcastro/aptum/stable/dokploy
    ```
 
 3. Choose **Aptum**, then **Create**.
