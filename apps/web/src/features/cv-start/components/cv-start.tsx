@@ -48,9 +48,7 @@ export function CvStart({ profile, onManual }: { profile: ProfileRead; onManual:
   return (
     <div className='mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-8 py-8'>
       <div className='flex flex-col gap-2 text-center'>
-        <h1 className='text-2xl font-semibold tracking-tight text-balance'>
-          How do you want to start your CV?
-        </h1>
+        <h1 className='text-2xl font-semibold tracking-tight text-balance'>Start your CV</h1>
         <p className='text-muted-foreground text-sm'>You can change everything later.</p>
       </div>
       <div className='flex w-full flex-col justify-center gap-4 sm:flex-row'>

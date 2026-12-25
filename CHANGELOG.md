@@ -2,12 +2,13 @@
 
 ## [0.4.0] - 2026-12-25
 
-- **Export:** a button in each CV opens one page to choose the format, see the preview and download. It replaces the entries of the menu.
-- **Empty CVs:** a new CV starts with two options, import a file or enter it manually. The second guides you through the essentials in three steps. The import is still a preview with sample data.
-- **Logo:** the new icon and logo now appear in the menu, at sign-in and in the installer. The letters inside the icon are smaller.
-- **Addresses:** each CV has its own, with a random ID that cannot be guessed. The breadcrumb leads back to the CV and to your list.
-- **Updating:** your CVs are kept and get their new ID when Aptum starts. Back up first: an earlier version cannot open the updated database.
-- **Installer:** after installing Aptum again at the same address, sign-in no longer says that your session expired.
+- **Export:** new page per CV, `/dashboard/cv/<id>/export`, with format, preview and download. The export entries of the menu are removed.
+- **CV IDs:** random UUIDs replace the sequential numbers, and each CV has its own address.
+- **Database:** migration `0002` converts the existing IDs and keeps the data. Earlier versions cannot open the updated database, so back up first.
+- **Empty CVs:** three-step guide for basic details, latest experience and education. Every step can be skipped. Export appears once the CV has data.
+- **Logo:** new icon and logo in the sidebar, sign-in and installer, with smaller letters in the icon.
+- **Fixed:** the installer clears the session cookie of an earlier installation, which caused a false "Session expired" at sign-in.
+- **Fixed:** the edit button of the company selector no longer overflows the form.
 
 ## [0.3.1] - 2026-12-25
 
