@@ -2,7 +2,7 @@ name: aptum
 
 services:
   init:
-    image: pgvector/pgvector:pg18
+    image: pgvector/pgvector:1.0.0-pg18
     restart: "no"
     network_mode: none
     volumes:
@@ -21,7 +21,7 @@ services:
         mv database-url.new database-url
 
   postgres:
-    image: pgvector/pgvector:pg18
+    image: pgvector/pgvector:1.0.0-pg18
     restart: unless-stopped
     depends_on:
       init:

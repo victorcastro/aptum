@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2] - 2026-12-25
+
+- **Database:** the Dokploy template and `compose.yml` use a fixed version of the database image, so a new installation does not change on its own.
+
 ## [0.1.1] - 2026-12-25
 
 - **Tailor CV to a job:** this page is turned off until it is ready. It was not in the menu, but its address opened it.
