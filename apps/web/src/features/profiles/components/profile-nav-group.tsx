@@ -37,7 +37,7 @@ export function ProfileNavGroup() {
 
   return (
     <SidebarGroup className='py-0'>
-      <SidebarGroupLabel>My Profiles</SidebarGroupLabel>
+      <SidebarGroupLabel>My CVs</SidebarGroupLabel>
       {visible && (
         <SidebarGroupAction
           className='top-1.5'
