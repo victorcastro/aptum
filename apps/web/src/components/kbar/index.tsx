@@ -94,10 +94,10 @@ function useProfileActions() {
     ? [
         {
           id: 'profilesAction',
-          name: 'Profiles',
-          keywords: 'profiles cv switch',
+          name: 'Manage CVs',
+          keywords: 'cvs resumes switch manage',
           section: 'Navigation',
-          subtitle: 'Go to Profiles',
+          subtitle: 'Go to My CVs',
           perform: () => router.push(PROFILES_PATH)
         }
       ]

@@ -59,7 +59,7 @@ export function DownloadBackupDialog({ profiles, onClose }: DownloadBackupDialog
           </DialogDescription>
         </DialogHeader>
         <FieldSet>
-          <FieldLegend variant='label'>Profiles to include</FieldLegend>
+          <FieldLegend variant='label'>CVs to include</FieldLegend>
           {profiles.map((profile) => {
             const id = `${baseId}-${profile.id}`;
             return (

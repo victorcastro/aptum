@@ -122,13 +122,13 @@ function KeywordCoverage({ coverage }: { coverage: KeywordCoverageOut }) {
         <CardTitle>Keyword coverage</CardTitle>
         <CardDescription>
           Keywords from the job description and whether your CV mentions them. Nothing is added to
-          your profile for you: add a skill only if you really have it.
+          your saved CV for you: add a skill only if you really have it.
         </CardDescription>
       </CardHeader>
       <CardContent className='flex flex-col gap-5'>
         <Chips title='In this CV' words={coverage.present_in_cv} variant='secondary' />
         <Chips
-          title='In your profile but not in this CV'
+          title='In your saved CV but not in this one'
           words={coverage.supported_by_profile}
           variant='outline'
           description='Mention them in an experience, or move the skill up in your list so it gets printed.'
@@ -261,7 +261,7 @@ function FidelityIssues({ issues }: { issues: FidelityIssueOut[] }) {
       <AlertTitle>Needs review ({issues.length})</AlertTitle>
       <AlertDescription>
         <p>
-          These facts in the CV could not be matched to your profile. Check them before sending.
+          These facts in the CV could not be matched to your saved CV. Check them before sending.
         </p>
         <ul className='mt-2 flex flex-col gap-2'>
           {issues.map((issue, index) => (

@@ -35,7 +35,7 @@ export const reportFixture: ATSReport = {
       kind: 'number',
       value: '300',
       location: 'experience: Backend Engineer - Contoso Bank',
-      message: 'The number 300 is not in your profile.'
+      message: 'The number 300 is not in your saved CV.'
     }
   ],
   keyword_coverage: {

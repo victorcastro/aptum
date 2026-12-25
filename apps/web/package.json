@@ -1,11 +1,11 @@
 {
   "name": "aptum-web",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Aptum CV builder web client",
   "scripts": {
     "predev": "npm run api:generate",
-    "dev": "next dev",
+    "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

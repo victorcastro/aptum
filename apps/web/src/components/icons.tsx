@@ -57,7 +57,6 @@ import {
   IconMinus,
   IconMoon,
   IconMusic,
-  IconPalette,
   IconPaperclip,
   IconPhone,
   IconPhoto,
@@ -191,7 +190,6 @@ export const Icons = {
   moon: IconMoon,
   brightness: IconBrightness,
   laptop: IconDeviceLaptop,
-  palette: IconPalette,
 
   billing: IconCreditCard,
   creditCard: IconCreditCard,

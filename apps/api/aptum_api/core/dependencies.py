@@ -78,7 +78,7 @@ def get_selected_profile_id(request: Request, _: User = Depends(get_current_user
         return None
     if not re.fullmatch(r"[0-9]{1,10}", value.strip()) or int(value) > MAX_ID:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{PROFILE_HEADER} must be a profile id"
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{PROFILE_HEADER} must be a CV id"
         )
     return int(value)
 

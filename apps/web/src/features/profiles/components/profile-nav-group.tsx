@@ -37,15 +37,15 @@ export function ProfileNavGroup() {
 
   return (
     <SidebarGroup className='py-0'>
-      <SidebarGroupLabel>My Profiles</SidebarGroupLabel>
+      <SidebarGroupLabel>My CVs</SidebarGroupLabel>
       {visible && (
         <SidebarGroupAction
           className='top-1.5'
-          title='Manage profiles'
+          title='Manage CVs'
           render={
             <Link
               href={PROFILES_PATH}
-              aria-label='Manage profiles'
+              aria-label='Manage CVs'
               onClick={() => setOpenMobile(false)}
             />
           }
@@ -56,7 +56,7 @@ export function ProfileNavGroup() {
       <SidebarMenu>
         {isPending && (
           <SidebarMenuItem>
-            <Skeleton aria-label='Loading profiles' className='h-8 w-full' />
+            <Skeleton aria-label='Loading CVs' className='h-8 w-full' />
           </SidebarMenuItem>
         )}
         {!isPending && !current && (
@@ -122,8 +122,8 @@ export function ProfileNavGroup() {
         {visible && !list.data && list.isError && (
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip='Could not load your profiles. Try again'
-              aria-label='Could not load your profiles. Try again'
+              tooltip='Could not load your CVs. Try again'
+              aria-label='Could not load your CVs. Try again'
               onClick={() => void list.refetch()}
             >
               <Icons.refresh aria-hidden />
@@ -134,15 +134,13 @@ export function ProfileNavGroup() {
         {!isPending && canCreate && (
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip='Add profile'
+              tooltip='New CV'
               className='text-sidebar-foreground/70'
-              render={
-                <button type='button' aria-label='Add profile' disabled={isFull || !list.data} />
-              }
+              render={<button type='button' aria-label='New CV' disabled={isFull || !list.data} />}
               onClick={() => guardProfileChange(() => setCreating(true))}
             >
               <Icons.add aria-hidden />
-              <span>Add profile</span>
+              <span>New CV</span>
               {isFull && (
                 <span className='ml-auto text-xs tabular-nums'>
                   {profiles.length}/{MAX_PROFILES}

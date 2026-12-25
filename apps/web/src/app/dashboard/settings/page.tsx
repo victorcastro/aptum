@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Settings' };
 
 export default function Page() {
   return (
-    <PageContainer pageTitle='Settings' pageDescription='Your account and appearance.'>
+    <PageContainer pageTitle='Settings' pageDescription='Your account and your data.'>
       <SettingsView />
     </PageContainer>
   );

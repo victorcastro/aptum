@@ -86,7 +86,7 @@ export function ProfileHeader({ profile, onEdit }: { profile: ProfileRead; onEdi
             <div className='flex flex-wrap gap-2'>
               <Button variant='outline' size='sm' onClick={onEdit}>
                 <Icons.edit />
-                Edit profile
+                Edit header
               </Button>
             </div>
           )}

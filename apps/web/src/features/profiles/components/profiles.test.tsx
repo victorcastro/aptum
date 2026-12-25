@@ -79,8 +79,8 @@ describe('ProfileNavGroup', () => {
 
     const current = await screen.findByRole('link', { name: 'Main, current' });
     expect(current.getAttribute('href')).toBe(HOME_PATH);
-    expect(screen.queryByRole('link', { name: 'Manage profiles' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Add profile/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Manage CVs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^New CV/ })).toBeNull();
   });
 
   it('keeps a link to the CV when the current profile fails to load', async () => {
@@ -97,7 +97,7 @@ describe('ProfileNavGroup', () => {
     renderGroup();
 
     const other = await screen.findByRole('button', { name: 'Switch to Backend' });
-    expect(screen.queryByRole('button', { name: 'Add profile' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New CV' })).toBeNull();
     await userEvent.click(other);
 
     expect(reloadForProfileChange).toHaveBeenCalledWith(
@@ -117,11 +117,11 @@ describe('ProfileNavGroup', () => {
     expect(reloadForProfileChange).toHaveBeenCalledOnce();
   });
 
-  it('disables Add profile at the limit', async () => {
+  it('disables New CV at the limit', async () => {
     stub({ profiles: [main, ...[2, 3, 4, 5].map((id) => summary(id, `P${id}`))] });
     renderGroup();
 
-    const item = await screen.findByRole<HTMLButtonElement>('button', { name: /^Add profile/ });
+    const item = await screen.findByRole<HTMLButtonElement>('button', { name: /^New CV/ });
     await waitFor(() => expect(item.textContent).toContain('5/5'));
     expect(item.disabled).toBe(true);
   });
@@ -133,9 +133,9 @@ describe('ProfileNavGroup', () => {
     const current = await screen.findByRole('link', { name: 'Main, current' });
     expect(current.getAttribute('aria-current')).toBe('true');
     await screen.findByRole('button', { name: 'Switch to Backend' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add profile' }));
-    expect(await screen.findByRole('dialog', { name: 'Add profile' })).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: /Profile name/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'New CV' }));
+    expect(await screen.findByRole('dialog', { name: 'New CV' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: /CV name/ })).toBeTruthy();
   });
 
   it('renames a profile without switching to it', async () => {
@@ -152,7 +152,7 @@ describe('ProfileNavGroup', () => {
     });
     renderGroup();
     await userEvent.click(await screen.findByRole('button', { name: 'Rename Backend' }));
-    const input = screen.getByRole<HTMLInputElement>('textbox', { name: /Profile name/ });
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: /CV name/ });
     expect(input.value).toBe('Backend');
     await userEvent.clear(input);
     await userEvent.type(input, 'AI Engineer');
@@ -173,7 +173,7 @@ describe('ProfileNavGroup', () => {
     renderGroup();
 
     const retry = await screen.findByRole('button', { name: /Try again/ });
-    const create = screen.getByRole<HTMLButtonElement>('button', { name: 'Add profile' });
+    const create = screen.getByRole<HTMLButtonElement>('button', { name: 'New CV' });
     expect(create.disabled).toBe(true);
     expect(screen.queryByText('0/5')).toBeNull();
 
@@ -190,9 +190,9 @@ describe('ProfilesView', () => {
       routes: { 'POST /api/proxy/profiles': () => json(summary(3, 'Data'), 201) }
     });
     renderWithQuery(<ProfilesView />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /Profile name/ }), ' Data ');
-    await userEvent.click(screen.getByRole('button', { name: 'Create profile' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New CV' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /CV name/ }), ' Data ');
+    await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
 
     await waitFor(() =>
       expect(reloadForProfileChange).toHaveBeenCalledWith(
@@ -209,21 +209,21 @@ describe('ProfilesView', () => {
       routes: { 'POST /api/proxy/profiles': () => json(summary(3, 'Data'), 201) }
     });
     renderWithQuery(<ProfilesView />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /Profile name/ }), 'Data');
+    await userEvent.click(await screen.findByRole('button', { name: 'New CV' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /CV name/ }), 'Data');
     await userEvent.selectOptions(screen.getByLabelText('Start from'), 'Empty CV');
-    await userEvent.click(screen.getByRole('button', { name: 'Create profile' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
 
     await waitFor(() => expect(reloadForProfileChange).toHaveBeenCalled());
     expect(bodyOf(fetchMock, 'POST')).toEqual({ name: 'Data', source_profile_id: null });
   });
 
   it('shows a repeated name on the field', async () => {
-    const detail = 'A profile with that name already exists';
+    const detail = 'A CV with that name already exists';
     stub({ routes: { 'PATCH /api/proxy/profiles/2': () => json({ detail }, 409) } });
     renderWithQuery(<ProfilesView />);
     await userEvent.click((await row('Backend')).getByRole('button', { name: 'Rename Backend' }));
-    const input = screen.getByRole('textbox', { name: /Profile name/ });
+    const input = screen.getByRole('textbox', { name: /CV name/ });
     await userEvent.clear(input);
     await userEvent.type(input, 'Main');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -263,7 +263,7 @@ describe('ProfilesView', () => {
     });
     renderWithQuery(<ProfilesView />);
     await userEvent.click((await row('Backend')).getByRole('button', { name: 'Delete Backend' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete profile' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete CV' }));
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/api/proxy/profiles/2', expect.anything())
@@ -284,7 +284,7 @@ describe('ProfilesView', () => {
     const { queryClient } = renderWithQuery(<ProfilesView />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(queryClient.isFetching()).toBe(1));
-    expect(screen.queryByRole('button', { name: 'Add profile' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New CV' })).toBeNull();
 
     answer(json(profileFixture));
     expect((await row('Main')).getByText('Current')).toBeTruthy();
@@ -296,7 +296,7 @@ describe('ProfilesView', () => {
     renderWithQuery(<ProfilesView />);
 
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add profile' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New CV' })).toBeNull();
   });
 
   it('cannot be closed while the profile is being created', async () => {
@@ -307,9 +307,9 @@ describe('ProfilesView', () => {
       }
     });
     renderWithQuery(<ProfilesView />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /Profile name/ }), 'Data');
-    await userEvent.click(screen.getByRole('button', { name: 'Create profile' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New CV' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /CV name/ }), 'Data');
+    await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
 
     const cancel = screen.getByRole('button', { name: 'Cancel' });
     await waitFor(() => expect((cancel as HTMLButtonElement).disabled).toBe(true));
@@ -327,21 +327,21 @@ describe('ProfilesView', () => {
         'GET /api/proxy/profiles': () => json(profiles),
         'POST /api/proxy/profiles': () => {
           profiles = [main];
-          return json({ detail: 'Profile not found' }, 404);
+          return json({ detail: 'CV not found' }, 404);
         }
       }
     });
     renderWithQuery(<ProfilesView />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /Profile name/ }), 'Data');
+    await userEvent.click(await screen.findByRole('button', { name: 'New CV' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /CV name/ }), 'Data');
     await userEvent.selectOptions(screen.getByLabelText('Start from'), 'Copy of Backend');
-    await userEvent.click(screen.getByRole('button', { name: 'Create profile' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
     await waitFor(() =>
       expect(screen.queryByRole('option', { name: 'Copy of Backend' })).toBeNull()
     );
 
     fetchMock.mockClear();
-    await userEvent.click(screen.getByRole('button', { name: 'Create profile' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
     await waitFor(() =>
       expect(bodyOf(fetchMock, 'POST')).toEqual({ name: 'Data', source_profile_id: 1 })
     );
@@ -352,15 +352,13 @@ describe('ProfilesView', () => {
     let fail = false;
     stub({ routes: { 'GET /api/proxy/profiles': () => (fail ? json({}, 502) : json([main])) } });
     const { queryClient } = renderWithQuery(<ProfilesView />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /Profile name/ }), 'Data');
+    await userEvent.click(await screen.findByRole('button', { name: 'New CV' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /CV name/ }), 'Data');
 
     fail = true;
     await act(() => queryClient.refetchQueries({ queryKey: getListMyProfilesQueryKey() }));
     expect(queryClient.getQueryState(getListMyProfilesQueryKey())?.status).toBe('error');
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Profile name/ }).value).toBe(
-      'Data'
-    );
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: /CV name/ }).value).toBe('Data');
   });
 
   it('offers a retry when the permissions fail to load', async () => {
@@ -369,13 +367,13 @@ describe('ProfilesView', () => {
     renderWithQuery(<ProfilesView />);
 
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
-    expect(screen.queryByText('Your account has one profile')).toBeNull();
+    expect(screen.queryByText('Your account has one CV')).toBeNull();
   });
 
   it('explains itself to someone without the feature', async () => {
     stub({ user: userFixture, profiles: [main] });
     renderWithQuery(<ProfilesView />);
 
-    expect(await screen.findByText('Your account has one profile')).toBeTruthy();
+    expect(await screen.findByText('Your account has one CV')).toBeTruthy();
   });
 });

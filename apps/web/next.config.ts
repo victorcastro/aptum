@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
     removeConsole:
       process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : undefined
   },
+  async redirects() {
+    return [{ source: '/dashboard/profiles', destination: '/dashboard/cvs', permanent: true }];
+  },
   async headers() {
     return [
       { source: '/(.*)', headers: STATIC_SECURITY_HEADERS },

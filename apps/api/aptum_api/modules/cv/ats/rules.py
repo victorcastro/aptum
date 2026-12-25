@@ -65,7 +65,7 @@ def apply_summary_rules(doc: ATSDocument, years: YearsOfExperience, warnings: li
         else:
             warnings.append(CVWarning(
                 "missing_summary",
-                "The profile has no summary, so the CV has none.",
+                "The CV has no summary.",
                 section="summary",
                 suggestion="Add a 2-3 line summary with your role, years of experience and main stack.",
             ))
@@ -224,7 +224,7 @@ def enforce_page_limit(
         if removed is None:
             warnings.append(CVWarning(
                 "over_page_limit", f"The CV is {pages} pages even after trimming bullets (limit {max_pages}).",
-                suggestion="Shorten the summary or remove old entries in your profile.",
+                suggestion="Shorten the summary or remove old entries in your saved CV.",
             ))
             break
         section, item, text = removed

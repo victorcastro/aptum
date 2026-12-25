@@ -34,7 +34,9 @@ import {
 } from '@/features/auth/hooks/use-unsaved-changes-warning';
 import { endSession } from '@/features/auth/lib/session-client';
 import { ProfileNavGroup } from '@/features/profiles/components/profile-nav-group';
+import { CheckUpdatesItem } from '@/features/updates/components/check-updates-item';
 import { UpdateNotice } from '@/features/updates/components/update-notice';
+import { useCheckForUpdates } from '@/features/updates/hooks/use-check-for-updates';
 import { useReadCurrentUser } from '@/lib/api/generated/endpoints/users/users';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -42,6 +44,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { NavGroup } from '@/types';
 import { HOME_PATH } from '@/lib/auth/constants';
 import { Icons } from '../icons';
+import { ThemeModeItem } from '../themes/theme-mode-item';
 
 function NavGroupMenu({
   group,
@@ -89,6 +92,7 @@ export default function AppSidebar({ installationName }: { installationName: str
   const { data: user } = useReadCurrentUser();
   const name = useAccountName();
   const adminGroups = useAdminNavGroups();
+  const updates = useCheckForUpdates();
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const role = user && user.role !== 'user' ? user.role : undefined;
@@ -175,6 +179,7 @@ export default function AppSidebar({ installationName }: { installationName: str
                     <Icons.settings aria-hidden />
                     Settings
                   </DropdownMenuItem>
+                  <ThemeModeItem />
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
@@ -185,9 +190,16 @@ export default function AppSidebar({ installationName }: { installationName: str
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className='text-muted-foreground flex items-center justify-end text-xs font-normal'>
-                    <span className='tabular-nums'>v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
-                  </DropdownMenuLabel>
+                  {user?.role === 'admin' ? (
+                    <CheckUpdatesItem
+                      checking={updates.isPending}
+                      onCheck={() => updates.mutate()}
+                    />
+                  ) : (
+                    <DropdownMenuLabel className='text-muted-foreground flex items-center justify-end text-xs font-normal'>
+                      <span className='tabular-nums'>v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
+                    </DropdownMenuLabel>
+                  )}
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

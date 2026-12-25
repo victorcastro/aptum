@@ -95,7 +95,7 @@ export function IdentitySheet({
   section?: IdentitySection;
   onOpenChange: (open: boolean) => void;
 }) {
-  const save = useSaveProfile('Profile', () => onOpenChange(false));
+  const save = useSaveProfile('Header', () => onOpenChange(false));
   const form = useForm<IdentityInput, unknown, IdentityValues>({
     resolver: zodResolver(identityFormSchema),
     defaultValues: {
@@ -122,7 +122,7 @@ export function IdentitySheet({
       sections={sections}
       defaultSection={section}
       onOpenChange={onOpenChange}
-      title='Edit profile'
+      title='Edit header'
       description='Your name, headline, contact details, links and availability open your CV.'
       submitLabel='Save changes'
       isSubmitting={form.formState.isSubmitting}

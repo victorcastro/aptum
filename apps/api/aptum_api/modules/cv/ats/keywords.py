@@ -44,11 +44,11 @@ def keyword_coverage(offer: str, doc: ATSDocument, profile: Profile) -> KeywordC
     missing = [k for k in keywords if k not in present]
     supported = [k for k in missing if profile_index.find_any(skill_terms(k))]
     suggestions = [
-        f"\"{k}\" appears in your profile but not in this CV: move it up in your skills or mention it in a bullet."
+        f"\"{k}\" appears in your saved CV but not in this one: move it up in your skills or mention it in a bullet."
         for k in supported
     ]
     suggestions += [
-        f"\"{k}\" is requested by the offer and not in your profile: add it only if you have real experience with it."
+        f"\"{k}\" is requested by the offer and not in your saved CV: add it only if you have real experience with it."
         for k in missing
         if k not in supported
     ]

@@ -24,7 +24,7 @@ const sentBody = (fetchMock: ReturnType<typeof stubFetch>) => {
 };
 
 const editProfile = async () =>
-  userEvent.click(await screen.findByRole('button', { name: 'Edit profile' }));
+  userEvent.click(await screen.findByRole('button', { name: 'Edit header' }));
 
 const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
 

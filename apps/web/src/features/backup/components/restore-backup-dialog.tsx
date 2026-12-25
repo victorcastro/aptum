@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import { toast } from 'sonner';
 
 import { OptionCombobox } from '@/components/forms/option-combobox';
+import { Icons } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,8 +15,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { reloadForProfileChange } from '@/features/auth/lib/session-client';
 import { useDegrees } from '@/features/educations/hooks/use-degrees';
@@ -33,6 +33,7 @@ import {
   toRestoreChoices,
   type Choice
 } from '../lib/restore-plan';
+import { BackupDropzone } from './backup-dropzone';
 import { RestoreProfileItem } from './restore-profile-item';
 
 interface Opened {
@@ -63,6 +64,7 @@ export function RestoreBackupDialog({
   const queryClient = useQueryClient();
   const degreeCatalog = useDegrees();
   const [opened, setOpened] = useState<Opened | null>(null);
+  const [fileName, setFileName] = useState<string>();
   const [fileError, setFileError] = useState<string>();
   const [choices, setChoices] = useState<Choice[]>([]);
   const [degrees, setDegrees] = useState<Record<string, number>>({});
@@ -93,9 +95,9 @@ export function RestoreBackupDialog({
     }))
   );
 
-  const openFile = async (file: File | undefined) => {
+  const openFile = async (file: File) => {
     setFileError(undefined);
-    if (!file) return;
+    setFileName(file.name);
     setWorking(true);
     try {
       const backup = await readBackupFile(file);
@@ -106,6 +108,13 @@ export function RestoreBackupDialog({
       setFileError(fileErrorMessage(error));
     }
     setWorking(false);
+  };
+
+  const chooseAnother = () => {
+    setOpened(null);
+    setFileName(undefined);
+    setChoices([]);
+    setDegrees({});
   };
 
   const restore = async () => {
@@ -135,12 +144,12 @@ export function RestoreBackupDialog({
   const updateChoice = (index: number, choice: Choice) =>
     setChoices((all) => all.map((other, position) => (position === index ? choice : other)));
 
-  const title = confirming ? 'Replace these profiles?' : 'Restore backup';
+  const title = confirming ? 'Replace these CVs?' : 'Restore backup';
   const description = confirming
-    ? 'Their current CVs are deleted for good. This cannot be undone.'
+    ? 'Their current content is deleted for good. This cannot be undone.'
     : opened
-      ? 'Choose what to do with each profile of the backup.'
-      : 'Choose a backup file downloaded from Aptum. Nothing changes until you confirm.';
+      ? 'Choose what to do with each CV of the backup.'
+      : 'Open a backup downloaded from Aptum. Nothing changes until you confirm.';
 
   return (
     <Dialog open onOpenChange={(open) => !open && !working && onClose()}>
@@ -154,19 +163,12 @@ export function RestoreBackupDialog({
         </DialogHeader>
         <div className='-mx-4 overflow-y-auto px-4 py-1'>
           {!opened && (
-            <Field data-invalid={fileError !== undefined || undefined}>
-              <FieldLabel htmlFor={`${id}-file`}>Backup file</FieldLabel>
-              <Input
-                id={`${id}-file`}
-                type='file'
-                accept='.json,application/json'
-                disabled={working}
-                aria-invalid={fileError !== undefined || undefined}
-                aria-describedby={fileError ? `${id}-file-error` : undefined}
-                onChange={(event) => void openFile(event.target.files?.[0])}
-              />
-              {fileError && <FieldError id={`${id}-file-error`}>{fileError}</FieldError>}
-            </Field>
+            <BackupDropzone
+              fileName={fileName}
+              error={fileError}
+              isReading={working}
+              onFile={(file) => void openFile(file)}
+            />
           )}
           {opened && confirming && (
             <ul className='list-disc pl-5'>
@@ -179,6 +181,15 @@ export function RestoreBackupDialog({
           )}
           {opened && !confirming && (
             <div className='flex flex-col gap-4'>
+              <div className='bg-muted/50 flex items-center gap-3 rounded-lg p-3'>
+                <Icons.post aria-hidden className='text-muted-foreground size-5 shrink-0' />
+                <p className='min-w-0 flex-1 truncate' title={fileName}>
+                  {fileName}
+                </p>
+                <Button size='sm' variant='ghost' disabled={working} onClick={chooseAnother}>
+                  Change file
+                </Button>
+              </div>
               <ul className='flex flex-col gap-3'>
                 {previews.map((preview, index) => (
                   <RestoreProfileItem
@@ -196,7 +207,7 @@ export function RestoreBackupDialog({
                 role='status'
                 className={overLimit ? 'text-destructive' : 'text-muted-foreground tabular-nums'}
               >
-                You will have {finalCount(choices, profiles)} of {MAX_PROFILES} profiles.
+                You will have {finalCount(choices, profiles)} of {MAX_PROFILES} CVs.
                 {overLimit && ' Replace or leave out some of them.'}
               </p>
               {missingDegrees.length > 0 && (

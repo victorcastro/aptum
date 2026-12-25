@@ -5,8 +5,6 @@ import { toast } from 'sonner';
 
 import { useAnalyticsConsent } from '@/components/analytics/use-analytics-consent';
 import { Icons } from '@/components/icons';
-import { ThemeModeToggle } from '@/components/themes/theme-mode-toggle';
-import { ThemeSelector } from '@/components/themes/theme-selector';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -196,21 +194,6 @@ function PasswordCard() {
   );
 }
 
-function AppearanceCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Appearance</CardTitle>
-        <CardDescription>Light or dark mode and the color theme of the app.</CardDescription>
-      </CardHeader>
-      <CardContent className='flex flex-wrap items-center gap-2'>
-        <ThemeModeToggle />
-        <ThemeSelector />
-      </CardContent>
-    </Card>
-  );
-}
-
 function PrivacyCard() {
   const switchId = useId();
   const consent = useAnalyticsConsent();
@@ -243,12 +226,13 @@ function PrivacyCard() {
 
 export function SettingsView() {
   return (
-    <div className='grid max-w-3xl gap-4'>
-      <AccountCard />
-      <PasswordCard />
+    <div className='grid max-w-3xl items-start gap-4 lg:max-w-6xl lg:grid-cols-[3fr_2fr]'>
+      <div className='grid min-w-0 gap-4'>
+        <AccountCard />
+        <PasswordCard />
+        <PrivacyCard />
+      </div>
       <BackupCard />
-      <AppearanceCard />
-      <PrivacyCard />
     </div>
   );
 }

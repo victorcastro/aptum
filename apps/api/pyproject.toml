@@ -1,6 +1,6 @@
 [project]
 name = "aptum-api"
-version = "0.2.0"
+version = "0.2.1"
 description = "Aptum backend: CV profiles, ATS-friendly CV generation and job matching, with role-based access control."
 readme = "README.md"
 authors = [

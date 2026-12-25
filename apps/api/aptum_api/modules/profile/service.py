@@ -270,5 +270,5 @@ class ProfileService:
     def _get_owned(self, user_id: int) -> Profile:
         profile = self.repository.find_selected(user_id, self.profile_id)
         if profile is None:
-            raise NotFoundError("Profile not found")
+            raise NotFoundError("CV not found")
         return profile

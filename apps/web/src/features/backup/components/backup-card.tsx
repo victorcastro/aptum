@@ -21,7 +21,7 @@ export function BackupCard() {
       <CardHeader>
         <CardTitle>Backup</CardTitle>
         <CardDescription>
-          Save your profiles and their CVs in a file. You can restore it here or in another Aptum.
+          Save your CVs in a file. You can restore it here or in another Aptum.
         </CardDescription>
       </CardHeader>
       <CardContent>

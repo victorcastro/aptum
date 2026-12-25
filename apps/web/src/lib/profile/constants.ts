@@ -1,5 +1,5 @@
 export const PROFILE_HEADER = 'X-Aptum-Profile';
-export const PROFILE_NOT_FOUND_DETAIL = 'Profile not found';
+export const PROFILE_NOT_FOUND_DETAIL = 'CV not found';
 export const CURRENT_PROFILE_PATH = '/profile/me';
 export const MAX_PROFILES = 5;
 

@@ -29,11 +29,11 @@ export const WARNING_LABELS: Record<KnownWarningCode, { title: string; hint: str
   },
   filler_removed: {
     title: 'Filler removed',
-    hint: 'Removed from this CV. Your profile is unchanged.'
+    hint: 'Removed from this CV. Your saved CV is unchanged.'
   },
   duplicate_removed: {
     title: 'Duplicates removed',
-    hint: 'Repeated text printed only once. Your profile is unchanged.'
+    hint: 'Repeated text printed only once. Your saved CV is unchanged.'
   },
   role_compressed: {
     title: 'Older roles shortened',
@@ -65,11 +65,11 @@ export const WARNING_LABELS: Record<KnownWarningCode, { title: string; hint: str
   },
   fidelity_removed: {
     title: 'Unverified facts removed',
-    hint: 'Text that your profile does not back up was left out.'
+    hint: 'Text that your saved CV does not back up was left out.'
   },
   fidelity_restored: {
-    title: 'Facts restored from your profile',
-    hint: 'A changed fact was put back as your profile states it.'
+    title: 'Facts restored from your saved CV',
+    hint: 'A changed fact was put back as your saved CV states it.'
   }
 };
 

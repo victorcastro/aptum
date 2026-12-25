@@ -69,8 +69,8 @@ function SkillEditDialog({ skill, onClose }: { skill: SkillRead; onClose: () => 
         <DialogHeader>
           <DialogTitle>Edit skill</DialogTitle>
           <DialogDescription>
-            Skills are shared across Aptum, so the new name shows on every profile that has this
-            skill. Each CV keeps its own category for it.
+            Skills are shared across Aptum, so the new name shows on every CV that has this skill.
+            Each CV keeps its own category for it.
           </DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={(event) => void onSubmit(event)} className='flex flex-col gap-4'>

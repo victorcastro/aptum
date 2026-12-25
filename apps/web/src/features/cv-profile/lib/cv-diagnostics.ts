@@ -33,7 +33,7 @@ export interface Diagnostic {
 }
 
 export const SECTION_LABELS: Record<DiagnosticSection, string> = {
-  profile: 'Profile',
+  profile: 'Header',
   experience: 'Experience',
   education: 'Education',
   skills: 'Skills',

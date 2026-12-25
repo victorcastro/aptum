@@ -25,7 +25,7 @@ describe('AtsReport', () => {
     expect(within(section('In this CV')).getByText('Python')).toBeTruthy();
     expect(within(section('In this CV')).getByText('Go')).toBeTruthy();
     expect(
-      within(section('In your profile but not in this CV')).getByText('Terraform')
+      within(section('In your saved CV but not in this one')).getByText('Terraform')
     ).toBeTruthy();
     expect(within(section('Missing')).getByText('Kubernetes')).toBeTruthy();
     expect(within(section('Missing')).queryByText('Terraform')).toBeNull();
@@ -72,7 +72,7 @@ describe('AtsReport', () => {
   it('shows fidelity issues as needs review', () => {
     render(<AtsReport report={reportFixture} />);
     expect(screen.getByText('Needs review (1)')).toBeTruthy();
-    expect(screen.getByText('The number 300 is not in your profile.')).toBeTruthy();
+    expect(screen.getByText('The number 300 is not in your saved CV.')).toBeTruthy();
   });
 
   it('handles a report without an offer, warnings or fidelity issues', () => {

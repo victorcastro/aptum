@@ -36,12 +36,12 @@ def check_choices(
     repeated names. Only the final names count, so two profiles may swap theirs."""
     indexes = [choice.index for choice in choices]
     if len(set(indexes)) != len(indexes) or max(indexes) >= in_file:
-        raise AptumError("Each profile of the backup can be restored only once")
+        raise AptumError("Each CV of the backup can be restored only once")
     replaced = [choice.replace_profile_id for choice in choices if choice.replace_profile_id is not None]
     if len(set(replaced)) != len(replaced):
-        raise AptumError("Each profile can be replaced only once")
+        raise AptumError("Each CV can be replaced only once")
     if set(replaced) - {profile.id for profile in profiles}:
-        raise NotFoundError("Profile not found")
+        raise NotFoundError("CV not found")
     if len(replaced) < len(choices) and not has_permission(user, Permission.profile_manage_multiple):
         raise ForbiddenError(f"Missing permission: {Permission.profile_manage_multiple.value}")
 

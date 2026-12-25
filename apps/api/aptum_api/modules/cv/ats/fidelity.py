@@ -92,23 +92,23 @@ def _experience_issues(exp: ATSExperience, facts: ProfileFacts) -> list[Fidelity
     issues = []
     for company in (exp.employer, exp.client):
         if company and normalize_name(company) not in facts.employers:
-            issues.append(FidelityIssue("employer", company, exp.title, "Employer not found in the profile."))
+            issues.append(FidelityIssue("employer", company, exp.title, "Employer not found in your saved CV."))
     if normalize_name(exp.position) not in facts.titles:
-        issues.append(FidelityIssue("title", exp.position, exp.title, "Job title not found in the profile."))
+        issues.append(FidelityIssue("title", exp.position, exp.title, "Job title not found in your saved CV."))
     for value in (exp.start, exp.end):
         if value and format_month(value) not in facts.months:
-            issues.append(FidelityIssue("date", format_month(value), exp.title, "Date not found in the profile."))
+            issues.append(FidelityIssue("date", format_month(value), exp.title, "Date not found in your saved CV."))
     return issues
 
 
 def _text_issues(location: str, text: str, facts: ProfileFacts) -> list[FidelityIssue]:
     issues = [
-        FidelityIssue("number", number, location, "Number not found in the profile.")
+        FidelityIssue("number", number, location, "Number not found in your saved CV.")
         for number in dict.fromkeys(numbers_in(text))
         if number not in facts.numbers
     ]
     issues += [
-        FidelityIssue("date", match.group(0), location, "Date not found in the profile.")
+        FidelityIssue("date", match.group(0), location, "Date not found in your saved CV.")
         for match in _MONTH_DATE.finditer(text)
         if match.group(0) not in facts.months
     ]
@@ -142,7 +142,7 @@ def _repair(doc: ATSDocument, profile: Profile, facts: ProfileFacts, warnings: l
         kept = [s for s in sentences if not _bad(s, facts)]
         for sentence in sentences:
             if sentence not in kept:
-                warnings.append(CVWarning("fidelity_removed", "Removed: not supported by the profile.",
+                warnings.append(CVWarning("fidelity_removed", "Removed: not supported by your saved CV.",
                                           section="summary", text=sentence))
         doc.summary = " ".join(kept) or None
 
@@ -153,13 +153,13 @@ def _repair(doc: ATSDocument, profile: Profile, facts: ProfileFacts, warnings: l
             exp.employer = source.employer.name
             exp.client = source.client.name if source.client else None
             exp.start, exp.end, exp.current = source.start_date, source.end_date, source.end_date is None
-            warnings.append(CVWarning("fidelity_restored", "Role header restored from the profile.",
+            warnings.append(CVWarning("fidelity_restored", "Role header restored from your saved CV.",
                                       section="experience", item=exp.title))
         if _bad(exp.description, facts):
             exp.description = None
         for bullet in [b for b in exp.bullets if _bad(b, facts)]:
             exp.bullets.remove(bullet)
-            warnings.append(CVWarning("fidelity_removed", "Removed: not supported by the profile.",
+            warnings.append(CVWarning("fidelity_removed", "Removed: not supported by your saved CV.",
                                       section="experience", item=exp.title, text=bullet))
 
     for project in doc.projects:

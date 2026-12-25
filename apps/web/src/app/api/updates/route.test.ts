@@ -8,7 +8,7 @@ import { json, stubFetch } from '@/test/utils';
 const jar = vi.hoisted(() => ({ get: vi.fn<() => { value: string } | undefined>() }));
 vi.mock('next/headers', () => ({ cookies: async () => jar }));
 
-const { GET } = await import('./route');
+const { GET, POST } = await import('./route');
 
 const ME = `GET ${TEST_API_URL}/users/me`;
 const HUB = `GET ${TAGS_URL}`;
@@ -19,6 +19,13 @@ const asAdmin = (hub: () => Response) => {
   stubFetch({ [ME]: () => json(adminFixture), [HUB]: hubMock });
   return hubMock;
 };
+const check = (site = 'same-origin') =>
+  POST(
+    new Request('http://localhost/api/updates', {
+      method: 'POST',
+      headers: { 'sec-fetch-site': site }
+    })
+  );
 const available = async () => (await (await GET()).json()).available;
 
 beforeEach(() => {
@@ -42,13 +49,13 @@ it.each([[['latest', '0.1.0']], [['0.0.9']], [[]]])('announces nothing for %j', 
   expect(await available()).toBeNull();
 });
 
-it('asks Docker Hub once a day, even for requests at the same time', async () => {
+it('asks Docker Hub once an hour, even for requests at the same time', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const hub = asAdmin(() => tags('0.2.0'));
   await Promise.all([GET(), GET()]);
   await GET();
   expect(hub).toHaveBeenCalledTimes(1);
-  vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+  vi.setSystemTime(Date.now() + 61 * 60 * 1000);
   await GET();
   expect(hub).toHaveBeenCalledTimes(2);
 });
@@ -84,4 +91,40 @@ it('answers only to administrators', async () => {
 
   jar.get.mockReturnValue(undefined);
   expect((await GET()).status).toBe(401);
+});
+
+it('asks Docker Hub again when an administrator checks, and remembers the answer', async () => {
+  let published = '0.1.0';
+  const hub = asAdmin(() => tags(published));
+  expect(await available()).toBeNull();
+  published = '0.2.0';
+  expect(await available()).toBeNull();
+  expect(await (await check()).json()).toEqual({ available: '0.2.0' });
+  expect(await available()).toBe('0.2.0');
+  expect(hub).toHaveBeenCalledTimes(2);
+});
+
+it('says when a check fails and keeps the version it knew', async () => {
+  let working = true;
+  asAdmin(() => (working ? tags('0.2.0') : json({}, 429)));
+  expect(await available()).toBe('0.2.0');
+  working = false;
+  expect((await check()).status).toBe(502);
+  expect(await available()).toBe('0.2.0');
+});
+
+it('refuses a check with UPDATE_CHECK=false', async () => {
+  vi.stubEnv('UPDATE_CHECK', 'false');
+  const hub = asAdmin(() => tags('0.2.0'));
+  expect((await check()).status).toBe(409);
+  expect(hub).not.toHaveBeenCalled();
+});
+
+it('refuses a check from another site or from someone who is not an administrator', async () => {
+  const hub = asAdmin(() => tags('0.2.0'));
+  expect((await check('cross-site')).status).toBe(403);
+  expect(hub).not.toHaveBeenCalled();
+
+  stubFetch({ [ME]: () => json(moderatorFixture) });
+  expect((await check()).status).toBe(403);
 });

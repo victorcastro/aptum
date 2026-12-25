@@ -41,7 +41,7 @@ class ProfilesService:
             self.db.commit()
         except IntegrityError as exc:
             self.db.rollback()
-            raise ConflictError("The profile could not be created because its data changed; try again") from exc
+            raise ConflictError("The CV could not be created because its data changed; try again") from exc
         self.db.refresh(profile)
         return profile
 
@@ -87,7 +87,7 @@ class ProfilesService:
         for profile in profiles:
             if profile.id == profile_id:
                 return profile
-        raise NotFoundError("Profile not found")
+        raise NotFoundError("CV not found")
 
     def _save(self, profile: Profile) -> Profile:
         self.db.commit()
