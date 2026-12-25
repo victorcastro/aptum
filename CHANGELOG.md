@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.1] - 2026-12-25
+
+- **Menu:** the administration options sit at the bottom, apart from your CVs and exports. Companies, skills, industries and degrees each have their own entry.
+
 ## [0.3.0] - 2026-12-25
 
 - **Updates:** administrators can check for a new version from the account menu. The notice now appears within about an hour.

@@ -42,6 +42,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { NavGroup } from '@/types';
+import { findActiveNavItem } from '@/lib/active-nav-item';
 import { HOME_PATH } from '@/lib/auth/constants';
 import { Icons } from '../icons';
 import { ThemeModeItem } from '../themes/theme-mode-item';
@@ -56,23 +57,19 @@ function NavGroupMenu({
   onNavigate: () => void;
 }) {
   const searchParams = useSearchParams();
+  const activeItem = findActiveNavItem(group.items, pathname, searchParams);
   return (
     <SidebarGroup className='py-0'>
       <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
       <SidebarMenu>
         {group.items.map((item) => {
           const Icon = item.icon ? Icons[item.icon] : Icons.logo;
-          const [itemPath, itemQuery] = item.url.split('?');
-          const itemFormat = new URLSearchParams(itemQuery).get('format');
-          const isActive =
-            pathname === itemPath &&
-            (!itemFormat || (searchParams.get('format') ?? 'pdf') === itemFormat);
           return (
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton
                 render={<Link href={item.url} aria-label={item.title} onClick={onNavigate} />}
                 tooltip={item.title}
-                isActive={isActive}
+                isActive={item === activeItem}
               >
                 <Icon />
                 <span>{item.title}</span>
@@ -137,14 +134,18 @@ export default function AppSidebar({ installationName }: { installationName: str
             onNavigate={() => setOpenMobile(false)}
           />
         ))}
-        {adminGroups.map((group) => (
-          <NavGroupMenu
-            key={group.label}
-            group={group}
-            pathname={pathname}
-            onNavigate={() => setOpenMobile(false)}
-          />
-        ))}
+        {adminGroups.length > 0 && (
+          <div className='mt-auto shrink-0 pt-6'>
+            {adminGroups.map((group) => (
+              <NavGroupMenu
+                key={group.label}
+                group={group}
+                pathname={pathname}
+                onNavigate={() => setOpenMobile(false)}
+              />
+            ))}
+          </div>
+        )}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
