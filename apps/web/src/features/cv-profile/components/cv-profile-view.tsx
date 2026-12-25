@@ -8,7 +8,11 @@ import { SectionLoadError } from '@/components/section/section-table';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { features } from '@/config/features';
 import { CertificationFormSheet } from '@/features/certifications/components/certification-form-sheet';
+import { ImportCvDialog } from '@/features/cv-import/components/import-cv-dialog';
+import { CvGuide } from '@/features/cv-start/components/cv-guide';
+import { CvStart } from '@/features/cv-start/components/cv-start';
 import { EducationFormSheet } from '@/features/educations/components/education-form-sheet';
 import { ExperienceFormSheet } from '@/features/experiences/components/experience-form-sheet';
 import { LanguageFormSheet } from '@/features/languages/components/language-form-sheet';
@@ -35,6 +39,8 @@ import {
 } from '../lib/cv-diagnostics';
 import type { CompletenessTarget } from '../lib/completeness';
 import { sortExperiences, visibleRows } from '../lib/cv-profile';
+import { isEmptyCv } from '../lib/empty-cv';
+import { CvActions } from './cv-actions';
 import { CompletenessCard } from './completeness-card';
 import {
   CertificationEntries,
@@ -142,6 +148,7 @@ function CvProfileContent({
   const [addingLanguage, setAddingLanguage] = useState(false);
   const [editingAbout, setEditingAbout] = useState(false);
   const [editingIdentity, setEditingIdentity] = useState<IdentitySection | null>(null);
+  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useQueryState('edit', editParser);
   const editSkills = () => void setEditing('skills');
   const extraFor = (section: DiagnosticSection): SectionExtra =>
@@ -182,11 +189,17 @@ function CvProfileContent({
 
   const header = (
     <>
+      {editable && (
+        <CvActions
+          exportHref={cvExportPath(profile.id)}
+          onImport={features.cvImport ? () => setImporting(true) : undefined}
+        />
+      )}
       <ProfileHeader
         profile={profile}
         onEdit={editable ? () => setEditingIdentity('identity') : undefined}
-        exportHref={editable ? cvExportPath(profile.id) : undefined}
       />
+      {importing && <ImportCvDialog profile={profile} onClose={() => setImporting(false)} />}
       {editingIdentity && (
         <IdentitySheet
           profile={profile}
@@ -424,6 +437,29 @@ function CvDiagnosticView() {
   return <CvProfileContent profile={profile} skillGroups={skillGroups} diagnostics={diagnostics} />;
 }
 
+type CvStage = 'start' | 'guide' | 'full';
+
+function CvEditor({ profile }: { profile: ProfileRead }) {
+  const [editing] = useQueryState('edit', editParser);
+  const [stage, setStage] = useState<CvStage>(() =>
+    isEmptyCv(profile) && !editing ? 'start' : 'full'
+  );
+
+  if (!editing && stage === 'guide') {
+    return (
+      <CvGuide
+        profile={profile}
+        onLeave={() => setStage('start')}
+        onFinish={() => setStage('full')}
+      />
+    );
+  }
+  if (!editing && stage === 'start' && isEmptyCv(profile)) {
+    return <CvStart profile={profile} onManual={() => setStage('guide')} />;
+  }
+  return <CvProfileContent profile={profile} editable />;
+}
+
 function CvLiveView() {
   const { data: profile, isPending, error, refetch } = useReadMyProfile();
 
@@ -432,7 +468,7 @@ function CvLiveView() {
     return <SectionLoadError error={error} onRetry={() => void refetch()} />;
   }
 
-  return <CvProfileContent profile={profile} editable />;
+  return <CvEditor key={profile.id} profile={profile} />;
 }
 
 export function CvProfileView({ diagnostic = false }: { diagnostic?: boolean }) {

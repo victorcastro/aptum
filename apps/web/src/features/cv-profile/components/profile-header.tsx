@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-
 import { Icons, type Icon } from '@/components/icons';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -54,15 +52,7 @@ function ExternalLink({
   );
 }
 
-export function ProfileHeader({
-  profile,
-  onEdit,
-  exportHref
-}: {
-  profile: ProfileRead;
-  onEdit?: () => void;
-  exportHref?: string;
-}) {
+export function ProfileHeader({ profile, onEdit }: { profile: ProfileRead; onEdit?: () => void }) {
   const links = headerLinks(profile.links);
   const countryName = useCountryName();
   const name = fullName(profile);
@@ -92,21 +82,11 @@ export function ProfileHeader({
               </p>
             </div>
           </div>
-          {(onEdit || exportHref) && (
-            <div className='flex flex-wrap gap-2'>
-              {onEdit && (
-                <Button variant='outline' size='sm' onClick={onEdit}>
-                  <Icons.edit />
-                  Edit header
-                </Button>
-              )}
-              {exportHref && (
-                <Link href={exportHref} className={buttonVariants({ size: 'sm' })}>
-                  <Icons.download />
-                  Export
-                </Link>
-              )}
-            </div>
+          {onEdit && (
+            <Button variant='outline' size='sm' onClick={onEdit}>
+              <Icons.edit />
+              Edit header
+            </Button>
           )}
         </div>
 

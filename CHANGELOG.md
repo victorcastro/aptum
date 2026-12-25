@@ -3,6 +3,8 @@
 ## [0.4.0] - 2026-12-25
 
 - **Export:** a button in each CV opens one page to choose the format, see the preview and download. It replaces the entries of the menu.
+- **Empty CVs:** a new CV starts with two options, import a file or enter it manually. The second guides you through the essentials in three steps. The import is still a preview with sample data.
+- **Logo:** the new icon and logo now appear in the menu, at sign-in and in the installer. The letters inside the icon are smaller.
 - **Addresses:** each CV has its own, with a random ID that cannot be guessed. The breadcrumb leads back to the CV and to your list.
 - **Updating:** your CVs are kept and get their new ID when Aptum starts. Back up first: an earlier version cannot open the updated database.
 - **Installer:** after installing Aptum again at the same address, sign-in no longer says that your session expired.

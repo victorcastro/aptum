@@ -1,13 +1,11 @@
 'use client';
 
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller } from 'react-hook-form';
 
 import {
   ActiveField,
   CountryField,
-  MonthField,
   RichTextField,
   SelectField,
   TextField
@@ -19,12 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { CompanyCombobox } from '@/features/companies/components/company-combobox';
-import type { CompanyOption } from '@/features/companies/lib/company';
-import { useSectionSave } from '@/features/profile/hooks/use-profile';
-import { addExperience, updateExperience } from '@/lib/api/generated/endpoints/profile/profile';
 import type { ExperienceRead } from '@/lib/api/generated/models';
-import { fieldErrors } from '@/lib/api/errors';
-import { changedFields } from '@/lib/schemas';
 import {
   EMPLOYMENT_TYPE_LABELS,
   EXPERIENCE_AREA_LABELS,
@@ -32,13 +25,11 @@ import {
   toOptions
 } from '@/lib/labels';
 import { companyLine } from '../lib/company-line';
-import { ExperienceSkillsField, type ExperienceSkill } from './experience-skills-field';
+import { useExperienceForm } from '../hooks/use-experience-form';
+import { EmployerField, EmploymentDates } from './experience-fields';
+import { ExperienceSkillsField } from './experience-skills-field';
 import { ResponsibilitiesEditor } from './responsibilities-editor';
-import {
-  experienceFormSchema,
-  type ExperienceFormInput,
-  type ExperienceFormValues
-} from '../schemas/experience';
+import type { ExperienceFormInput } from '../schemas/experience';
 
 const employmentTypeOptions = toOptions(EMPLOYMENT_TYPE_LABELS);
 const workModeOptions = toOptions(WORK_MODE_LABELS);
@@ -72,89 +63,28 @@ const SECTIONS: ReadonlyArray<{
   }
 ];
 
-const blankValues: Partial<ExperienceFormInput> = {
-  position: '',
-  client_id: null,
-  employment_type: null,
-  work_mode: null,
-  location_city: null,
-  location_country_code: null,
-  start_date: '',
-  end_date: null,
-  is_active: true,
-  description: null,
-  functions: [],
-  skill_ids: [],
-  area: null
-};
-
-function toFormValues(experience: ExperienceRead): ExperienceFormInput {
-  return {
-    position: experience.position,
-    employer_id: experience.employer.id,
-    client_id: experience.client?.id ?? null,
-    employment_type: experience.employment_type,
-    work_mode: experience.work_mode,
-    location_city: experience.location_city,
-    location_country_code: experience.location_country_code,
-    start_date: experience.start_date,
-    end_date: experience.end_date,
-    is_active: experience.is_active,
-    description: experience.description,
-    functions: (experience.functions ?? []).map((item) => item.description),
-    skill_ids: (experience.skills ?? []).map((skill) => skill.id),
-    area: experience.area ?? null
-  };
-}
-
 interface ExperienceFormSheetProps {
   experience?: ExperienceRead;
   onOpenChange: (open: boolean) => void;
 }
 
 export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceFormSheetProps) {
-  const employerId = useId();
   const clientId = useId();
-  const save = useSectionSave('Experience', () => onOpenChange(false));
-  const [employer, setEmployer] = useState<CompanyOption | null>(experience?.employer ?? null);
-  const [client, setClient] = useState<CompanyOption | null>(experience?.client ?? null);
-  const [hasClient, setHasClient] = useState(Boolean(experience?.client));
   const hasClientId = useId();
-  const [isCurrent, setIsCurrent] = useState(experience ? !experience.end_date : false);
-  const isCurrentId = useId();
-  const [skills, setSkills] = useState<ExperienceSkill[]>(experience?.skills ?? []);
-  const defaultValues = experience ? toFormValues(experience) : blankValues;
-
-  const form = useForm<ExperienceFormInput, unknown, ExperienceFormValues>({
-    resolver: zodResolver(experienceFormSchema),
-    defaultValues
-  });
-
-  const surfaceFunctionsError = (error: unknown): never => {
-    const message = Object.entries(fieldErrors(error)).find(
-      ([key]) => key === 'functions' || /^\d+$/.test(key)
-    )?.[1];
-    if (message) form.setError('functions', { message });
-    throw error;
-  };
-
-  const onSubmit = form.handleSubmit((values) => {
-    if (!isCurrent && !values.end_date) {
-      form.setError('end_date', { message: 'Choose the end month' });
-      return;
-    }
-    if (hasClient && !values.client_id) {
-      form.setError('client_id', { message: 'Choose the client company' });
-      return;
-    }
-    if (!experience) return save('added', () => addExperience(values).catch(surfaceFunctionsError));
-    const changes = changedFields(values, defaultValues);
-    return save('updated', async () => {
-      if (Object.keys(changes).length > 0) {
-        await updateExperience(experience.id, changes).catch(surfaceFunctionsError);
-      }
-    });
-  });
+  const {
+    form,
+    onSubmit,
+    employer,
+    setEmployer,
+    client,
+    setClient,
+    hasClient,
+    setHasClient,
+    isCurrent,
+    setIsCurrent,
+    skills,
+    setSkills
+  } = useExperienceForm({ experience, onDone: () => onOpenChange(false) });
 
   const { errors } = form.formState;
   const sections = SECTIONS.map(({ id, title, fields }) => ({
@@ -186,34 +116,7 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
             required
           />
 
-          <Controller
-            control={form.control}
-            name='employer_id'
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={employerId}>
-                  Employer
-                  <span aria-hidden className='text-destructive'>
-                    *
-                  </span>
-                </FieldLabel>
-                <CompanyCombobox
-                  id={employerId}
-                  value={employer}
-                  onChange={(company) => {
-                    setEmployer(company);
-                    field.onChange(company?.id);
-                  }}
-                  placeholder='Who hired you'
-                  invalid={fieldState.invalid}
-                />
-                <FieldDescription>
-                  The company that hired you and paid your salary.
-                </FieldDescription>
-                <FieldError errors={[fieldState.error]} />
-              </Field>
-            )}
-          />
+          <EmployerField control={form.control} employer={employer} onChange={setEmployer} />
 
           <Field orientation='horizontal'>
             <Checkbox
@@ -299,33 +202,7 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
             nullable
           />
 
-          <div className='flex flex-col gap-3'>
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <MonthField control={form.control} name='start_date' label='Start' required />
-              <MonthField
-                control={form.control}
-                name='end_date'
-                label='End'
-                placeholder={isCurrent ? 'Present' : 'Select month'}
-                disabled={isCurrent}
-                clearable={false}
-              />
-            </div>
-            <Field orientation='horizontal'>
-              <Checkbox
-                id={isCurrentId}
-                checked={isCurrent}
-                onCheckedChange={(checked) => {
-                  setIsCurrent(checked);
-                  if (checked) {
-                    form.setValue('end_date', null, { shouldDirty: true });
-                    form.clearErrors('end_date');
-                  }
-                }}
-              />
-              <FieldLabel htmlFor={isCurrentId}>I currently work here</FieldLabel>
-            </Field>
-          </div>
+          <EmploymentDates form={form} isCurrent={isCurrent} onCurrentChange={setIsCurrent} />
 
           <div className='grid gap-4 sm:grid-cols-2'>
             <TextField control={form.control} name='location_city' label='City' emptyAsNull />

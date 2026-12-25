@@ -44,7 +44,7 @@ export function useSectionSave(label: string, onDone: () => void, confirm = true
   };
 }
 
-export function useSaveProfile(label: string, onDone: () => void) {
+export function useSaveProfile(label: string, onDone: () => void, confirm = true) {
   const queryClient = useQueryClient();
   const updateProfile = useUpdateMyProfile();
   return async (data: ProfileUpdate) => {
@@ -52,7 +52,7 @@ export function useSaveProfile(label: string, onDone: () => void) {
       const updated = await updateProfile.mutateAsync({ data });
       queryClient.setQueryData(getReadMyProfileQueryKey(), updated);
       void queryClient.invalidateQueries({ queryKey: getListMyProfilesQueryKey() });
-      toast.success(`${label} updated`);
+      if (confirm) toast.success(`${label} updated`);
       trackEvent('profile_section_saved', { section: label });
       onDone();
     } catch (error) {

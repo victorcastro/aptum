@@ -24,6 +24,13 @@ export const profileFixture: ProfileRead = {
   projects: []
 };
 
+export const emptyProfileFixture: ProfileRead = {
+  ...profileFixture,
+  headline: null,
+  contact_email: null,
+  based_in: null
+};
+
 export const countriesFixture = [
   { code: 'CA', name: 'Canada' },
   { code: 'US', name: 'United States' }

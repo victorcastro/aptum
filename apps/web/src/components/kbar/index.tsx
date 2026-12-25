@@ -9,6 +9,7 @@ import {
   useRegisterActions
 } from 'kbar';
 import { useAdminNavItems } from '@/features/admin/hooks/use-admin-nav';
+import { isEmptyCv } from '@/features/cv-profile/lib/empty-cv';
 import { useProfiles } from '@/features/profiles/hooks/use-profiles';
 import { cvExportPath } from '@/lib/profile/paths';
 import { Kbd } from '@/components/ui/kbd';
@@ -80,15 +81,15 @@ function useAdminActions() {
 function useProfileActions() {
   const router = useRouter();
   const { visible, current } = useProfiles();
-  const currentId = current?.id;
-  const exportAction = currentId && {
+  const exportId = current && !isEmptyCv(current) ? current.id : undefined;
+  const exportAction = exportId && {
     id: 'exportCvAction',
     name: 'Export CV',
     shortcut: ['g', 'o'],
     keywords: 'export download pdf word markdown',
     section: 'Navigation',
     subtitle: 'Download the current CV',
-    perform: () => router.push(cvExportPath(currentId))
+    perform: () => router.push(cvExportPath(exportId))
   };
   const manageAction = visible && {
     id: 'profilesAction',
@@ -100,7 +101,7 @@ function useProfileActions() {
   };
   useRegisterActions(
     [exportAction, manageAction].filter((action) => !!action),
-    [visible, currentId]
+    [visible, exportId]
   );
 }
 

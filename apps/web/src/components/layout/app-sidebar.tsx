@@ -43,6 +43,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { NavGroup } from '@/types';
 import { findActiveNavItem } from '@/lib/active-nav-item';
 import { HOME_PATH } from '@/lib/auth/constants';
+import { AptumIcon } from '@/components/brand';
 import { Icons } from '../icons';
 import { ThemeModeItem } from '../themes/theme-mode-item';
 
@@ -112,9 +113,7 @@ export default function AppSidebar({ installationName }: { installationName: str
               size='lg'
               render={<Link href={HOME_PATH} aria-label={installationName} />}
             >
-              <div className='bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg'>
-                <Icons.post className='size-4' />
-              </div>
+              <AptumIcon className='size-8!' />
               <div className='grid flex-1 text-left text-sm leading-tight'>
                 <span className='truncate font-semibold'>{installationName}</span>
                 <span className='truncate text-xs'>CV builder</span>

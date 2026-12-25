@@ -118,7 +118,7 @@ describe('CV profile view', () => {
   it('links to the export page of this CV', async () => {
     setup(fullProfile);
 
-    const link = await screen.findByRole('link', { name: 'Export' });
+    const link = await screen.findByRole('link', { name: 'Export CV' });
     expect(link.getAttribute('href')).toBe(`/dashboard/cv/${fullProfile.id}/export`);
   });
 
