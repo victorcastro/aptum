@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { SESSION_COOKIE } from '@/lib/auth/constants';
 import { isSameOriginRequest } from '@/lib/auth/same-origin';
 import { SETUP_CODE_HEADER } from '@/features/setup/lib/constants';
 import { NO_STORE, detailResponse, retryAfterHeader } from '@/lib/server/api-response';
@@ -50,10 +51,12 @@ async function forward(request: NextRequest, context: RouteContext) {
   const responseHeaders = new Headers({ ...NO_STORE, ...retryAfterHeader(apiResponse) });
   const contentType = apiResponse.headers.get('content-type');
   if (contentType) responseHeaders.set('Content-Type', contentType);
-  return new NextResponse(apiResponse.body, {
+  const response = new NextResponse(apiResponse.body, {
     status: apiResponse.status,
     headers: responseHeaders
   });
+  if (endpoint === 'install' && apiResponse.ok) response.cookies.delete(SESSION_COOKIE);
+  return response;
 }
 
 export { forward as GET, forward as POST };

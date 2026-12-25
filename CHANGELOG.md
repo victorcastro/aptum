@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.2] - 2026-12-25
+
+- **Installer:** after installing Aptum again at the same address, sign-in no longer says that your session expired.
+
 ## [0.3.1] - 2026-12-25
 
 - **Menu:** the administration options sit at the bottom, apart from your CVs and exports. Companies, skills, industries and degrees each have their own entry.
