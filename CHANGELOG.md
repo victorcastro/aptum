@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.4] - 2026-12-25
+
+- **Releases:** every new version passes all the checks again before its image is published. Nothing changes in the app.
+
 ## [0.1.3] - 2026-12-25
 
 - **New logo:** Aptum has its own icon, a page with the letters CV. It appears in the browser tab, the README and the Dokploy template.
