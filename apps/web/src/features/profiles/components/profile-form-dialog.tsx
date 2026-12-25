@@ -107,7 +107,7 @@ export function ProfileFormDialog({
     <Dialog open onOpenChange={(open) => !open && !isSubmitting && onClose()}>
       <DialogContent showCloseButton={!isSubmitting}>
         <DialogHeader>
-          <DialogTitle>{profile ? 'Rename profile' : 'Add profile'}</DialogTitle>
+          <DialogTitle>{profile ? 'Rename profile' : 'New CV'}</DialogTitle>
           <DialogDescription>
             {profile
               ? 'The name is only for you. It is never printed on the CV.'
@@ -144,7 +144,7 @@ export function ProfileFormDialog({
               Cancel
             </Button>
             <LoadingButton type='submit' loading={isSubmitting}>
-              {profile ? 'Save' : 'Create profile'}
+              {profile ? 'Save' : 'Create CV'}
             </LoadingButton>
           </DialogFooter>
         </form>

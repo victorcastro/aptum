@@ -134,15 +134,13 @@ export function ProfileNavGroup() {
         {!isPending && canCreate && (
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip='Add profile'
+              tooltip='New CV'
               className='text-sidebar-foreground/70'
-              render={
-                <button type='button' aria-label='Add profile' disabled={isFull || !list.data} />
-              }
+              render={<button type='button' aria-label='New CV' disabled={isFull || !list.data} />}
               onClick={() => guardProfileChange(() => setCreating(true))}
             >
               <Icons.add aria-hidden />
-              <span>Add profile</span>
+              <span>New CV</span>
               {isFull && (
                 <span className='ml-auto text-xs tabular-nums'>
                   {profiles.length}/{MAX_PROFILES}

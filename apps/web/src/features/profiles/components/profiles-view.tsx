@@ -126,7 +126,7 @@ export function ProfilesView() {
                 onClick={() => setDialog({ kind: 'create' })}
               >
                 <Icons.add />
-                Add profile
+                New CV
               </Button>
             </CardAction>
           )}
