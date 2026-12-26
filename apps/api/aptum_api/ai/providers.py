@@ -1,7 +1,8 @@
 import logging
 import re
+import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 
@@ -16,6 +17,18 @@ from aptum_api.core.exceptions import AptumError
 logger = logging.getLogger(__name__)
 
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
+GENERATION_SECONDS = 130.0
+GENERATION_TIMEOUT = httpx.Timeout(30.0, connect=10.0, read=GENERATION_SECONDS)
+STRUCTURED_OUTPUT_TERMS = (
+    "schema",
+    "json mode",
+    "structured output",
+    "output format",
+    "output_config",
+    "text.format",
+    "response_format",
+    "responseformat",
+)
 MAX_PAGES = 20
 TEST_PROMPT = "Reply with OK."
 TEST_OUTPUT_TOKENS = 16
@@ -80,7 +93,11 @@ def _error_fields(response: httpx.Response) -> tuple[set[str], str]:
 
 
 def _failure(
-    provider: AiProvider, response: httpx.Response, *, testing_model: bool
+    provider: AiProvider,
+    response: httpx.Response,
+    *,
+    testing_model: bool,
+    generating: bool,
 ) -> ProviderError:
     name = PROVIDER_NAMES[provider]
     status = response.status_code
@@ -101,51 +118,87 @@ def _failure(
         )
     if status >= 500:
         return ProviderError(f"{name} is having problems; try again later")
-    if testing_model and status in (400, 404, 422):
+    if (
+        generating
+        and status in (400, 422)
+        and any(term in message for term in STRUCTURED_OUTPUT_TERMS)
+    ):
+        return ProviderError(
+            "This model does not support structured output; choose another model"
+        )
+    if (testing_model and status in (400, 404, 422)) or (generating and status == 404):
         return ProviderError(
             "This model is not available with your key; choose another one"
         )
     return ProviderError(f"{name} did not accept the request")
 
 
-def _unexpected(provider: AiProvider) -> ProviderError:
+def unexpected_response(provider: AiProvider) -> ProviderError:
     logger.warning("%s sent an unexpected response", PROVIDER_NAMES[provider])
     return ProviderError(
         f"{PROVIDER_NAMES[provider]} sent an unexpected response; try again later"
     )
 
 
+def _read(response: httpx.Response, deadline: float | None) -> httpx.Response:
+    content = bytearray()
+    for chunk in response.iter_bytes():
+        content += chunk
+        if deadline is not None and time.monotonic() > deadline:
+            raise httpx.ReadTimeout("The answer took too long")
+    return httpx.Response(response.status_code, content=bytes(content))
+
+
 @dataclass
 class ProviderClient:
     provider: AiProvider
-    api_key: str
+    api_key: str = field(repr=False)
 
     def _request(
-        self, method: str, path: str, *, testing_model: bool = False, **options
+        self,
+        method: str,
+        path: str,
+        *,
+        testing_model: bool = False,
+        generating: bool = False,
+        **options,
     ) -> dict:
+        timeout = GENERATION_TIMEOUT if generating else TIMEOUT
+        deadline = time.monotonic() + GENERATION_SECONDS if generating else None
         try:
-            with httpx.Client(
-                timeout=TIMEOUT, follow_redirects=False, transport=transport()
-            ) as client:
-                response = client.request(
+            with (
+                httpx.Client(
+                    timeout=timeout, follow_redirects=False, transport=transport()
+                ) as client,
+                client.stream(
                     method,
                     f"{BASE_URLS[self.provider]}{path}",
                     headers=_auth_headers(self.provider, self.api_key),
                     **options,
-                )
+                ) as stream,
+            ):
+                response = _read(stream, deadline)
         except httpx.HTTPError as exc:
             name = PROVIDER_NAMES[self.provider]
             logger.warning("%s could not be reached: %s", name, type(exc).__name__)
             raise ProviderError(f"Could not reach {name}; try again later") from None
         if not response.is_success:
-            raise _failure(self.provider, response, testing_model=testing_model)
+            raise _failure(
+                self.provider,
+                response,
+                testing_model=testing_model,
+                generating=generating,
+            )
         try:
             body = response.json()
         except ValueError:
-            raise _unexpected(self.provider) from None
+            raise unexpected_response(self.provider) from None
         if not isinstance(body, dict):
-            raise _unexpected(self.provider)
+            raise unexpected_response(self.provider)
         return body
+
+    def generate(self, path: str, payload: dict) -> dict:
+        return self._request("POST", path, generating=True, json=payload)
 
     def _pages(
         self, params: dict, next_params: Callable[[dict], dict | None]
@@ -165,7 +218,7 @@ class ProviderClient:
                 model for model in models if re.fullmatch(MODEL_ID_PATTERN, model.id)
             ]
         except (KeyError, TypeError, AttributeError, ValueError):
-            raise _unexpected(self.provider) from None
+            raise unexpected_response(self.provider) from None
         ids = [model.id for model in models]
         chosen = next(
             (model_id for model_id in preselected if model_id in ids),
@@ -208,6 +261,13 @@ class ProviderClient:
             raise ProviderError(
                 "This model is not available with your key; choose another one"
             )
+
+
+def provider_problem(provider: AiProvider) -> ProviderError:
+    logger.warning("%s failed to generate an answer", PROVIDER_NAMES[provider])
+    return ProviderError(
+        f"{PROVIDER_NAMES[provider]} is having problems; try again later"
+    )
 
 
 def _list_openai(client: ProviderClient) -> tuple[list[AiModel], list[str]]:

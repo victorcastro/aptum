@@ -106,6 +106,16 @@ The API calls only the fixed addresses of these providers, so the server needs o
 
 The key is encrypted with `secrets.key`, which the API creates in `APTUM_DATA_DIR`: keep that directory along with the database, or users have to save their keys again. In code, `AiSettingsService(db).credentials(user_id)` returns the provider, the model and the key, or `None`.
 
+## Import a CV
+
+`modules/cv_import` fills an empty CV from a PDF or Word file, with the user's own AI key and [LangGraph](../../docs/architecture.md#import-a-cv).
+
+1. `POST /cvs/current/imports` receives the file and returns a draft: the items found, the questions to complete them and notices about what was left out.
+2. `POST /cvs/current/imports/{import_id}/confirm` saves the chosen items with the answers.
+3. `DELETE /cvs/current/imports/{import_id}` discards the draft.
+
+A draft waits in memory for 30 minutes, one for each user, and a restart loses it. If saving fails, it can be confirmed again without another call to the AI provider. The API turns off the LangSmith tracing that LangGraph includes.
+
 ## Roles and permissions
 
 Every user has one role: `user`, `moderator`, `admin` or a custom one. Roles and their grants live in the database and are edited from the web. `admin` always has every permission, and nobody can grant a permission they lack.

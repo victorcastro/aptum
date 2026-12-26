@@ -1,6 +1,6 @@
 # 0004. LangGraph for the AI flows
 
-- **Status:** accepted, not implemented yet. LangGraph is not a dependency of Aptum 0.7.0.
+- **Status:** accepted. The import of a CV uses it since Aptum 0.8.0; the other flows are planned.
 - **Date:** 2026-12-26
 
 ## Context

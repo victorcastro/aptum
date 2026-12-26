@@ -1,6 +1,6 @@
 [project]
 name = "aptum-api"
-version = "0.6.0"
+version = "0.7.0"
 description = "Aptum backend: CV data and ATS-friendly CV generation, with role-based access control."
 readme = "README.md"
 authors = [
@@ -21,6 +21,8 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "cryptography>=51.0.1",
     "httpx>=0.28.1",
+    "langgraph>=1.3.6",
+    "pypdf>=6.19.0",
 ]
 
 [tool.fastapi]
@@ -37,7 +39,6 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "import-linter>=2.18",
-    "pypdf>=6.19.0",
     "pytest>=9.1.1",
     "ruff>=0.16.10",
 ]
@@ -75,16 +76,28 @@ forbidden_modules = [
     "aptum_api.modules.ai_settings",
     "aptum_api.modules.backup",
     "aptum_api.modules.cv_export",
+    "aptum_api.modules.cv_import",
     "aptum_api.modules.setup",
 ]
 
 [[tool.importlinter.contracts]]
 id = "cv-export"
-name = "cv_export does not depend on backup, setup or ai_settings"
+name = "cv_export does not depend on backup, setup, ai_settings or cv_import"
 type = "forbidden"
 source_modules = ["aptum_api.modules.cv_export"]
 forbidden_modules = [
     "aptum_api.modules.ai_settings",
+    "aptum_api.modules.backup",
+    "aptum_api.modules.cv_import",
+    "aptum_api.modules.setup",
+]
+
+[[tool.importlinter.contracts]]
+id = "cv-import"
+name = "cv_import does not depend on backup or setup"
+type = "forbidden"
+source_modules = ["aptum_api.modules.cv_import"]
+forbidden_modules = [
     "aptum_api.modules.backup",
     "aptum_api.modules.setup",
 ]

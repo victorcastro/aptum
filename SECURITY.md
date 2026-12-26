@@ -37,4 +37,4 @@ This is a free project, so there is no reward and no promised response time.
 - **The server.** Whoever controls it, or can open a terminal in the container, can read everything, including the AI API keys, and change any password.
 - **Updates.** Aptum does not update itself. Administrators see a notice when there is a new version, unless `UPDATE_CHECK` is `false`.
 
-When a user saves an AI API key or lists the models, the server sends the key to the provider they chose, and to no one else.
+When a user saves an AI API key, lists the models or imports a CV, the server sends the key to the provider they chose, and to no one else. Importing a CV also sends that provider the text of the file, contact details included.

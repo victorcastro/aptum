@@ -1,22 +1,11 @@
 import Link from 'next/link';
 
 import { Icons } from '@/components/icons';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 
-interface CvActionsProps {
-  exportHref: string;
-  onImport?: () => void;
-}
-
-export function CvActions({ exportHref, onImport }: CvActionsProps) {
+export function CvActions({ exportHref }: { exportHref: string }) {
   return (
     <div className='flex flex-wrap justify-end gap-2'>
-      {onImport && (
-        <Button variant='outline' size='lg' onClick={onImport}>
-          <Icons.upload />
-          Import CV
-        </Button>
-      )}
       <Link href={exportHref} className={buttonVariants({ size: 'lg' })}>
         <Icons.download />
         Export CV

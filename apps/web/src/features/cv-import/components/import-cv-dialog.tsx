@@ -1,11 +1,15 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { FileDropzone } from '@/components/file-dropzone';
 import { Icons } from '@/components/icons';
-import { Button } from '@/components/ui/button';
+import { SectionLoadError } from '@/components/section/section-table';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -14,13 +18,34 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { LoadingButton } from '@/components/ui/loading-button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { settingsNavItem } from '@/config/nav-config';
+import { AI_PROVIDERS } from '@/features/ai-settings/schemas/ai-settings';
+import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { errorMessage } from '@/lib/api/errors';
-import type { CVRead } from '@/lib/api/generated/models';
-import { suggestedSelection, type CvDraft, type DraftAnswers } from '../lib/cv-draft';
+import { ApiError } from '@/lib/api/fetcher';
+import {
+  cancelCvImport,
+  startCvImport,
+  useConfirmCvImport
+} from '@/lib/api/generated/endpoints/cv-import/cv-import';
+import { getListMyCvsQueryKey, getReadMyCvQueryKey } from '@/lib/api/generated/endpoints/cvs/cvs';
+import { useReadMyAiSettings } from '@/lib/api/generated/endpoints/users/users';
+import type { CVImportRead } from '@/lib/api/generated/models';
+import { CV_HEADER } from '@/lib/cvs/constants';
+import { confirmation, suggestedSelection, type DraftAnswers } from '../lib/cv-draft';
 import { CV_FILE_ACCEPT, CV_FILE_HINT, cvFileError } from '../lib/cv-file';
-import { interpretCvMock } from '../lib/interpret-cv-mock';
 import { DraftQuestions } from './draft-questions';
 import { DraftReview } from './draft-review';
+
+const EXPIRED_MESSAGE = 'This import expired. Choose your file again.';
+
+function discardImport(importId: string, cvId: string) {
+  cancelCvImport(importId, { headers: { [CV_HEADER]: cvId } }).catch((error: unknown) =>
+    console.error('[cv-import] could not cancel the import', error)
+  );
+}
 
 type Step = 'file' | 'questions' | 'review';
 
@@ -31,7 +56,8 @@ const STEP_TEXT: Record<Step, { title: string; description: string }> = {
   },
   questions: {
     title: 'Clarify some details',
-    description: 'Your file does not make these clear. Leave blank anything you prefer to skip.'
+    description:
+      'Your file does not make these clear. You can leave any blank, but that item is not added.'
   },
   review: {
     title: 'Review what was found',
@@ -39,26 +65,92 @@ const STEP_TEXT: Record<Step, { title: string; description: string }> = {
   }
 };
 
+function FileStep({
+  fileName,
+  error,
+  isReading,
+  onFile
+}: {
+  fileName?: string;
+  error?: string;
+  isReading: boolean;
+  onFile: (file: File) => void;
+}) {
+  const settings = useReadMyAiSettings();
+
+  if (settings.isPending) {
+    return <Skeleton className='h-52 w-full' role='status' aria-label='Loading' />;
+  }
+  if (!settings.data) {
+    return <SectionLoadError error={settings.error} onRetry={() => void settings.refetch()} />;
+  }
+  const { provider } = settings.data;
+  if (!provider) {
+    return (
+      <div className='flex flex-col items-start gap-3'>
+        <p>Aptum uses AI to read your file. First, add your AI key in Settings.</p>
+        <Link href={settingsNavItem.url} className={buttonVariants()}>
+          Go to Settings
+        </Link>
+      </div>
+    );
+  }
+  const name = AI_PROVIDERS.find((option) => option.value === provider)?.label ?? provider;
+  return (
+    <>
+      <p>
+        The text of your CV, contact details included, is sent to {name}, your AI provider, which
+        charges you for it.
+      </p>
+      <FileDropzone
+        label='CV file'
+        accept={CV_FILE_ACCEPT}
+        hint={CV_FILE_HINT}
+        prompt='Drag your CV here'
+        readingText='Reading your CV… This can take a minute or two.'
+        fileName={fileName}
+        error={error}
+        isReading={isReading}
+        onFile={onFile}
+      />
+    </>
+  );
+}
+
 interface ImportCvDialogProps {
-  cv: CVRead;
+  cvId: string;
   onClose: () => void;
 }
 
-export function ImportCvDialog({ cv, onClose }: ImportCvDialogProps) {
+export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
   const [step, setStep] = useState<Step>('file');
   const [fileName, setFileName] = useState<string>();
   const [fileError, setFileError] = useState<string>();
   const [isReading, setIsReading] = useState(false);
-  const [draft, setDraft] = useState<CvDraft | null>(null);
+  const [draft, setDraft] = useState<CVImportRead | null>(null);
   const [answers, setAnswers] = useState<DraftAnswers>({});
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [targetId, setTargetId] = useState<string>();
+  const [saveError, setSaveError] = useState<string>();
+  const queryClient = useQueryClient();
+  const invalidateCurrentCv = useInvalidateCurrentCv();
+  const confirm = useConfirmCvImport();
   const request = useRef<AbortController>(null);
+  const openImportId = useRef<string>(null);
   const body = useRef<HTMLDivElement>(null);
 
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      if (openImportId.current) discardImport(openImportId.current, cvId);
+    },
+    [cvId]
+  );
 
-  const goTo = (next: Step) => {
+  const goTo = (next: Step, questionId?: string) => {
     setStep(next);
+    setTargetId(questionId);
+    setSaveError(undefined);
     body.current?.scrollTo?.({ top: 0 });
     body.current?.focus();
   };
@@ -71,23 +163,36 @@ export function ImportCvDialog({ cv, onClose }: ImportCvDialogProps) {
     const controller = new AbortController();
     request.current = controller;
     setIsReading(true);
+    body.current?.focus();
     try {
-      const result = await interpretCvMock(file, cv, controller.signal);
+      const result = await startCvImport({ file }, { signal: controller.signal });
+      if (controller.signal.aborted) {
+        discardImport(result.id, cvId);
+        return;
+      }
+      openImportId.current = result.id;
       setDraft(result);
       setAnswers({});
       setSelected(suggestedSelection(result));
       goTo(result.questions.length > 0 ? 'questions' : 'review');
     } catch (error) {
       if (controller.signal.aborted) return;
-      setFileError(errorMessage(error, 'Could not read your CV'));
+      setFileError(errorMessage(error, 'Could not read your CV. Try again.'));
     }
     setIsReading(false);
   };
 
-  const chooseAnother = () => {
+  const reset = (error?: string) => {
     setDraft(null);
     setFileName(undefined);
+    setFileError(error);
     goTo('file');
+  };
+
+  const chooseAnother = () => {
+    if (openImportId.current) discardImport(openImportId.current, cvId);
+    openImportId.current = null;
+    reset();
   };
 
   const select = (itemId: string, isSelected: boolean) =>
@@ -98,15 +203,37 @@ export function ImportCvDialog({ cv, onClose }: ImportCvDialogProps) {
       return next;
     });
 
-  const finish = () => {
-    toast.info('This is a preview. Your CV was not changed.');
-    onClose();
+  const chosen = draft ? confirmation(draft, answers, selected) : null;
+
+  const save = async () => {
+    if (!draft || !chosen) return;
+    setSaveError(undefined);
+    openImportId.current = null;
+    try {
+      const updated = await confirm.mutateAsync({ importId: draft.id, data: chosen });
+      queryClient.setQueryData(getReadMyCvQueryKey(), updated);
+      void invalidateCurrentCv();
+      void queryClient.invalidateQueries({ queryKey: getListMyCvsQueryKey() });
+      toast.success('Your CV was updated');
+      onClose();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        reset(EXPIRED_MESSAGE);
+        return;
+      }
+      openImportId.current = draft.id;
+      setSaveError(errorMessage(error, 'Could not save your CV. Try again.'));
+    }
   };
 
   const { title, description } = STEP_TEXT[step];
 
   return (
-    <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open
+      disablePointerDismissal
+      onOpenChange={(open) => !open && !confirm.isPending && onClose()}
+    >
       <DialogContent className='max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-xl'>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -119,19 +246,8 @@ export function ImportCvDialog({ cv, onClose }: ImportCvDialogProps) {
           tabIndex={-1}
           className='-mx-4 flex flex-col gap-4 overflow-y-auto px-4 py-1 outline-none'
         >
-          <p className='bg-muted/50 flex items-start gap-2 rounded-lg p-3'>
-            <Icons.info aria-hidden className='mt-0.5 size-4 shrink-0' />
-            <span>
-              Preview with sample data. Your file stays in this browser and is not read yet.
-            </span>
-          </p>
           {step === 'file' && (
-            <FileDropzone
-              label='CV file'
-              accept={CV_FILE_ACCEPT}
-              hint={CV_FILE_HINT}
-              prompt='Drag your CV here'
-              readingText='Reading your CV…'
+            <FileStep
               fileName={fileName}
               error={fileError}
               isReading={isReading}
@@ -144,7 +260,12 @@ export function ImportCvDialog({ cv, onClose }: ImportCvDialogProps) {
               <p className='min-w-0 flex-1 truncate' title={fileName}>
                 {fileName}
               </p>
-              <Button size='sm' variant='ghost' onClick={chooseAnother}>
+              <Button
+                size='sm'
+                variant='ghost'
+                disabled={confirm.isPending}
+                onClick={chooseAnother}
+              >
                 Change file
               </Button>
             </div>
@@ -153,30 +274,51 @@ export function ImportCvDialog({ cv, onClose }: ImportCvDialogProps) {
             <DraftQuestions
               questions={draft.questions}
               answers={answers}
+              targetId={targetId}
               onAnswer={(questionId, value) =>
                 setAnswers((all) => ({ ...all, [questionId]: value }))
               }
             />
           )}
           {draft && step === 'review' && (
-            <DraftReview draft={draft} answers={answers} selected={selected} onSelect={select} />
+            <DraftReview
+              draft={draft}
+              answers={answers}
+              selected={selected}
+              onSelect={select}
+              onAnswerMissing={(questionId) => goTo('questions', questionId)}
+            />
           )}
         </div>
         <DialogFooter>
+          {saveError && (
+            <Alert variant='destructive' className='sm:mr-auto'>
+              <AlertDescription>{saveError}</AlertDescription>
+            </Alert>
+          )}
           {step === 'review' && draft && draft.questions.length > 0 ? (
-            <Button variant='outline' onClick={() => goTo('questions')}>
+            <Button
+              variant='outline'
+              disabled={confirm.isPending}
+              onClick={() => goTo('questions')}
+            >
               Back
             </Button>
           ) : (
-            <Button variant='outline' onClick={onClose}>
+            <Button variant='outline' disabled={confirm.isPending} onClick={onClose}>
               Cancel
             </Button>
           )}
           {step === 'questions' && <Button onClick={() => goTo('review')}>Continue</Button>}
           {step === 'review' && (
-            <Button disabled={selected.size === 0} onClick={finish}>
+            <LoadingButton
+              disabled={!chosen?.item_ids.length}
+              loading={confirm.isPending}
+              loadingLabel='Saving your CV…'
+              onClick={() => void save()}
+            >
               Add to my CV
-            </Button>
+            </LoadingButton>
           )}
         </DialogFooter>
       </DialogContent>

@@ -81,7 +81,7 @@ Features about the CV:
 | `cvs` | The list of CVs, switching between them, and the hooks and forms of the current CV. |
 | `cv-editor` | The page that shows and edits one CV. |
 | `cv-start` | The first steps of an empty CV. |
-| `cv-import` | Import from a file. Turned off in `src/config/features.ts`. |
+| `cv-import` | Fills an empty CV from a PDF or Word file, with the user’s AI provider. |
 | `cv-export` | The export page. |
 
 ## Module boundaries
