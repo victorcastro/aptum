@@ -49,6 +49,7 @@ docker run -d --rm --name "$db_container" --tmpfs /var/lib/postgresql \
   -p "127.0.0.1:$db_port:5432" "$db_image" >/dev/null
 
 export ENVIRONMENT=development
+export APTUM_DATA_DIR="$root/apps/api/.data"
 export DATABASE_URL="postgresql+psycopg://aptum:aptum@127.0.0.1:$db_port/aptum"
 export API_URL="http://127.0.0.1:$api_port"
 export APP_URL="http://localhost:$web_port"

@@ -92,7 +92,7 @@ In the database of your own installation, on your computer or your server. Aptum
 <details>
 <summary><strong>Can I save a copy of my CVs, or move them to another Aptum?</strong></summary>
 
-Yes. In **Settings**, press **Download backup** and choose the CVs. The file has all their content, so keep it in a safe place. To use it, press **Restore backup** in this Aptum or in another one.
+Yes. In **Backups**, in the sidebar, press **Download backup** and choose the CVs. The file has all their content, so keep it in a safe place. To use it, press **Restore backup** in this Aptum or in another one.
 
 </details>
 
@@ -143,9 +143,9 @@ Aptum serves plain HTTP on its port. For HTTPS, put a reverse proxy in front (Ca
 <details>
 <summary><strong>Back up</strong></summary>
 
-This saves the whole installation, with every user. To save only your own CVs, use **Settings** in Aptum.
+This saves the whole installation, with every user. To save only your own CVs, use **Backups** in Aptum.
 
-All the data is in Postgres. From the folder of `compose.yml`:
+All the data is in Postgres, except the key that encrypts the AI API keys, in the data volume of `aptum`. Without it, each user saves theirs again in **Settings**. From the folder of `compose.yml`:
 
 ```bash
 docker compose exec -T postgres pg_dump -U aptum aptum > aptum.sql

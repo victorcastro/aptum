@@ -1,6 +1,13 @@
 from enum import StrEnum
 
 
+class AiProvider(StrEnum):
+    openai = "openai"
+    anthropic = "anthropic"
+    google = "google"
+    deepseek = "deepseek"
+
+
 class WorkMode(StrEnum):
     remote = "remote"
     onsite = "onsite"

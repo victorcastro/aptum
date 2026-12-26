@@ -41,6 +41,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { NavGroup } from '@/types';
+import { preferenceNavItems } from '@/config/nav-config';
 import { findActiveNavItem } from '@/lib/active-nav-item';
 import { HOME_PATH } from '@/lib/auth/constants';
 import { AptumIcon } from '@/components/brand';
@@ -124,6 +125,11 @@ export default function AppSidebar({ installationName }: { installationName: str
       </SidebarHeader>
       <SidebarContent className='overflow-x-hidden'>
         <ProfileNavGroup />
+        <NavGroupMenu
+          group={{ label: 'Preferences', items: preferenceNavItems }}
+          pathname={pathname}
+          onNavigate={() => setOpenMobile(false)}
+        />
         {adminGroups.length > 0 && (
           <div className='mt-auto shrink-0 pt-6'>
             {adminGroups.map((group) => (
@@ -166,9 +172,9 @@ export default function AppSidebar({ installationName }: { installationName: str
                   </>
                 )}
                 <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={() => router.push('/dashboard/settings')}>
-                    <Icons.settings aria-hidden />
-                    Settings
+                  <DropdownMenuItem onClick={() => router.push('/dashboard/account')}>
+                    <Icons.account aria-hidden />
+                    Account
                   </DropdownMenuItem>
                   <ThemeModeItem />
                 </DropdownMenuGroup>

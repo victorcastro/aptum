@@ -95,6 +95,21 @@ export const adminNavGroups: NavGroup[] = [
 
 export const PROFILES_PATH = '/dashboard/cvs';
 
+export const settingsNavItem: NavItem = {
+  title: 'Settings',
+  url: '/dashboard/settings',
+  icon: 'settings',
+  shortcut: ['g', ',']
+};
+
+export const backupsNavItem: NavItem = {
+  title: 'Backups',
+  url: '/dashboard/backups',
+  icon: 'download'
+};
+
+export const preferenceNavItems: NavItem[] = [settingsNavItem, backupsNavItem];
+
 export const accountNavItems: NavItem[] = [
-  { title: 'Settings', url: '/dashboard/settings', icon: 'settings', shortcut: ['g', ','] }
+  { title: 'Account', url: '/dashboard/account', icon: 'account' }
 ];

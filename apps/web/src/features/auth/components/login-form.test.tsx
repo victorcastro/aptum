@@ -75,9 +75,30 @@ it.each([
   expect(assign).not.toHaveBeenCalled();
 });
 
+it('shows and hides the password from the keyboard', async () => {
+  render(<LoginForm />);
+  const password = screen.getByLabelText<HTMLInputElement>(/^Password/);
+  await userEvent.type(password, 'correct horse battery');
+  expect(password.type).toBe('password');
+
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show password' }));
+  await userEvent.keyboard('{Enter}');
+  expect(password.type).toBe('text');
+  expect(password.value).toBe('correct horse battery');
+  expect(password.autocomplete).toBe('current-password');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+  expect(password.type).toBe('password');
+  expect(signIn).not.toHaveBeenCalled();
+});
+
 it('has no sign-up nor other providers', () => {
   render(<LoginForm />);
-  expect(screen.getAllByRole('button')).toHaveLength(1);
+  expect(screen.getAllByRole('button').map((button) => button.getAttribute('type'))).toEqual([
+    'button',
+    'submit'
+  ]);
   expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/forgot-password'
   ]);

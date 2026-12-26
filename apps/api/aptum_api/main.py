@@ -13,6 +13,7 @@ from aptum_api.core.config import get_settings
 from aptum_api.core.dependencies import get_current_user
 from aptum_api.core.exceptions import UnavailableError, register_exception_handlers
 from aptum_api.core.logging_config import configure_logging
+from aptum_api.modules.ai_settings.router import router as ai_settings_router
 from aptum_api.modules.audit.router import router as audit_router
 from aptum_api.modules.auth.router import router as auth_router
 from aptum_api.modules.backup.router import router as backup_router
@@ -78,6 +79,7 @@ if cors_origins:
 app.include_router(setup_router)
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(ai_settings_router)
 app.include_router(profiles_router)
 app.include_router(profile_router)
 app.include_router(backup_router)

@@ -1,6 +1,6 @@
 [project]
 name = "aptum-api"
-version = "0.4.0"
+version = "0.5.0"
 description = "Aptum backend: CV profiles, ATS-friendly CV generation and job matching, with role-based access control."
 readme = "README.md"
 authors = [
@@ -19,6 +19,8 @@ dependencies = [
     "scalar-fastapi>=1.9.1",
     "python-docx>=1.2.0",
     "argon2-cffi>=25.1.0",
+    "cryptography>=51.0.1",
+    "httpx>=0.28.1",
 ]
 
 [tool.fastapi]

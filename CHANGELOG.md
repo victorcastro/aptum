@@ -2,7 +2,10 @@
 
 ## [0.5.1] - 2026-12-26
 
-- **Development:** `scripts/run-develop.sh` starts the API, the web and a temporary database with demo users.
+- **AI API key:** each user can save their own OpenAI, Anthropic, Google or DeepSeek key in **Settings** and choose a model from the provider's current list, ready for the AI features. Saving sends one tiny test request, billed by the provider. The key is stored encrypted and is not part of the backup file.
+- **Development:** `scripts/run-develop.sh` starts the API, the web and a temporary database with demo users. In development, the sign-in page shows a panel with those accounts, ready to copy.
+- **Settings:** now in the sidebar, under **Preferences**, for every user: AI key and privacy, next to **Backups**. The account menu opens **Account**, with your sessions and password.
+- **Sign-in:** an eye button in the password field shows and hides the password. The **Session expired** notice is now under the form and can be closed.
 
 ## [0.5.0] - 2026-12-26
 
