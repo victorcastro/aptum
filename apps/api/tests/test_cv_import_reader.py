@@ -219,3 +219,13 @@ def test_refuses_small_pdf_with_a_huge_stream() -> None:
 
     assert len(content) < 100_000
     assert_refused("cv.pdf", content, reader.TOO_COMPLEX)
+
+
+def test_stops_reading_a_pdf_that_takes_too_long(monkeypatch) -> None:
+    monkeypatch.setattr(reader, "MAX_READING_SECONDS", -1)
+
+    assert_refused("cv.pdf", make_pdf("Rosa Quispe"), reader.TOO_COMPLEX)
+
+
+def test_an_icon_between_two_values_becomes_a_space() -> None:
+    assert reader._normalise("987654321\ue000rosa@example.com") == "987654321 rosa@example.com"

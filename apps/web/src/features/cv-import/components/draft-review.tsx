@@ -33,15 +33,18 @@ function ReviewItem({ item, answers, isSelected, onSelect, onAnswerMissing }: Re
       />
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
         <div className='flex flex-wrap items-center gap-2'>
-          <label htmlFor={id} className='cursor-pointer font-medium break-words'>
+          <label htmlFor={id} className='cursor-pointer font-medium wrap-anywhere'>
             {item.title}
           </label>
           {isIncomplete && <Badge variant='outline'>Needs a detail</Badge>}
         </div>
-        <div id={`${id}-detail`} className='text-muted-foreground flex flex-col gap-1 break-words'>
-          {detail && <p>{detail}</p>}
+        <div
+          id={`${id}-detail`}
+          className='text-muted-foreground flex flex-col gap-1 wrap-anywhere'
+        >
+          {detail && <p className='whitespace-pre-line'>{detail}</p>}
           {item.replaces && (
-            <p className='line-clamp-3'>
+            <p className='line-clamp-3 whitespace-pre-line'>
               <span className='text-foreground font-medium'>Replaces:</span> {item.replaces}
             </p>
           )}

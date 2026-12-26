@@ -100,7 +100,8 @@ In the API:
 
 - `common` and `ai` import nothing from `modules`.
 - `cvs` never imports `cv_export`, `backup`, `setup`, `ai_settings` or `ai`. Writing a CV by hand never depends on AI.
-- `cv_export` never imports `backup`, `setup` or `ai_settings`.
+- `cv_export` never imports `backup`, `setup`, `ai_settings` or `cv_import`.
+- `cv_import` never imports `backup` or `setup`, and nothing in `ai`, `cvs` or `cv_export` imports it.
 
 In the web:
 
@@ -165,7 +166,7 @@ flowchart LR
     read["Read the text"] --> extract
     subgraph graph["LangGraph"]
         extract["extract<br>AI provider"] --> validate["validate"]
-        validate -->|"problems, one retry"| extract
+        validate -->|"several problems, one retry"| extract
         validate --> prepare["prepare<br>items and questions"]
         prepare --> review["review<br>waits for the user"]
         review --> build["build"]
@@ -174,7 +175,7 @@ flowchart LR
 ```
 
 - Only `extract` uses AI. The other steps are plain code.
-- `validate` compares the answer with the text of the file. What is not there, such as an invented company, is left out and the user sees a notice.
+- `validate` compares names, contact details, years, numbers and texts with the file. What is not there, such as an invented company, is left out with a notice. It cannot check what the model interprets: the country, the months, the equivalent degree and the languages with their level. That is one more reason why the user reviews everything.
 - `prepare` turns the details that the database needs and the file lacks into questions.
 - The steps know nothing about HTTP or the database: `service.py` checks who asks, runs the graph and saves.
 

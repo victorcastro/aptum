@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import { FileDropzone } from '@/components/file-dropzone';
 import { Icons } from '@/components/icons';
+import { AlertModal } from '@/components/modal/alert-modal';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -23,6 +24,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { settingsNavItem } from '@/config/nav-config';
 import { AI_PROVIDERS } from '@/features/ai-settings/schemas/ai-settings';
 import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
+import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { errorMessage } from '@/lib/api/errors';
 import { ApiError } from '@/lib/api/fetcher';
 import {
@@ -30,9 +33,13 @@ import {
   startCvImport,
   useConfirmCvImport
 } from '@/lib/api/generated/endpoints/cv-import/cv-import';
-import { getListMyCvsQueryKey, getReadMyCvQueryKey } from '@/lib/api/generated/endpoints/cvs/cvs';
+import {
+  getListMyCvsQueryKey,
+  getReadMyCvQueryKey,
+  readMyCv
+} from '@/lib/api/generated/endpoints/cvs/cvs';
 import { useReadMyAiSettings } from '@/lib/api/generated/endpoints/users/users';
-import type { CVImportRead } from '@/lib/api/generated/models';
+import type { CVImportRead, CVRead } from '@/lib/api/generated/models';
 import { CV_HEADER } from '@/lib/cvs/constants';
 import { confirmation, suggestedSelection, type DraftAnswers } from '../lib/cv-draft';
 import { CV_FILE_ACCEPT, CV_FILE_HINT, cvFileError } from '../lib/cv-file';
@@ -45,6 +52,38 @@ function discardImport(importId: string, cvId: string) {
   cancelCvImport(importId, { headers: { [CV_HEADER]: cvId } }).catch((error: unknown) =>
     console.error('[cv-import] could not cancel the import', error)
   );
+}
+
+const DISCARD_TEXT = {
+  reading: {
+    title: 'Stop reading your CV?',
+    description: 'Your AI provider may still charge you. Reading the file again is charged again.',
+    confirmLabel: 'Stop reading'
+  },
+  draft: {
+    title: 'Discard this import?',
+    description: 'Your answers will be lost. Reading the file again is charged again.',
+    confirmLabel: 'Discard'
+  }
+};
+
+function mayHaveSaved(error: unknown) {
+  if (error instanceof TypeError) return true;
+  return error instanceof ApiError && [404, 409, 502, 504].includes(error.status);
+}
+
+async function savedCv(): Promise<CVRead | null> {
+  try {
+    const cv = await readMyCv();
+    return isEmptyCv(cv) ? null : cv;
+  } catch (error) {
+    console.error('[cv-import] could not check whether the import was saved', error);
+    return null;
+  }
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  event.preventDefault();
 }
 
 type Step = 'file' | 'questions' | 'review';
@@ -61,7 +100,8 @@ const STEP_TEXT: Record<Step, { title: string; description: string }> = {
   },
   review: {
     title: 'Review what was found',
-    description: 'Choose what goes into your CV. You can edit it afterwards.'
+    description:
+      'AI can make mistakes. Check everything before you save. Choose what goes into your CV.'
   }
 };
 
@@ -132,6 +172,8 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [targetId, setTargetId] = useState<string>();
   const [saveError, setSaveError] = useState<string>();
+  const [isSaving, setIsSaving] = useState(false);
+  const [leaving, setLeaving] = useState<'close' | 'change' | null>(null);
   const queryClient = useQueryClient();
   const invalidateCurrentCv = useInvalidateCurrentCv();
   const confirm = useConfirmCvImport();
@@ -146,6 +188,15 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
     },
     [cvId]
   );
+
+  const hasWorkToLose = isReading || draft !== null;
+  useUnsavedChanges(hasWorkToLose);
+
+  useEffect(() => {
+    if (!hasWorkToLose) return;
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [hasWorkToLose]);
 
   const goTo = (next: Step, questionId?: string) => {
     setStep(next);
@@ -177,6 +228,7 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
       goTo(result.questions.length > 0 ? 'questions' : 'review');
     } catch (error) {
       if (controller.signal.aborted) return;
+      setLeaving(null);
       setFileError(errorMessage(error, 'Could not read your CV. Try again.'));
     }
     setIsReading(false);
@@ -195,6 +247,18 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
     reset();
   };
 
+  const leave = (action: 'close' | 'change') => {
+    setLeaving(null);
+    if (action === 'close') onClose();
+    else chooseAnother();
+  };
+
+  const askToLeave = (action: 'close' | 'change') => {
+    if (isSaving) return;
+    if (hasWorkToLose) setLeaving(action);
+    else leave(action);
+  };
+
   const select = (itemId: string, isSelected: boolean) =>
     setSelected((all) => {
       const next = new Set(all);
@@ -205,18 +269,28 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
 
   const chosen = draft ? confirmation(draft, answers, selected) : null;
 
+  const finish = (updated: CVRead) => {
+    queryClient.setQueryData(getReadMyCvQueryKey(), updated);
+    void invalidateCurrentCv();
+    void queryClient.invalidateQueries({ queryKey: getListMyCvsQueryKey() });
+    toast.success('Your CV was updated');
+    onClose();
+  };
+
   const save = async () => {
     if (!draft || !chosen) return;
     setSaveError(undefined);
+    setIsSaving(true);
     openImportId.current = null;
     try {
-      const updated = await confirm.mutateAsync({ importId: draft.id, data: chosen });
-      queryClient.setQueryData(getReadMyCvQueryKey(), updated);
-      void invalidateCurrentCv();
-      void queryClient.invalidateQueries({ queryKey: getListMyCvsQueryKey() });
-      toast.success('Your CV was updated');
-      onClose();
+      finish(await confirm.mutateAsync({ importId: draft.id, data: chosen }));
     } catch (error) {
+      const saved = mayHaveSaved(error) ? await savedCv() : null;
+      if (saved) {
+        finish(saved);
+        return;
+      }
+      setIsSaving(false);
       if (error instanceof ApiError && error.status === 404) {
         reset(EXPIRED_MESSAGE);
         return;
@@ -227,13 +301,10 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
   };
 
   const { title, description } = STEP_TEXT[step];
+  const discardText = DISCARD_TEXT[isReading ? 'reading' : 'draft'];
 
   return (
-    <Dialog
-      open
-      disablePointerDismissal
-      onOpenChange={(open) => !open && !confirm.isPending && onClose()}
-    >
+    <Dialog open disablePointerDismissal onOpenChange={(open) => !open && askToLeave('close')}>
       <DialogContent className='max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-xl'>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -263,8 +334,8 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
               <Button
                 size='sm'
                 variant='ghost'
-                disabled={confirm.isPending}
-                onClick={chooseAnother}
+                disabled={isSaving}
+                onClick={() => askToLeave('change')}
               >
                 Change file
               </Button>
@@ -297,15 +368,11 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
             </Alert>
           )}
           {step === 'review' && draft && draft.questions.length > 0 ? (
-            <Button
-              variant='outline'
-              disabled={confirm.isPending}
-              onClick={() => goTo('questions')}
-            >
+            <Button variant='outline' disabled={isSaving} onClick={() => goTo('questions')}>
               Back
             </Button>
           ) : (
-            <Button variant='outline' disabled={confirm.isPending} onClick={onClose}>
+            <Button variant='outline' disabled={isSaving} onClick={() => askToLeave('close')}>
               Cancel
             </Button>
           )}
@@ -313,7 +380,7 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
           {step === 'review' && (
             <LoadingButton
               disabled={!chosen?.item_ids.length}
-              loading={confirm.isPending}
+              loading={isSaving}
               loadingLabel='Saving your CV…'
               onClick={() => void save()}
             >
@@ -321,6 +388,13 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
             </LoadingButton>
           )}
         </DialogFooter>
+        <AlertModal
+          {...discardText}
+          isOpen={leaving !== null}
+          loading={false}
+          onClose={() => setLeaving(null)}
+          onConfirm={() => leaving && leave(leaving)}
+        />
       </DialogContent>
     </Dialog>
   );

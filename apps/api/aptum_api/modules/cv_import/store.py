@@ -12,6 +12,7 @@ from aptum_api.modules.cv_import.draft import Entry
 
 LIFETIME = timedelta(minutes=30)
 MAX_IMPORTS = 50
+MAX_ACTIVE = 10
 
 
 @dataclass(eq=False)
@@ -32,10 +33,12 @@ class ImportStore:
         *,
         lifetime: timedelta = LIFETIME,
         max_imports: int = MAX_IMPORTS,
+        max_active: int = MAX_ACTIVE,
         clock: Callable[[], float] = monotonic,
     ) -> None:
         self.lifetime = lifetime
         self.max_imports = max_imports
+        self.max_active = max_active
         self.clock = clock
         self._imports: dict[UUID, PendingImport] = {}
         self._lock = RLock()
@@ -48,7 +51,8 @@ class ImportStore:
         with self._lock:
             self.remove_expired()
             self._replace_waiting(user_id)
-            if len(self._imports) >= self.max_imports:
+            active = sum(pending.busy for pending in self._imports.values())
+            if len(self._imports) >= self.max_imports or active >= self.max_active:
                 raise ConflictError("Too many people are importing a CV now; try again in a few minutes")
             pending = PendingImport(user_id, cv_id, run)
             self._imports[pending.id] = pending

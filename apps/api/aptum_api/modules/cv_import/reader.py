@@ -4,6 +4,8 @@ import unicodedata
 import zipfile
 from collections.abc import Iterable, Iterator
 from pathlib import PurePath
+from threading import BoundedSemaphore
+from time import monotonic
 
 from docx import Document
 from docx.opc.constants import RELATIONSHIP_TYPE
@@ -21,6 +23,8 @@ MAX_DOCX_XML_BYTES = 10 * 1024 * 1024
 MAX_DOCX_ENTRIES = 1_000
 MAX_PDF_STREAM_BYTES = 5 * 1024 * 1024
 ZIP_CHUNK_BYTES = 64 * 1024
+MAX_READING_SECONDS = 10
+MAX_PARALLEL_READS = 2
 
 PDF_LIMITS = {
     "maximum_declared_stream_length": MAX_FILE_BYTES,
@@ -62,11 +66,15 @@ TOO_MUCH_TEXT = "The file has too much text for a CV. Upload a shorter one."
 NO_TEXT = "We found no text. The file seems to be an image, and Aptum cannot read images yet."
 
 
+_reading = BoundedSemaphore(MAX_PARALLEL_READS)
+
+
 def read_cv_file(filename: str, content: bytes) -> str:
     _check_size(content)
     read = _pick_reader(filename, content)
     try:
-        text, links = read(content)
+        with _reading:
+            text, links = read(content)
     except AptumError:
         raise
     except LimitReachedError as error:
@@ -116,7 +124,24 @@ def _normalise(text: str) -> str:
 
 
 def _clean_line(line: str) -> str:
-    return "".join(char for char in line if char == "\t" or not unicodedata.category(char).startswith("C")).rstrip()
+    return "".join(map(_clean_char, line)).rstrip()
+
+
+def _clean_char(char: str) -> str:
+    category = unicodedata.category(char)
+    if char == "\t" or not category.startswith("C"):
+        return char
+    return " " if category == "Co" else ""
+
+
+def _stop_after(seconds: float):
+    deadline = monotonic() + seconds
+
+    def check(*_) -> None:
+        if monotonic() > deadline:
+            raise AptumError(TOO_COMPLEX)
+
+    return check
 
 
 def _read_pdf(content: bytes) -> tuple[str, list[str]]:
@@ -125,10 +150,12 @@ def _read_pdf(content: bytes) -> tuple[str, list[str]]:
         _unlock_pdf(reader)
         if len(reader.pages) > MAX_PDF_PAGES:
             raise AptumError(TOO_MANY_PAGES)
+        check_time = _stop_after(MAX_READING_SECONDS)
         texts: list[str] = []
         links: list[str] = []
         for page in reader.pages:
-            texts.append(page.extract_text())
+            check_time()
+            texts.append(page.extract_text(visitor_operand_before=check_time))
             _check_text_length(_normalise("\n".join(texts)))
             links.extend(_page_links(page))
         return "\n".join(texts), links

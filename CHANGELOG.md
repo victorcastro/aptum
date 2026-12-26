@@ -4,7 +4,7 @@
 
 - **Import your CV:** start an empty CV from a PDF or Word file you already have. AI reads it, asks for the details that are missing and shows what it found. Nothing is saved until you confirm.
 - **What you need:** your own AI API key, saved in **Settings**. The text of the file, contact details included, is sent to that provider, which charges for it.
-- **No invented data:** companies, studies, years and contact details that are not in the file are left out, and Aptum tells you.
+- **Checked against your file:** names, companies, contact details, years and texts that are not in it are left out, and Aptum tells you. AI can still make mistakes, for example with a country or a language level, so review everything before you save.
 - **Limits:** up to 10 MB and 20 pages. Scanned files, which are images, cannot be read yet. The draft waits for 30 minutes and is not stored in the database.
 
 ## [0.7.0] - 2026-12-26

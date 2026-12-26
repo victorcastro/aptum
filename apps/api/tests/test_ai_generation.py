@@ -308,8 +308,8 @@ def test_a_wrong_answer_is_rejected(world, provider, text, detail, caplog):
 @pytest.mark.parametrize(
     ("status", "text", "detail"),
     [
-        (400, "json_schema is not supported by this model", "choose another model"),
-        (400, "Schema is too complex for compilation.", "choose another model"),
+        (400, "json_schema is not supported by this model", "choose another one in Settings"),
+        (400, "Schema is too complex for compilation.", "choose another one in Settings"),
         (400, "Something else", "did not accept the request"),
         (404, "Not found", "model is not available"),
         (401, "", "rejected this API key"),
@@ -337,7 +337,7 @@ def test_a_slow_provider_is_reported(world, caplog):
         raise httpx.ReadTimeout("timeout", request=request)
 
     world.respond = refuse
-    assert "Could not reach" in failure("google", providers.ProviderError, caplog)
+    assert "took too long" in failure("google", providers.ProviderError, caplog)
 
 
 def test_blank_lines_do_not_extend_the_time_limit(world, monkeypatch, caplog):
@@ -351,7 +351,7 @@ def test_blank_lines_do_not_extend_the_time_limit(world, monkeypatch, caplog):
 
     monkeypatch.setattr(providers, "time", SimpleNamespace(monotonic=lambda: clock.now))
     world.respond = lambda request: httpx.Response(200, content=lines())
-    assert "Could not reach" in failure("deepseek", providers.ProviderError, caplog)
+    assert "took too long" in failure("deepseek", providers.ProviderError, caplog)
     assert clock.now == 150
 
 

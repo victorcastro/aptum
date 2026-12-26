@@ -100,6 +100,12 @@ def _year_month(year: int | None, month: int | None) -> str | None:
     return f"{year}-{month:02d}" if year and month else None
 
 
+def _shown_month(year: int | None, month: int | None) -> str | None:
+    if not year:
+        return None
+    return f"{MONTHS[month - 1][:3]} {year}" if month else str(year)
+
+
 def _place(city: str | None, country_code: str | None) -> str | None:
     return _join(", ", city, country_name(country_code))
 
@@ -171,8 +177,8 @@ def _experience_questions(item_id: str, row: ExtractedExperience) -> list[Import
 
 
 def _period(row: ExtractedExperience) -> str | None:
-    start = _year_month(row.start_year, row.start_month) or (str(row.start_year) if row.start_year else None)
-    end = _year_month(row.end_year, row.end_month) or (str(row.end_year) if row.end_year else None)
+    start = _shown_month(row.start_year, row.start_month)
+    end = _shown_month(row.end_year, row.end_month)
     return _join(" to ", start, "present" if row.is_current else end)
 
 
@@ -201,7 +207,9 @@ def _degree_question(item_id: str, row: ExtractedEducation, degrees: list[str]) 
 
 
 def _education_entry(item_id: str, row: ExtractedEducation, catalogs: Catalogs) -> Entry:
-    studies = _join(", ", row.degree_as_written or row.degree, row.field_of_study)
+    degree = row.degree_as_written or row.degree or ""
+    field = row.field_of_study or ""
+    studies = degree if field.casefold() in degree.casefold() else _join(", ", degree, field)
     years = _join(" to ", *(str(year) for year in (row.start_year, row.end_year) if year))
     detail = _join("\n", studies, _join(" · ", years, _place(row.city, row.country_code)))
     questions = []
@@ -243,7 +251,7 @@ def _certification_entry(item_id: str, row: ExtractedCertification) -> Entry:
         "issued": issued,
         "credential_url": row.credential_url,
     }
-    detail = _join("\n", _join(" · ", row.issuing_organization, issued), row.credential_url)
+    detail = _join("\n", _join(" · ", row.issuing_organization, _shown_month(row.issue_year, row.issue_month)), row.credential_url)
     question = _question(item_id, "issuer", f"Who issued {row.name}?", "The file does not give the issuer.")
     questions = [] if row.issuing_organization else [question]
     return _entry(item_id, "certifications", row.name, detail, data, questions)

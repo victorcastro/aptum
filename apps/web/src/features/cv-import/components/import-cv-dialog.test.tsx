@@ -91,7 +91,8 @@ interface Setup {
   cv?: CVRead;
   provider?: string | null;
   start?: (init: RequestInit | undefined) => Response | Promise<Response>;
-  confirm?: () => Response;
+  confirm?: () => Response | Promise<Response>;
+  readCv?: () => CVRead;
   cancel?: () => Response | Promise<Response>;
 }
 
@@ -100,11 +101,12 @@ function setup({
   provider = 'anthropic',
   start = () => json(draft, 201),
   confirm,
+  readCv,
   cancel = () => new Response(null, { status: 204 })
 }: Setup = {}) {
   let current = cv;
   const fetchMock = stubFetch({
-    'GET /api/proxy/cvs/current': () => json(current),
+    'GET /api/proxy/cvs/current': () => json(readCv?.() ?? current),
     'GET /api/proxy/users/me/ai-settings': () =>
       json({ provider, model: provider && 'model-1', api_key_hint: provider && 'abcd' }),
     'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
@@ -138,6 +140,8 @@ const checkbox = (name: string) => screen.getByRole('checkbox', { name });
 const click = (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) =>
   user.click(screen.getByRole('button', { name }));
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+const blocksUnload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
 describe('Import CV', () => {
   beforeEach(() => {
@@ -223,6 +227,10 @@ describe('Import CV', () => {
     await upload(user);
     expect((await screen.findByRole('status')).textContent).toMatch(/a minute or two/);
     await click(user, 'Cancel');
+    expect(await screen.findByRole('dialog', { name: 'Stop reading your CV?' })).toBeTruthy();
+    expect(screen.getByText(/may still charge you/)).toBeTruthy();
+    expect(signal?.aborted).toBe(false);
+    await click(user, 'Stop reading');
     await closed();
     expect(signal?.aborted).toBe(true);
   });
@@ -360,6 +368,9 @@ describe('Import CV', () => {
       await upload(user);
       await screen.findByRole('dialog', { name: 'Review what was found' });
       await click(user, action);
+      expect(await screen.findByRole('dialog', { name: 'Discard this import?' })).toBeTruthy();
+      expect(requests('DELETE')).toHaveLength(0);
+      await click(user, 'Discard');
 
       if (action === 'Change file') expect(await screen.findByLabelText('CV file')).toBeTruthy();
       else await closed();
@@ -367,4 +378,95 @@ describe('Import CV', () => {
       expect(new Headers(requests('DELETE')[0][1]?.headers).get('x-aptum-cv')).toBe(cvId(1));
     }
   );
+
+  it.each(['Escape', 'Cancel', 'Close', 'Change file'])(
+    'keeps the answers when %s is not confirmed',
+    async (action) => {
+      const { requests } = setup();
+      const user = await openDialog();
+      await upload(user);
+      await screen.findByRole('dialog', { name: 'Clarify some details' });
+      await user.click(screen.getByRole('radio', { name: 'Option 1' }));
+
+      if (action === 'Escape') await user.keyboard('{Escape}');
+      else await click(user, action);
+      expect(await screen.findByRole('dialog', { name: 'Discard this import?' })).toBeTruthy();
+      expect(screen.getByText(/charged again/)).toBeTruthy();
+      await click(user, 'Cancel');
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Discard this import?' })).toBeNull()
+      );
+      expect(screen.getByRole('radio', { name: 'Option 1' }).ariaChecked).toBe('true');
+      expect(requests('DELETE')).toHaveLength(0);
+    }
+  );
+
+  it('warns before the page is left while there is something to lose', async () => {
+    setup({ start: () => json(simpleDraft, 201) });
+    const user = await openDialog();
+    expect(blocksUnload()).toBe(false);
+    await upload(user);
+    await screen.findByRole('dialog', { name: 'Review what was found' });
+    expect(blocksUnload()).toBe(true);
+  });
+
+  it.each([
+    ['the reply is lost', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the import is gone', () => json({ detail: 'Import not found' }, 404)],
+    ['the CV has content', () => json({ detail: 'This CV is no longer empty' }, 409)]
+  ])('treats a CV with content as saved when %s', async (_name, confirm) => {
+    let saved = false;
+    const { requests } = setup({
+      start: () => json(simpleDraft, 201),
+      confirm: () => {
+        saved = true;
+        return confirm();
+      },
+      readCv: () => (saved ? { ...emptyCvFixture, headline: 'Saved headline' } : emptyCvFixture)
+    });
+    const user = await openDialog();
+    await upload(user);
+    await screen.findByRole('dialog', { name: 'Review what was found' });
+    await click(user, 'Add to my CV');
+
+    await closed();
+    expect(await screen.findByText('Saved headline')).toBeTruthy();
+    expect(toast.success).toHaveBeenCalledWith('Your CV was updated');
+    expect(requests('DELETE')).toHaveLength(0);
+  });
+
+  it('keeps the answers when the reply is lost and nothing was saved', async () => {
+    setup({ confirm: () => Promise.reject(new TypeError('Failed to fetch')) });
+    const user = await openDialog();
+    await upload(user);
+    await screen.findByRole('dialog', { name: 'Clarify some details' });
+    await user.click(screen.getByRole('radio', { name: 'Option 1' }));
+    await click(user, 'Continue');
+    await click(user, 'Add to my CV');
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Network error/);
+    expect(checkbox('English').ariaChecked).toBe('true');
+  });
+
+  it('keeps line breaks in the details and wraps long words', async () => {
+    const lines = `First line\n${'x'.repeat(200)}`;
+    setup({
+      start: () =>
+        json({ ...simpleDraft, items: [{ ...simpleDraft.items[0], detail: lines }] }, 201)
+    });
+    const user = await openDialog();
+    await upload(user);
+    const detail = await screen.findByText(/First line/);
+    expect(detail.textContent).toBe(lines);
+    expect(detail.classList).toContain('whitespace-pre-line');
+    expect(detail.parentElement?.classList).toContain('wrap-anywhere');
+  });
+
+  it('warns that AI can make mistakes before saving', async () => {
+    setup({ start: () => json(simpleDraft, 201) });
+    const user = await openDialog();
+    await upload(user);
+    expect(await screen.findByText(/AI can make mistakes. Check everything/)).toBeTruthy();
+  });
 });

@@ -27,7 +27,7 @@ list for a missing list. Never guess.
 - degree_as_written is the degree as the text writes it.
 - degree is one name of the list of degrees, exactly as written there, and only when the text states an \
 equivalent degree. Otherwise leave it out.
-- proficiency is one code of the list of levels, exactly as written there, and only when the text states it. \
+- proficiency is only the code from the list of levels, such as B1 or Native, without its name, and only when the text states it. \
 Otherwise leave it out.
 - Leave out issuing_organization when the text does not name who issued the certification.
 "Leave out" means null or an empty string.
@@ -36,7 +36,7 @@ Otherwise leave it out.
 
 def system_prompt(catalogs: Catalogs) -> str:
     languages = ", ".join(f"{code} ({name})" for code, name in catalogs.languages.items())
-    levels = ", ".join(f"{code} ({name})" for code, name in catalogs.levels.items())
+    levels = ", ".join(f"{code} = {name}" for code, name in catalogs.levels.items())
     degrees = "\n".join(f"- {name}" for name in catalogs.degrees)
     return f"{SYSTEM_PROMPT}\nDegrees:\n{degrees}\n\nLevels: {levels}\n\nLanguages: {languages}\n"
 

@@ -29,6 +29,7 @@ CITY_LIMIT = 120
 PHONE_LIMIT = 40
 SKILL_LIMIT = 120
 GROUP_LIMIT = 40
+NOTICE_LIMIT = 120
 FIRST_YEAR, LAST_YEAR = 1900, 2100
 
 _EMAIL = TypeAdapter(Email)
@@ -98,6 +99,11 @@ def _from_catalog(value: str | None, names: list[str]) -> str | None:
     return next((name for name in names if normalize_name(name) == wanted), None)
 
 
+def _level(value: str | None, levels: dict[str, str]) -> str | None:
+    code = re.sub(r"\s*\(.*\)\s*$", "", value or "")
+    return _from_catalog(code, list(levels))
+
+
 def _bullet(value: str) -> str | None:
     return clean_line(re.sub(r"^\s*(?:[•·▪●◦]\s*|[-–*]\s+)", "", value))
 
@@ -111,10 +117,10 @@ class Cleaner:
 
     def clean(self, cv: ExtractedCV) -> ExtractedCV:
         return ExtractedCV(
-            first_name=clean_line(cv.first_name, PERSON_LIMIT),
-            last_name=clean_line(cv.last_name, PERSON_LIMIT),
-            headline=clean_line(cv.headline, NAME_LIMIT),
-            summary=clean_text(cv.summary),
+            first_name=self._words(cv.first_name, "First name", PERSON_LIMIT),
+            last_name=self._words(cv.last_name, "Last name", PERSON_LIMIT),
+            headline=self._passage(clean_line(cv.headline, NAME_LIMIT), "Headline"),
+            summary=self._passage(clean_text(cv.summary), "About"),
             phone=self._grounded(clean_line(cv.phone, PHONE_LIMIT), self.source.has_phone, "Phone"),
             contact_email=self._grounded(_email(cv.contact_email), self.source.has_email, "Email"),
             country_code=_country(cv.country_code),
@@ -135,14 +141,21 @@ class Cleaner:
         if value is None or found(value):
             return value
         self.problems.append(f'{label}: "{value}" is not in the text')
-        self.notices.append(f'{label}: "{value}" was left out because it is not in the file')
+        shown = value if len(str(value)) <= NOTICE_LIMIT else f"{str(value)[:NOTICE_LIMIT]}…"
+        self.notices.append(f'{label}: "{shown}" was left out because it is not in the file')
         return None
+
+    def _words(self, value: str | None, label: str, limit: int) -> str | None:
+        return self._grounded(clean_line(value, limit), self.source.has_words, label)
+
+    def _passage(self, value: str | None, label: str) -> str | None:
+        return self._grounded(value, self.source.has_passage, label)
 
     def _grounded_year(self, value: int | None, label: str) -> int | None:
         return self._grounded(_year(value), self.source.has_year, label)
 
     def _experience(self, row: ExtractedExperience) -> ExtractedExperience | None:
-        position = clean_line(row.position, NAME_LIMIT) or ""
+        position = self._words(row.position, "Position", NAME_LIMIT) or ""
         label = position or "Experience"
         start_year = self._grounded_year(row.start_year, f"{label}, start year")
         end_year = self._grounded_year(row.end_year, f"{label}, end year")
@@ -150,22 +163,22 @@ class Cleaner:
         cleaned = ExtractedExperience(
             position=position,
             company=company,
-            city=clean_line(row.city, CITY_LIMIT),
+            city=self._words(row.city, f"{label}, city", CITY_LIMIT),
             country_code=_country(row.country_code),
             start_year=start_year,
             start_month=_month(start_year, row.start_month),
             end_year=end_year,
             end_month=_month(end_year, row.end_month),
             is_current=row.is_current and _year(row.end_year) is None,
-            description=clean_text(row.description),
-            functions=self._each(_bullet, row.functions),
+            description=self._passage(clean_text(row.description), f"{label}, description"),
+            functions=self._each(lambda text: self._passage(_bullet(text), label), row.functions),
             skills=self._unique_skills(row.skills, {}),
         )
         return _without_reversed_end(cleaned) if position or company or cleaned.functions else None
 
     def _education(self, row: ExtractedEducation) -> ExtractedEducation | None:
-        written = clean_line(row.degree_as_written, NAME_LIMIT)
-        field_of_study = clean_line(row.field_of_study, NAME_LIMIT)
+        written = self._words(row.degree_as_written, "Degree", NAME_LIMIT)
+        field_of_study = self._words(row.field_of_study, "Field of study", NAME_LIMIT)
         name = clean_line(row.institution, NAME_LIMIT)
         label = name or written or "Education"
         institution = self._grounded(name, self.source.has_name, "Institution")
@@ -181,14 +194,14 @@ class Cleaner:
             degree=_from_catalog(row.degree, self.catalogs.degrees),
             degree_as_written=written,
             field_of_study=field_of_study,
-            city=clean_line(row.city, CITY_LIMIT),
+            city=self._words(row.city, f"{label}, city", CITY_LIMIT),
             country_code=_country(row.country_code),
             start_year=start_year,
             end_year=end_year,
         )
 
     def _certification(self, row: ExtractedCertification) -> ExtractedCertification | None:
-        name = clean_line(row.name, NAME_LIMIT)
+        name = self._words(row.name, "Certification", NAME_LIMIT)
         if name is None:
             return None
         issuer = clean_line(row.issuing_organization, NAME_LIMIT)
@@ -205,10 +218,11 @@ class Cleaner:
         )
 
     def _project(self, row: ExtractedProject) -> ExtractedProject | None:
-        name = clean_line(row.name, NAME_LIMIT)
+        name = self._words(row.name, "Project", NAME_LIMIT)
         if name is None:
             return None
-        return ExtractedProject(name=name, description=clean_text(row.description), url=self._url(row.url, name))
+        description = self._passage(clean_text(row.description), f"{name}, description")
+        return ExtractedProject(name=name, description=description, url=self._url(row.url, name))
 
     def _url(self, value: str | None, label: str) -> str | None:
         url = clean_url(value)
@@ -230,7 +244,7 @@ class Cleaner:
             if code not in self.catalogs.languages:
                 self.notices.append("A language was left out because it is not in the list of languages")
                 continue
-            found[code] = found.get(code) or _from_catalog(row.proficiency, list(self.catalogs.levels))
+            found[code] = found.get(code) or _level(row.proficiency, self.catalogs.levels)
         return [ExtractedLanguage(language_code=code, proficiency=level) for code, level in found.items()]
 
     def _skill_groups(self, groups: list[ExtractedSkillGroup]) -> list[ExtractedSkillGroup]:
@@ -244,7 +258,7 @@ class Cleaner:
 
     def _skill(self, value: str) -> str | None:
         name = clean_line(value)
-        return self._grounded(name, self.source.has_name, "Skill") if name and slugify(name) else name
+        return self._grounded(name, self.source.has_words, "Skill") if name and slugify(name) else name
 
     def _unique_skills(self, skills: list[str], seen: dict[str, str]) -> list[str]:
         unique = []

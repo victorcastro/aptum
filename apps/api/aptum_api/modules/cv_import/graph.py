@@ -18,6 +18,7 @@ from aptum_api.modules.cv_import.extraction import ExtractedCV
 from aptum_api.modules.cv_import.prompts import extraction_prompt, system_prompt
 
 MAX_ATTEMPTS = 2
+PROBLEMS_WORTH_A_RETRY = 3
 
 
 class ImportState(TypedDict, total=False):
@@ -26,6 +27,7 @@ class ImportState(TypedDict, total=False):
     catalogs: dict[str, Any]
     attempts: int
     needs_validation: bool
+    answer: dict[str, Any]
     extracted: dict[str, Any]
     problems: list[str]
     notices: list[str]
@@ -54,7 +56,7 @@ def _extract(state: ImportState, runtime: Runtime[ImportContext]) -> ImportState
             raise
         problems = ["The answer did not follow the requested structure"]
         return {"attempts": attempts, "needs_validation": False, "problems": problems}
-    return {"attempts": attempts, "needs_validation": True, "extracted": cv.model_dump()}
+    return {"attempts": attempts, "needs_validation": True, "answer": cv.model_dump()}
 
 
 def _after_extract(state: ImportState) -> str:
@@ -64,13 +66,16 @@ def _after_extract(state: ImportState) -> str:
 
 
 def _validate(state: ImportState) -> ImportState:
-    extracted = ExtractedCV.model_validate(state["extracted"])
-    result = clean_extraction(extracted, state["source"], Catalogs(**state["catalogs"]))
+    answer = ExtractedCV.model_validate(state["answer"])
+    result = clean_extraction(answer, state["source"], Catalogs(**state["catalogs"]))
+    if state.get("extracted") and len(result.problems) >= len(state["problems"]):
+        return {}
     return {"extracted": result.cv.model_dump(), "problems": result.problems, "notices": result.notices}
 
 
 def _after_validate(state: ImportState) -> str:
-    return "extract" if state["problems"] and state["attempts"] < MAX_ATTEMPTS else "prepare"
+    worth_a_retry = len(state["problems"]) >= PROBLEMS_WORTH_A_RETRY
+    return "extract" if worth_a_retry and state["attempts"] < MAX_ATTEMPTS else "prepare"
 
 
 def _prepare(state: ImportState) -> ImportState:

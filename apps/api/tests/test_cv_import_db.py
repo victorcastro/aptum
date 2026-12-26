@@ -198,3 +198,17 @@ def test_a_second_file_waits_for_the_first(client, model):
     model.on_call = lambda: second or second.append(upload(client))
     assert upload(client).status_code == 201
     assert second[0].status_code == 409 and "still being read" in second[0].json()["detail"]
+
+
+def test_reading_a_file_counts_as_an_import_and_frees_the_database(client, model, engine, monkeypatch):
+    seen = []
+
+    def read(filename, content):
+        if not seen:
+            seen.append(engine.pool.checkedout())
+            seen.append(upload(client).status_code)
+        return SOURCE
+
+    monkeypatch.setattr(service, "read_cv_file", read)
+    assert upload(client).status_code == 201
+    assert seen == [0, 409]

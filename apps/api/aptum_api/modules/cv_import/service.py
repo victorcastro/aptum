@@ -49,13 +49,13 @@ class CVImportService:
         model = self._model(user_id)
         cv_id = cv.id
         state: ImportState = {
-            "source": read_cv_file(filename, content),
             "current_name": {"first_name": cv.first_name, "last_name": cv.last_name},
             "catalogs": asdict(self._catalogs()),
         }
         self.db.commit()
         pending = imports.open(user_id, cv_id, PausableRun(import_graph()))
         try:
+            state["source"] = read_cv_file(filename, content)
             return self._draft(pending, state, model)
         except BaseException:
             imports.remove(pending)
