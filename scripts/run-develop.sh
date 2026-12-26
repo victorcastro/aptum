@@ -15,7 +15,7 @@ fail() {
   exit 1
 }
 
-# shellcheck disable=SC2329
+# shellcheck disable=SC2317,SC2329
 finish() {
   local status=$? pid
   trap - EXIT
