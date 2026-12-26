@@ -20,6 +20,11 @@ class PendingMessages:
     not_found: str
     already_answering: str
     still_starting: str
+    abandoned: str = ""
+
+
+class RunAbandonedError(Exception):
+    pass
 
 
 @dataclass(eq=False)
@@ -30,8 +35,13 @@ class PendingRun[P]:
     id: UUID = field(default_factory=uuid4)
     payload: P | None = field(default=None, repr=False)
     busy: bool = True
+    abandoned: bool = False
     deadline: float = inf
     timer: Timer | None = field(default=None, repr=False)
+
+    def check_not_abandoned(self) -> None:
+        if self.abandoned:
+            raise RunAbandonedError
 
 
 class PendingStore[P]:
@@ -42,12 +52,14 @@ class PendingStore[P]:
         lifetime: timedelta = LIFETIME,
         max_runs: int = MAX_RUNS,
         max_active: int = MAX_ACTIVE,
+        max_abandoned_per_user: int = 0,
         clock: Callable[[], float] = monotonic,
     ) -> None:
         self.messages = messages
         self.lifetime = lifetime
         self.max_runs = max_runs
         self.max_active = max_active
+        self.max_abandoned_per_user = max_abandoned_per_user
         self.clock = clock
         self._runs: dict[UUID, PendingRun[P]] = {}
         self._lock = RLock()
@@ -69,6 +81,7 @@ class PendingStore[P]:
 
     def wait_for_user(self, pending: PendingRun[P], payload: P) -> datetime:
         with self._lock:
+            self._refuse_abandoned(pending)
             pending.payload = payload
             pending.deadline = self.clock() + self.lifetime.total_seconds()
             pending.busy = False
@@ -80,8 +93,8 @@ class PendingStore[P]:
     def claim(self, run_id: UUID, user_id: int, subject_id: UUID | None = None) -> PendingRun[P]:
         with self._lock:
             self.remove_expired()
-            pending = self._runs.get(run_id)
-            if pending is None or pending.user_id != user_id or subject_id not in (None, pending.subject_id):
+            pending = self._find(run_id, user_id)
+            if subject_id not in (None, pending.subject_id):
                 raise NotFoundError(self.messages.not_found)
             if pending.busy:
                 raise ConflictError(self.messages.already_answering)
@@ -90,8 +103,23 @@ class PendingStore[P]:
 
     def release(self, pending: PendingRun[P]) -> None:
         with self._lock:
+            self._refuse_abandoned(pending)
             pending.busy = False
             self.remove_expired()
+
+    def finish(self, pending: PendingRun[P]) -> None:
+        with self._lock:
+            self._refuse_abandoned(pending)
+            self.remove(pending)
+
+    def discard(self, run_id: UUID, user_id: int) -> None:
+        with self._lock:
+            self.remove_expired()
+            pending = self._find(run_id, user_id)
+            if not pending.busy:
+                self.remove(pending)
+            elif not self._abandon(pending):
+                raise ConflictError(self.messages.already_answering)
 
     def remove(self, pending: PendingRun[P]) -> None:
         with self._lock:
@@ -114,9 +142,30 @@ class PendingStore[P]:
                 self.remove(pending)
 
     def _replace_waiting(self, user_id: int) -> None:
-        previous = next((pending for pending in self._runs.values() if pending.user_id == user_id), None)
+        previous = next(
+            (pending for pending in self._runs.values() if pending.user_id == user_id and not pending.abandoned), None
+        )
         if previous is None:
             return
-        if previous.busy:
+        if not previous.busy:
+            self.remove(previous)
+        elif not self._abandon(previous):
             raise ConflictError(self.messages.still_starting)
-        self.remove(previous)
+
+    def _find(self, run_id: UUID, user_id: int) -> PendingRun[P]:
+        pending = self._runs.get(run_id)
+        if pending is None or pending.user_id != user_id or pending.abandoned:
+            raise NotFoundError(self.messages.not_found)
+        return pending
+
+    def _abandon(self, pending: PendingRun[P]) -> bool:
+        abandoned = sum(run.abandoned for run in self._runs.values() if run.user_id == pending.user_id)
+        if abandoned >= self.max_abandoned_per_user:
+            return False
+        pending.abandoned = True
+        return True
+
+    def _refuse_abandoned(self, pending: PendingRun[P]) -> None:
+        if pending.abandoned:
+            self.remove(pending)
+            raise ConflictError(self.messages.abandoned)

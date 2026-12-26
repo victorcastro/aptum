@@ -2,7 +2,9 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import dataclass, field
+from threading import Thread
 
 import httpx
 
@@ -152,6 +154,22 @@ def _read(response: httpx.Response, deadline: float | None) -> httpx.Response:
     return httpx.Response(response.status_code, content=bytes(content))
 
 
+def _within[T](seconds: float, action: Callable[[], T]) -> T:
+    outcome: Future[T] = Future()
+
+    def run() -> None:
+        try:
+            outcome.set_result(action())
+        except BaseException as exc:  # noqa: BLE001
+            outcome.set_exception(exc)
+
+    Thread(target=run, daemon=True).start()
+    try:
+        return outcome.result(seconds)
+    except TimeoutError:
+        raise httpx.ReadTimeout("The answer took too long") from None
+
+
 @dataclass
 class ProviderClient:
     provider: AiProvider
@@ -169,7 +187,8 @@ class ProviderClient:
     ) -> dict:
         timeout = _generation_timeout(seconds) if generating else TIMEOUT
         deadline = time.monotonic() + seconds if generating else None
-        try:
+
+        def send() -> httpx.Response:
             with (
                 httpx.Client(
                     timeout=timeout, follow_redirects=False, transport=transport()
@@ -181,7 +200,10 @@ class ProviderClient:
                     **options,
                 ) as stream,
             ):
-                response = _read(stream, deadline)
+                return _read(stream, deadline)
+
+        try:
+            response = _within(seconds, send) if generating else send()
         except httpx.ReadTimeout:
             name = PROVIDER_NAMES[self.provider]
             logger.warning("%s took too long to answer", name)

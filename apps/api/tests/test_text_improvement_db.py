@@ -239,10 +239,70 @@ def test_two_answers_at_the_same_time_write_once(client, model):
         first = pool.submit(answer, client, draft)
         assert writing.wait(10)
         assert answer(client, draft).status_code == 409
-        assert start(client).status_code == 409
         finish.set()
         assert first.result().status_code == 200
     assert len(model.prompts) == 3
+
+
+class Pause:
+    def __init__(self, model):
+        self.reached, self.finish = Event(), Event()
+        model.on_call = self
+
+    def __call__(self):
+        if not self.reached.is_set():
+            self.reached.set()
+            assert self.finish.wait(10)
+
+
+def test_a_new_start_replaces_the_text_that_is_being_written(client, model):
+    model.results = [COMPLETE]
+    pause = Pause(model)
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(start, client)
+        assert pause.reached.wait(10)
+        waiting = model.results.pop(0)
+        model.results = [ASKS]
+        draft = start(client)
+        assert draft.status_code == 200 and draft.json()["status"] == "questions"
+        assert len(improvements) == 2
+        model.results = [waiting]
+        pause.finish.set()
+        cancelled = first.result()
+    assert (cancelled.status_code, cancelled.json()["detail"]) == (409, "This text was cancelled")
+    assert model.schemas == [Analysis, Analysis] and len(improvements) == 1
+    model.results = [GOOD, FINE]
+    assert answer(client, draft.json()).status_code == 200
+
+
+@pytest.mark.parametrize("result", [GOOD, ProviderError("No credit left"), RuntimeError("unexpected")])
+def test_a_draft_discarded_while_it_is_written_does_not_come_back(client, model, result):
+    model.results = [ASKS]
+    draft = start(client).json()
+    model.results = [result, FINE]
+    pause = Pause(model)
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(answer, client, draft)
+        assert pause.reached.wait(10)
+        assert client.delete(f"{IMPROVEMENTS}/{draft['id']}").status_code == 204
+        assert answer(client, draft).status_code == 404
+        assert client.delete(f"{IMPROVEMENTS}/{draft['id']}").status_code == 404
+        pause.finish.set()
+        status = first.result().status_code
+    assert status == (500 if isinstance(result, RuntimeError) else 409)
+    assert model.schemas == [Analysis, WrittenText]
+    assert len(improvements) == 0 and answer(client, draft).status_code == 404
+
+
+def test_the_last_call_of_a_discarded_draft_does_not_deliver_it(client, model):
+    model.results = [ASKS]
+    draft = start(client).json()
+    model.results = [GOOD, FINE]
+    model.on_call = lambda: (
+        client.delete(f"{IMPROVEMENTS}/{draft['id']}") if model.schemas[-1] is Evaluation else None
+    )
+    assert answer(client, draft).status_code == 409
+    assert len(improvements) == 0
 
 
 def test_a_pending_import_is_kept(client, model, monkeypatch):

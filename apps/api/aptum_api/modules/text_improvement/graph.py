@@ -70,6 +70,7 @@ class ImprovementState(TypedDict, total=False):
 @dataclass(frozen=True)
 class ImprovementContext:
     model: StructuredModel = field(repr=False)
+    check_active: Callable[[], None] = lambda: None
     seconds: float = REQUEST_SECONDS
     clock: Callable[[], float] = monotonic
     deadline: float = field(init=False)
@@ -81,6 +82,7 @@ class ImprovementContext:
         return self.deadline - self.clock()
 
     def generate[T: BaseModel](self, prompts: tuple[str, str], schema: type[T]) -> T:
+        self.check_active()
         system, prompt = prompts
         return self.model.generate(system=system, prompt=prompt, schema=schema, max_seconds=max(self.remaining(), 1.0))
 

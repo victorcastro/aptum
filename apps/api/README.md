@@ -128,10 +128,10 @@ A draft waits in memory for 30 minutes, one for each user, and a restart loses i
 3. `DELETE /cvs/current/text-improvements/{improvement_id}` discards the draft.
 
 - The graph is `analyze`, `ask`, `write` and `evaluate`, with two drafts at most: five AI calls when nothing is retried by the user.
-- `evaluate` first checks the figures, the length and the format in code. A figure must be in the description, the current text or an answer, with the same value and unit, in digits or in words: see `common/figures.py`. A text with another figure is never returned. Only then does the AI review clarity and unsupported claims; what is left becomes a notice.
+- `evaluate` first checks the figures, the length and the format in code. A figure must be in the description, the current text or an answer, with the same value and unit, in digits or in words, including quantities such as "half" or "doubled": see `common/figures.py` and `common/quantities.py`. An ambiguous figure is not a source. A text where it finds another figure is never returned; some quantities in words, such as "a fifth", are not recognised. Only then does the AI review clarity and unsupported claims; what is left becomes a notice.
 - If that last review fails or there is no time for it, the text is returned with a notice.
-- Each request has 240 seconds for all its AI calls, below the 300 seconds that the proxy of the web waits. A second draft needs at least 60.
-- A draft waits in memory like the one of an import, in its own store (`ai/pending.py`): one for each user, for 30 minutes.
+- Each request has 240 seconds for all its AI calls, a limit that a slow answer cannot pass, below the 300 seconds that the proxy of the web waits. A second draft needs at least 60.
+- A draft waits in memory like the one of an import, in its own store (`ai/pending.py`): one for each user, for 30 minutes. Discarding a draft or starting another one also cancels the text that is being written: no more AI calls start, and its request answers `409`. It counts as active until its last call ends.
 
 `target_role` is private: it is in the backup, but never in an exported CV.
 

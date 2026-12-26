@@ -1,13 +1,14 @@
+from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from aptum_api.ai.pending import PendingRun
+from aptum_api.ai.pending import PendingRun, RunAbandonedError
 from aptum_api.ai.provider_model import ProviderModel
 from aptum_api.ai.runtime import PausableRun
 from aptum_api.common.utils import clean_line
-from aptum_api.core.exceptions import AptumError, NotFoundError
+from aptum_api.core.exceptions import AptumError, ConflictError, NotFoundError
 from aptum_api.modules.ai_settings.service import AiSettingsService
 from aptum_api.modules.cvs.repository import CVRepository
 from aptum_api.modules.cvs.service import CVService
@@ -40,6 +41,17 @@ def _proposal(result: dict[str, Any]) -> TextImprovementRead:
     return TextImprovementRead(id=None, status=TextImprovementStatus.proposal, questions=[], **result["proposal"])
 
 
+def _run(pending: PendingRun[list[Question]], action: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    try:
+        return action()
+    except RunAbandonedError:
+        improvements.remove(pending)
+        raise ConflictError(improvements.messages.abandoned) from None
+    except BaseException:
+        improvements.remove(pending)
+        raise
+
+
 class TextImprovementService:
     def __init__(self, db: Session, cv_id: UUID | None = None) -> None:
         self.db = db
@@ -49,20 +61,18 @@ class TextImprovementService:
         cv = CVService(self.db, self.cv_id).get_or_create(user_id)
         cv_id = cv.id
         request = Request(**data.model_dump(mode="json"), target_role=cv.target_role)
-        context = self._context(user_id)
+        model = self._model(user_id)
         self.db.commit()
         pending = improvements.open(user_id, cv_id, PausableRun(improvement_graph()))
-        try:
-            result = pending.run.start(initial_state(request), context)
-            if result["failure"]:
-                raise AptumError(result["failure"])
-            if result["proposal"]:
-                improvements.remove(pending)
-                return _proposal(result)
-            return self._questions(pending, result["questions"])
-        except BaseException:
-            improvements.remove(pending)
-            raise
+        context = ImprovementContext(model, pending.check_not_abandoned)
+        result = _run(pending, lambda: pending.run.start(initial_state(request), context))
+        if result["failure"]:
+            improvements.finish(pending)
+            raise AptumError(result["failure"])
+        if result["proposal"]:
+            improvements.finish(pending)
+            return _proposal(result)
+        return self._questions(pending, result["questions"])
 
     def answer(self, user_id: int, improvement_id: UUID, data: TextImprovementAnswers) -> TextImprovementRead:
         cv = CVRepository(self.db).find_selected(user_id, self.cv_id)
@@ -72,31 +82,27 @@ class TextImprovementService:
         pending = improvements.claim(improvement_id, user_id, cv_id)
         try:
             answers = _checked_answers(pending.payload, data)
-            context = self._context(user_id)
+            model = self._model(user_id)
             self.db.commit()
         except BaseException:
             improvements.release(pending)
             raise
-        try:
-            result = pending.run.resume(answers, context)
-        except BaseException:
-            improvements.remove(pending)
-            raise
+        context = ImprovementContext(model, pending.check_not_abandoned)
+        result = _run(pending, lambda: pending.run.resume(answers, context))
         if result["failure"]:
             improvements.release(pending)
             raise AptumError(result["failure"])
-        improvements.remove(pending)
+        improvements.finish(pending)
         return _proposal(result)
 
     def discard(self, user_id: int, improvement_id: UUID) -> None:
-        improvements.remove(improvements.claim(improvement_id, user_id))
+        improvements.discard(improvement_id, user_id)
 
-    def _context(self, user_id: int) -> ImprovementContext:
+    def _model(self, user_id: int) -> ProviderModel:
         credentials = AiSettingsService(self.db).credentials(user_id)
         if credentials is None:
             raise AptumError("Save your AI API key in Settings before improving a text")
-        model = ProviderModel(credentials.provider, credentials.model, credentials.api_key.get_secret_value())
-        return ImprovementContext(model)
+        return ProviderModel(credentials.provider, credentials.model, credentials.api_key.get_secret_value())
 
     @staticmethod
     def _questions(pending: PendingRun[list[Question]], questions: list[Question]) -> TextImprovementRead:

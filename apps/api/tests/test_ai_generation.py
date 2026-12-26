@@ -1,4 +1,7 @@
 import json
+import socket
+import time
+from threading import Event, Thread
 from types import SimpleNamespace
 from typing import Literal
 
@@ -368,3 +371,30 @@ def test_the_key_is_not_shown():
     model = ProviderModel(AiProvider.openai, "example-model", API_KEY)
     assert API_KEY not in repr(model)
     assert API_KEY not in repr(providers.ProviderClient(AiProvider.openai, API_KEY))
+
+
+@pytest.mark.parametrize("sent", [b"HTTP/1.1 200 OK\r\nContent-Length: 999\r\n\r\n{", b"HTTP/1.1 200 OK\r\nX-Slow: "])
+def test_an_answer_that_arrives_in_pieces_cannot_pass_the_limit(monkeypatch, sent):
+    finished = Event()
+    server = socket.create_server(("127.0.0.1", 0))
+    monkeypatch.setitem(providers.BASE_URLS, AiProvider.openai, f"http://127.0.0.1:{server.getsockname()[1]}")
+
+    def serve():
+        connection, _ = server.accept()
+        with connection:
+            connection.recv(65536)
+            connection.sendall(sent)
+            finished.wait(0.35)
+            connection.sendall(b" ")
+            finished.wait(5)
+
+    thread = Thread(target=serve, daemon=True)
+    thread.start()
+    started = time.monotonic()
+    model = ProviderModel(AiProvider.openai, "example-model", API_KEY)
+    with pytest.raises(providers.ProviderError, match="took too long"):
+        model.generate(system="Rules", prompt=PROMPT, schema=Example, max_seconds=0.5)
+    assert time.monotonic() - started < 0.75
+    finished.set()
+    thread.join(5)
+    server.close()

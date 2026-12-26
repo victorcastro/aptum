@@ -197,7 +197,8 @@ flowchart LR
 
 - The API saves nothing. The web puts the accepted text in the form, and the user saves it with the rest.
 - `evaluate` checks the figures, the length and the format with plain code. Only a text that passes goes to the AI provider, which looks for unclear parts and for claims the user never made.
-- A text with a figure that is not in what the user wrote is never delivered. The code compares values and units, not what each figure refers to: "3 years" also supports "3 projects". That is why the user reviews the text.
+- A text is not delivered when the code finds a figure that is not in what the user wrote. It reads digits and common quantities in words, in Spanish and English, but not all of them, such as "a fifth" or "a decade". It compares values and units, not what each figure refers to: "3 years" also supports "3 projects". That is why the user reviews the text.
+- Starting another text, or discarding one, cancels the one in progress: no more requests go to the provider after the current one.
 - There are two versions of the text at most, so five requests to the provider, and 240 seconds for each request of the web. If the provider fails after the user answers, the answers can be sent again without a new analysis.
 - The target role of the CV guides the words of the text. It is private and no export includes it.
 

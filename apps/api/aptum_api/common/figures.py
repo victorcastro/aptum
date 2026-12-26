@@ -3,13 +3,19 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from itertools import pairwise
 from typing import Literal
 
+from aptum_api.common.quantities import (
+    Reading,
+    find_quantities,
+    hours_without_their_half,
+    ordinals_of_a_source,
+)
 from aptum_api.common.richtext import to_plain
 from aptum_api.common.utils import strip_accents
 
 Language = Literal["es", "en"]
-Reading = tuple[Decimal | str, str | None]
 
 ONES = {"uno": 1, "una": 1, "un": 1, "one": 1, "cero": 0, "zero": 0}
 SPANISH_UNITS = {
@@ -37,10 +43,19 @@ ENGLISH_UNITS = {
     "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
     "seventy": 70, "eighty": 80, "ninety": 90,
 }  # fmt: skip
-SMALL = {**SPANISH_UNITS, **SPANISH_HUNDREDS, **ENGLISH_UNITS}
-GROUPS = {"hundred": 100, "docena": 12, "docenas": 12, "dozen": 12}
+_JOINED_UNITS = {
+    f"{tens}{unit}": SPANISH_UNITS[f"{tens}a"] + value
+    for tens in ("treint", "cuarent", "cincuent", "sesent", "setent", "ochent", "novent")
+    for name, value in {"un": 1, "uno": 1, "una": 1, **dict(list(SPANISH_UNITS.items())[:8])}.items()
+    for unit in (f"ai{name}", f"i{name}")
+}
+SMALL = {**_JOINED_UNITS, **SPANISH_UNITS, **SPANISH_HUNDREDS, **ENGLISH_UNITS}
+GROUPS = {
+    "hundred": 100, "centenar": 100, "centenares": 100, "centena": 100, "centenas": 100, "decena": 10, "decenas": 10,
+    "docena": 12, "docenas": 12, "dozen": 12, "quincena": 15, "veintena": 20, "treintena": 30, "cincuentena": 50,
+}  # fmt: skip
 SCALES = {
-    "mil": 10**3, "thousand": 10**3, "millon": 10**6, "millones": 10**6, "million": 10**6, "millions": 10**6,
+    "mil": 10**3, "millar": 10**3, "millares": 10**3, "thousand": 10**3, "millon": 10**6, "millones": 10**6, "million": 10**6, "millions": 10**6,
     "billion": 10**9, "billions": 10**9, "billon": 10**12, "billones": 10**12,
 }  # fmt: skip
 VAGUE = {
@@ -49,7 +64,10 @@ VAGUE = {
     "millions": 10**6, "billions": 10**9,
 }  # fmt: skip
 HALVES = {"medio", "media", "half"}
-OTHER_LANGUAGE_WORDS = {"es": {"ten"}, "en": {"once", "dos"}}
+ALWAYS_VAGUE = {
+    "decenas", "docenas", "dozens", "cientos", "centenas", "centenares", "hundreds", "millares", "thousands",
+}  # fmt: skip
+OTHER_LANGUAGE_WORDS = {"es": {"ten"}, "en": {"once", "dos", "miles"}}
 COMMON_NAMES = {"b2b", "b2c", "b2g", "c2c", "p2p"}
 
 DOLLARS = {"$", "USD", "pesos"}
@@ -66,8 +84,13 @@ _BEFORE = [
     (unit, re.compile(rf"(?<![^\W_])(?:{before}) ?$", re.IGNORECASE)) for unit, (before, _) in CURRENCIES.items()
 ]
 _AFTER = [
-    ("%", re.compile(r" ?(?:%|(?:por ciento|porciento|por cien|percent|per cent|pct)(?!\w))", re.IGNORECASE)),
-    ("x", re.compile(r"x(?!\w)", re.IGNORECASE)),
+    ("%", re.compile(r" ?(?:%|(?:por ciento|porciento|por siento|porsiento|por cien|percent|per cent|pct)(?!\w))", re.IGNORECASE)),
+    ("x", re.compile(r"(?:x|[ -]?fold)(?!\w)", re.IGNORECASE)),
+    ("lucas", re.compile(r" lucas?(?!\w)", re.IGNORECASE)),
+    (
+        "ordinal",
+        re.compile(r"\.?(?:er|ero|era|ra|ro|do|da|to|ta|mo|ma|vo|va|no|na|o|a|°|º|st|nd|rd|th)(?!\w)", re.IGNORECASE),
+    ),
     *(
         (unit, re.compile(rf" ?(?:de )?(?:{after})(?!\w)", re.IGNORECASE))
         for unit, (_, after) in CURRENCIES.items()
@@ -75,7 +98,30 @@ _AFTER = [
 ]
 _PERCENT_WORDS = re.compile(r" por cien(?:to)?", re.IGNORECASE)
 _TIMES = re.compile(r" (?:veces|times)(?!\w)", re.IGNORECASE)
+_MULTIPLIED = re.compile(
+    r" (?:veces|times)(?: (?:mas|mayor(?:es)?|menos|el|la|los|las|more|less|as|the|faster|higher|larger|bigger)(?!\w))",
+    re.IGNORECASE,
+)
+_DURATIONS = [
+    (re.compile(r" (?:anos?|years?)(?!\w)", re.IGNORECASE), "month", 12),
+    (re.compile(r" (?:mes(?:es)?|months?)(?!\w)", re.IGNORECASE), "month", 1),
+    (re.compile(r" (?:horas?|hours?)(?!\w)", re.IGNORECASE), "minute", 60),
+    (re.compile(r" (?:minutos?|minutes?)(?!\w)", re.IGNORECASE), "minute", 1),
+]
+_HALF_AFTER_NOUN = re.compile(
+    r" (?:anos|mes(?:es)?|horas?|dias?|semanas?) y medi[oa](?!\w)"
+    r"| (?:years?|months?|hours?|days?|weeks?) and a half(?!\w)",
+    re.IGNORECASE,
+)
+_POSITION = re.compile(r"(?<!\w)(?:puesto|lugar|top|numero|nro\.?|n°|#) ?$", re.IGNORECASE)
 _PERCENT_HINT = re.compile(r"%|porcentaje|por ciento|percent", re.IGNORECASE)
+_MONEY_HINT = re.compile(r"(?<!\w)(?:cuanto dinero|dinero|how much money|money)(?!\w)", re.IGNORECASE)
+_ASKED = re.compile(r"(?<!\w)(?:cuant[oa]s?|que porcentaje|how|what)(?!\w)", re.IGNORECASE)
+_NOT_ONLY_A_FIGURE = re.compile(
+    r"(?!(?:de|del|entre|a|al|y|o|unos|unas|casi|mas|menos|como|aproximadamente|aprox|from|to|between|and|or|about"
+    r"|around|almost|mensual(?:es)?|por|al|mes|dia|ano|semana|per|month|day|year|week)(?!\w))[^\W\d_]+",
+    re.IGNORECASE,
+)
 _CURRENCY_HINTS = [
     (unit, re.compile(rf"(?<![^\W_])(?:{after})(?!\w)", re.IGNORECASE)) for unit, (_, after) in CURRENCIES.items()
 ]
@@ -91,6 +137,7 @@ _TOKEN = re.compile(
     re.IGNORECASE,
 )
 _RANGE = re.compile(r" ?(?:-|–|—|/|,|a|al|y|o|u|e|hasta|to|and|or) ?(?:y |o |and |or )?", re.IGNORECASE)
+_STRICT_RANGE = re.compile(r"-|–|—| (?:a|al|hasta|to) ", re.IGNORECASE)
 _VAGUE_LINK = re.compile(r" (?:de|of)(?!\w)", re.IGNORECASE)
 
 
@@ -167,6 +214,7 @@ class _Phrase:
         self.total = Decimal(0)
         self.current: Decimal | None = None
         self.last_scale: Decimal | None = None
+        self.last_group: Decimal | None = None
         self.current_is_numeral = False
 
     def _word(self, index: int) -> str:
@@ -201,6 +249,7 @@ class _Phrase:
             return False
         self.current = (self.current if self.current is not None else 1) * Decimal(value)
         self.current_is_numeral = False
+        self.last_group = Decimal(value)
         return True
 
     def _add_scale(self, value: int) -> bool:
@@ -237,7 +286,7 @@ class _Phrase:
 
     def _half_first(self, index: int) -> int:
         following = index + 2 if self._word(index + 1) in ("a", "un") else index + 1
-        if self._word(index) in HALVES and self._word(following) in SCALES:
+        if self._word(index) in HALVES and self._word(following) in {**SCALES, **GROUPS}:
             self.current = Decimal("0.5")
             return following
         return index
@@ -245,9 +294,9 @@ class _Phrase:
     def _half_last(self, index: int) -> int:
         words = [self._word(index + offset) for offset in range(3)]
         length = 2 if words[0] == "y" and words[1] in HALVES else 3 if words == ["and", "a", "half"] else 0
-        if not length or self.last_scale is None or self.current is not None:
+        if not length:
             return index
-        self.total += self.last_scale / 2
+        self.total += (self.last_group or 1 if self.current is not None else self.last_scale) / Decimal(2)
         return index + length
 
     def read(self, start: int) -> int:
@@ -272,8 +321,9 @@ class _Phrase:
         return self.total + (self.current or 0)
 
 
-def _raw_figures(text: str, ignored_words: set[str]) -> list[Figure]:
+def _raw_figures(text: str, ignored_words: set[str], *, source: bool) -> list[Figure]:
     tokens = _tokens(text)
+    always_vague = ALWAYS_VAGUE if source else ALWAYS_VAGUE | {"miles"}
     figures = []
     index = 0
     while index < len(tokens):
@@ -285,7 +335,7 @@ def _raw_figures(text: str, ignored_words: set[str]) -> list[Figure]:
             figures.append(Figure(token.text, token.start, token.end, word))
         elif token.kind == "number" and isinstance(token.value, str):
             figures.append(Figure(token.text, token.start, token.end, token.value))
-        elif word in VAGUE and _VAGUE_LINK.match(text, token.end):
+        elif word in VAGUE and word not in ignored_words and (word in always_vague or _VAGUE_LINK.match(text, token.end)):
             figures.append(Figure(token.text, token.start, token.end, Decimal(VAGUE[word]), vague=True))
         elif token.kind in ("number", "word") and word not in ignored_words:
             phrase = _Phrase(tokens, text)
@@ -319,17 +369,55 @@ def _scale_of(phrase: str) -> Decimal:
     return Decimal({"k": 10**3, "m": 10**6, "mm": 10**6, "bn": 10**9, **SCALES}.get(suffix, 1))
 
 
-def _figures(text: str, ignored_words: set[str]) -> list[Figure]:
-    found = []
-    for figure in _raw_figures(text, ignored_words):
-        unit, end = _unit(text, figure)
-        written = text[_start_with_prefix(text, figure) : end]
-        readings = {(figure.value, unit)}
-        if _TIMES.match(text, figure.end):
-            readings.add((figure.value, "x"))
+def _with_half_after_noun(text: str, figure: Figure) -> Figure:
+    half = _HALF_AFTER_NOUN.match(text, figure.end)
+    if half is None or isinstance(figure.value, str) or figure.vague or figure.value % 1:
+        return figure
+    return replace(figure, value=figure.value + Decimal("0.5"), alone=False)
+
+
+def _readings(text: str, figure: Figure, unit: str | None, *, source: bool) -> set[Reading]:
+    readings = {(figure.value, unit)}
+    if isinstance(figure.value, str) or figure.vague:
+        return readings
+    if unit == "x" and source:
+        readings.add((figure.value, "times"))
+    if unit is not None:
+        return readings
+    if _MULTIPLIED.match(text, figure.end):
+        return {(figure.value, "x"), (figure.value, "times")} if source else {(figure.value, "x")}
+    if _TIMES.match(text, figure.end):
+        readings.add((figure.value, "times"))
+    if source and _POSITION.search(text[: figure.start]):
+        readings.add((figure.value, "ordinal"))
+    for noun, duration, factor in _DURATIONS:
+        if noun.match(text, figure.end):
+            readings.add((figure.value * factor, duration))
+            if source and figure.value % 1:
+                readings.add((figure.value // 1 * factor, duration))
+    return readings
+
+
+def _figures(text: str, ignored_words: set[str], *, source: bool) -> list[Figure]:
+    quantities, remaining = find_quantities(text)
+    hours = hours_without_their_half(remaining, source=source)
+    found = [
+        Figure(text[quantity.start : quantity.end], quantity.start, quantity.end, "", "word", readings=quantity.readings)
+        for quantity in quantities
+    ]
+    for raw_figure in _raw_figures(remaining, ignored_words, source=source):
+        figure = _with_half_after_noun(remaining, raw_figure)
+        unit, end = _unit(remaining, figure)
+        written = text[_start_with_prefix(remaining, figure) : end]
+        readings = _readings(remaining, figure, unit, source=source) | hours.get(figure.start, frozenset())
         found.append(
             replace(figure, end=end, unit=unit, written=written, phrase=figure.written, readings=frozenset(readings))
         )
+    found.sort(key=lambda figure: figure.start)
+    return _with_the_units_of_ranges(remaining, found, source=source)
+
+
+def _with_the_units_of_ranges(text: str, found: list[Figure], *, source: bool) -> list[Figure]:
     for index in range(len(found) - 2, -1, -1):
         first, second = found[index], found[index + 1]
         between = _RANGE.fullmatch(text, first.end, _start_with_prefix(text, second))
@@ -337,13 +425,16 @@ def _figures(text: str, ignored_words: set[str]) -> list[Figure]:
             continue
         if isinstance(first.value, str) or isinstance(second.value, str) or first.vague or second.vague:
             continue
-        if first.unit is None:
+        only_shared = not source and _STRICT_RANGE.fullmatch(between[0]) is not None
+        if first.unit is None and second.unit != "ordinal":
             scale = _scale_of(second.phrase)
             units = {unit for _, unit in second.readings}
             extra = {(value, unit) for value in (first.value, first.value * scale) for unit in units}
-            found[index] = replace(first, readings=first.readings | extra)
+            keeps_own = not only_shared or second.unit is None
+            found[index] = replace(first, readings=first.readings | extra if keeps_own else frozenset(extra))
         if second.unit is None and first.unit in CURRENCIES and "," not in between[0]:
-            found[index + 1] = replace(second, readings=second.readings | {(second.value, first.unit)})
+            shared = {(second.value, first.unit)}
+            found[index + 1] = replace(second, readings=frozenset(shared) if only_shared else second.readings | shared)
     return found
 
 
@@ -364,58 +455,105 @@ def _is_a_year(value: Decimal, unit: str | None) -> bool:
 class KnownFigures:
     def __init__(self) -> None:
         self._exact: set[Reading] = set()
-        self._vague: set[Decimal] = set()
-        self._texts: list[str] = []
+        self._vague: set[Reading] = set()
+        self._names: set[str] = set()
 
     def add(self, text: str | None, *, question: str = "") -> None:
         if not text:
             return
-        hints = self._units_named_in(question)
         for version in dict.fromkeys((_normalized(text), _normalized(to_plain(text)))):
-            self._texts.append(version)
-            for figure in _figures(version, set()):
+            figures = _figures(version, set(), source=True)
+            hints = self._units_asked_in(question) if self._is_only_figures(version, figures) else set()
+            self._exact |= ordinals_of_a_source(version)
+            for figure in figures:
                 if figure.vague:
-                    self._vague.add(figure.value)
+                    self._vague |= figure.readings
                     continue
                 self._exact |= figure.readings
-                if figure.unit == "x":
-                    self._exact.add((figure.value, None))
-                if figure.unit is None:
-                    self._exact |= {(value, unit) for value, _ in figure.readings for unit in hints}
+                self._names |= _names_of(version, figure)
+                if figure.unit is None and isinstance(figure.value, Decimal):
+                    self._exact |= {(figure.value, unit) for unit in hints}
 
     def supports(self, figure: Figure, text: str) -> bool:
         if figure.vague:
-            return figure.value in self._vague or any(
-                isinstance(value, Decimal) and value >= 2 * figure.value and not _is_a_year(value, unit)
-                for value, unit in self._exact
-            )
-        if isinstance(figure.value, str):
-            return figure.value in COMMON_NAMES or self._names(figure.value)
+            return self._supports_vague(figure)
+        if figure.unit is None and isinstance(figure.value, str) and figure.value in COMMON_NAMES:
+            return True
         if any(
             value == known and _same_unit(unit, known_unit)
             for value, unit in figure.readings
             for known, known_unit in self._exact
         ):
             return True
-        name = re.search(r"[^\W\d_]+[ -]?$", text[: figure.start])
-        return figure.unit is None and name is not None and self._names(name[0] + figure.written)
+        return bool(self._names & _names_of(text, figure))
 
-    def _names(self, name: str) -> bool:
-        parts = r"[ \-_./,]*".join(re.escape(part) for part in re.findall(r"[^\W\d_]+|\d+", name))
-        pattern = re.compile(rf"(?<![^\W_]){parts}(?![^\W_])", re.IGNORECASE)
-        return any(pattern.search(text) for text in self._texts)
+    def _supports_vague(self, figure: Figure) -> bool:
+        return any(
+            value == known and _same_unit(unit, known_unit)
+            for value, unit in figure.readings
+            for known, known_unit in self._vague
+        ) or any(
+            isinstance(known, Decimal)
+            and known >= 2 * figure.value
+            and _same_unit(figure.unit, known_unit)
+            and not _is_a_year(known, known_unit)
+            for known, known_unit in self._exact
+        )
 
     @staticmethod
-    def _units_named_in(question: str) -> set[str]:
+    def _is_only_figures(text: str, figures: list[Figure]) -> bool:
+        if len(figures) <= 1:
+            return True
+        between = (text[first.end : second.start] for first, second in pairwise(figures))
+        return not any(_NOT_ONLY_A_FIGURE.search(words) for words in (*between, text[figures[-1].end :]))
+
+    @staticmethod
+    def _units_asked_in(question: str) -> set[str]:
         text = _normalized(question)
+        if len(_ASKED.findall(text)) > 1:
+            return set()
         units = {unit for unit, pattern in _CURRENCY_HINTS if pattern.search(text)}
+        if not units and _MONEY_HINT.search(text) and not _PERCENT_HINT.search(text):
+            units = {"PEN"}
         return units | ({"%"} if _PERCENT_HINT.search(text) else set())
+
+
+def _names_of(text: str, figure: Figure) -> set[str]:
+    if isinstance(figure.value, str):
+        name = re.fullmatch(r"([^\W\d_]+)(\d+(?:\.\d+)?)", figure.value)
+        return {f"{name[1]}{_plain_number(Decimal(name[2]))}" if name else figure.value} - {""}
+    before = re.search(r"([^\W\d_]+)[ -]?$", text[: figure.start])
+    if before is None or figure.vague or not figure.phrase[-1:].isdigit():
+        return set()
+    if figure.unit == "ordinal" and text[figure.start - 1] == "-":
+        return {f"{before[1]}{figure.phrase}{text[figure.start + len(figure.phrase) : figure.end]}".lower()}
+    if figure.unit is not None:
+        return set()
+    if re.match(r" (?:mil|mill\w+|bill\w+|thousand|hundred)(?!\w)|[^\W_]", text[figure.end :], re.IGNORECASE):
+        return _name_with_a_letter_at_the_end(text, figure, before[1])
+    return {f"{before[1].lower()}{_plain_number(figure.value)}"}
+
+
+def _name_with_a_letter_at_the_end(text: str, figure: Figure, word: str) -> set[str]:
+    ending = re.match(r"[^\W\d_]{1,2}(?!\w)", text[figure.end :])
+    return {f"{word}{figure.phrase}{ending[0]}".lower()} if ending else set()
+
+
+def _plain_number(value: Decimal) -> str:
+    return f"{value.normalize():f}"
 
 
 def _without_names(text: str, names: Iterable[str | None]) -> str:
     def hidden(match: re.Match[str]) -> str:
-        is_money = any(pattern.search(text[max(0, match.start() - 5) : match.start()]) for _, pattern in _BEFORE)
-        return match[0] if is_money else "·"
+        before, after = text[max(0, match.start() - 5) : match.start()], text[match.end() :]
+        is_a_quantity = (
+            any(pattern.search(before) for _, pattern in _BEFORE)
+            or any(pattern.match(after) for _, pattern in _AFTER)
+            or re.match(r"[.,]\d", after) is not None
+            or (word := re.match(r" ([^\W\d_]+)", after)) is not None
+            and word[1].lower() in {**SCALES, **GROUPS}
+        )
+        return match[0] if is_a_quantity else "·"
 
     for name in sorted((_normalized(name or "").strip() for name in names), key=len, reverse=True):
         if re.search(r"\d", name) and re.search(r"[^\W\d_]", name):
@@ -427,6 +565,6 @@ def unsupported_figures(
     text: str, known: KnownFigures, language: Language, *, names: Iterable[str | None] = ()
 ) -> list[str]:
     plain = _without_names(_normalized(to_plain(text)), names)
-    figures = _figures(plain, OTHER_LANGUAGE_WORDS[language])
+    figures = _figures(plain, OTHER_LANGUAGE_WORDS[language], source=False)
     invented = (figure.written for figure in figures if not (figure.alone and figure.unit is None) and not known.supports(figure, plain))
     return list(dict.fromkeys(invented))
