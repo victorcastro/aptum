@@ -84,6 +84,7 @@ export const adminFixture: CurrentUserRead = {
     'user:create',
     'user:reset_password',
     'audit:read',
+    'system:read',
     'role:manage',
     'profile:manage_multiple'
   ]

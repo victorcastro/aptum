@@ -33,6 +33,7 @@ class Permission(StrEnum):
     user_manage_roles = "user:manage_roles"
     user_deactivate = "user:deactivate"
     audit_read = "audit:read"
+    system_read = "system:read"
     role_read = "role:read"
     role_manage = "role:manage"
     profile_manage_multiple = "profile:manage_multiple"
@@ -51,6 +52,7 @@ PERMISSION_DESCRIPTIONS: dict[Permission, str] = {
     Permission.user_manage_roles: "Change a user's role",
     Permission.user_deactivate: "Activate and deactivate users",
     Permission.audit_read: "Read the audit log",
+    Permission.system_read: "See the versions, server, disk and database of this installation",
     Permission.role_read: "List roles and permissions",
     Permission.role_manage: "Create, edit and delete roles",
     Permission.profile_manage_multiple: "Create additional CVs",

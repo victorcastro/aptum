@@ -28,6 +28,7 @@ from aptum_api.modules.setup.router import router as setup_router
 from aptum_api.modules.setup.state import SetupGate, installation_status
 from aptum_api.modules.skill_categories.router import router as skill_categories_router
 from aptum_api.modules.skills.router import router as skills_router
+from aptum_api.modules.system.router import router as system_router
 from aptum_api.modules.users.admin_router import router as admin_users_router
 from aptum_api.modules.users.router import router as users_router
 
@@ -89,6 +90,7 @@ app.include_router(matching_router)
 app.include_router(admin_users_router)
 app.include_router(roles_router)
 app.include_router(audit_router)
+app.include_router(system_router)
 
 
 class HealthRead(BaseModel):

@@ -67,6 +67,7 @@ import {
   IconSearch,
   IconSelector,
   IconSend,
+  IconServer,
   IconSettings,
   IconShare,
   IconSlash,
@@ -126,6 +127,7 @@ export const Icons = {
   info: IconInfoCircle,
   spinner: IconLoader2,
   search: IconSearch,
+  server: IconServer,
   settings: IconSettings,
   trash: IconTrash,
 
