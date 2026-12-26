@@ -11,6 +11,7 @@ import { Icons } from '@/components/icons';
 import { AlertModal } from '@/components/modal/alert-modal';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
@@ -29,7 +30,11 @@ import {
 import type { AiModel, AiSettingsRead } from '@/lib/api/generated/models';
 import { AI_PROVIDERS, aiSettingsSchema, type AiSettingsValues } from '../schemas/ai-settings';
 
-const NO_SETTINGS: AiSettingsRead = { provider: null, model: null, api_key_hint: null };
+const NO_SETTINGS: AiSettingsRead = {
+  provider: null,
+  model: null,
+  api_key_hint: null
+};
 
 interface LoadedModels {
   source: string;
@@ -45,15 +50,24 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
   const [loaded, setLoaded] = useState<LoadedModels | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const KeyIcon = showKey ? Icons.eyeOff : Icons.eye;
   const form = useForm<AiSettingsValues>({
     resolver: zodResolver(aiSettingsSchema),
-    defaultValues: { provider: saved.provider ?? 'openai', api_key: '', model: saved.model ?? '' }
+    defaultValues: {
+      provider: saved.provider ?? 'openai',
+      api_key: '',
+      model: saved.model ?? ''
+    }
   });
   useUnsavedChanges(form.formState.isDirty);
-  const [selected, apiKey] = useWatch({ control: form.control, name: ['provider', 'api_key'] });
+  const [selected, apiKey] = useWatch({
+    control: form.control,
+    name: ['provider', 'api_key']
+  });
   const provider = AI_PROVIDERS.find((option) => option.value === saved.provider);
   const usesSavedKey = selected === saved.provider;
+  const keyKept = usesSavedKey && !replacing;
   const models = loaded?.source === sourceOf(selected, apiKey) ? loaded.models : null;
   const savedModelGone =
     models !== null && usesSavedKey && !models.some((model) => model.id === saved.model);
@@ -86,7 +100,10 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
         setLoaded({ source: sourceOf(chosen, api_key), models: available });
         if (!choice) return;
       } catch (err) {
-        setError({ title: 'Could not test the connection', detail: errorMessage(err) });
+        setError({
+          title: 'Could not test the connection',
+          detail: errorMessage(err)
+        });
         return;
       }
     }
@@ -96,7 +113,11 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
       return;
     }
     try {
-      const next = await saveMyAiSettings({ provider: chosen, model: choice, api_key: key });
+      const next = await saveMyAiSettings({
+        provider: chosen,
+        model: choice,
+        api_key: key
+      });
       queryClient.setQueryData(getReadMyAiSettingsQueryKey(), next);
     } catch (err) {
       setError({ title: 'Could not save', detail: errorMessage(err) });
@@ -105,6 +126,7 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
     form.reset({ provider: chosen, api_key: '', model: choice });
     setLoaded({ source: sourceOf(chosen, ''), models: available });
     setShowKey(false);
+    setReplacing(false);
     toast.success('Connection works; AI settings saved');
   });
 
@@ -115,11 +137,19 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
         form.reset({ provider: 'openai', api_key: '', model: '' });
         setLoaded(null);
         setError(null);
+        setReplacing(false);
         toast.success('API key removed');
       },
       onError: (err) => void toast.error(errorMessage(err, 'Could not remove the API key')),
       onSettled: () => setConfirming(false)
     });
+
+  const onCancelReplace = () => {
+    form.resetField('api_key');
+    setShowKey(false);
+    setReplacing(false);
+    setError(null);
+  };
 
   return (
     <form
@@ -136,10 +166,37 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
         </Alert>
       )}
       {provider && (
-        <p className='text-sm'>
-          Saved: {provider.label}, model <code>{saved.model}</code>, key ending in{' '}
-          <code>{saved.api_key_hint}</code>
-        </p>
+        <section aria-label='Saved connection' className='bg-muted/40 rounded-lg border p-4'>
+          <div className='flex min-h-7 flex-wrap items-center justify-between gap-2'>
+            <Badge variant='secondary'>
+              <Icons.circleCheck />
+              Saved
+            </Badge>
+            {keyKept && (
+              <Button type='button' variant='outline' size='sm' onClick={() => setReplacing(true)}>
+                Replace key
+              </Button>
+            )}
+          </div>
+          <dl className='mt-3 grid gap-3 text-sm sm:grid-cols-3'>
+            <div>
+              <dt className='text-muted-foreground text-xs'>Provider</dt>
+              <dd className='font-medium'>{provider.label}</dd>
+            </div>
+            <div className='min-w-0'>
+              <dt className='text-muted-foreground text-xs'>Model</dt>
+              <dd className='font-mono break-all'>{saved.model}</dd>
+            </div>
+            <div>
+              <dt className='text-muted-foreground text-xs'>API key</dt>
+              <dd className='font-mono'>
+                <span aria-hidden='true'>••••••••</span>
+                <span className='sr-only'>ending in </span>
+                {saved.api_key_hint}
+              </dd>
+            </div>
+          </dl>
+        </section>
       )}
       <FieldGroup>
         <SelectField
@@ -149,30 +206,46 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
           options={AI_PROVIDERS}
           required
         />
-        <TextField
-          control={form.control}
-          name='api_key'
-          label={usesSavedKey ? 'New API key' : 'API key'}
-          type={showKey ? 'text' : 'password'}
-          autoComplete='off'
-          autoCapitalize='none'
-          endAddon={
-            <InputGroupButton
-              size='icon-xs'
-              aria-label={showKey ? 'Hide API key' : 'Show API key'}
-              onClick={() => setShowKey((shown) => !shown)}
-            >
-              <KeyIcon />
-            </InputGroupButton>
-          }
-          spellCheck={false}
-          description={
-            usesSavedKey
-              ? 'Leave it empty to keep the saved key.'
-              : 'Create it on your provider’s website. The provider bills you for its use.'
-          }
-          required={!usesSavedKey}
-        />
+        {!keyKept && (
+          <div className='flex flex-col items-start gap-1'>
+            <TextField
+              control={form.control}
+              name='api_key'
+              label={usesSavedKey ? 'New API key' : 'API key'}
+              type={showKey ? 'text' : 'password'}
+              autoComplete='off'
+              autoCapitalize='none'
+              endAddon={
+                <InputGroupButton
+                  size='icon-xs'
+                  aria-label={showKey ? 'Hide API key' : 'Show API key'}
+                  onClick={() => setShowKey((shown) => !shown)}
+                >
+                  <KeyIcon />
+                </InputGroupButton>
+              }
+              spellCheck={false}
+              description={
+                usesSavedKey
+                  ? 'Your current key stays until you save.'
+                  : 'Create it on your provider’s website. The provider bills you for its use.'
+              }
+              required={!usesSavedKey}
+              autoFocus={replacing}
+            />
+            {usesSavedKey && (
+              <Button
+                type='button'
+                variant='link'
+                size='sm'
+                className='px-0'
+                onClick={onCancelReplace}
+              >
+                Keep the current key
+              </Button>
+            )}
+          </div>
+        )}
         {models && (
           <SelectField
             control={form.control}
@@ -198,13 +271,14 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
         </Alert>
       )}
       <p className='text-muted-foreground text-xs'>
-        Testing sends one tiny request to the model, billed by your provider.
+        Saving sends one tiny test request to the model, billed by your provider.
       </p>
       <div className='flex flex-wrap justify-end gap-2'>
         {provider && (
           <Button
             type='button'
             variant='outline'
+            size='lg'
             className='text-destructive hover:text-destructive dark:hover:text-destructive'
             onClick={() => setConfirming(true)}
           >
@@ -212,9 +286,9 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
             Remove key
           </Button>
         )}
-        <LoadingButton type='submit' loading={form.formState.isSubmitting}>
+        <LoadingButton type='submit' size='lg' loading={form.formState.isSubmitting}>
           <Icons.save />
-          Save and test connection
+          Save
         </LoadingButton>
       </div>
       <AlertModal
@@ -236,7 +310,7 @@ export function AiSettingsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>AI</CardTitle>
+        <CardTitle>AI assistant</CardTitle>
         <CardDescription>
           Your own API key for the AI features. It is stored encrypted and never shown again.
         </CardDescription>

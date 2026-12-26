@@ -84,7 +84,7 @@ describe('ProfileNavGroup', () => {
     stub({ user: userFixture, profiles: [main] });
     renderGroup();
 
-    const current = await screen.findByRole('link', { name: 'Main, current' });
+    const current = await screen.findByRole('link', { name: 'Main' });
     expect(current.getAttribute('href')).toBe(cvPath(main.id));
     expect(screen.queryByRole('link', { name: 'Manage CVs' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^New CV/ })).toBeNull();
@@ -98,7 +98,7 @@ describe('ProfileNavGroup', () => {
     stub();
     renderGroup();
 
-    const current = await screen.findByRole('link', { name: 'Main, current' });
+    const current = await screen.findByRole('link', { name: 'Main' });
     expect(current.getAttribute('aria-current')).toBe(expected);
     expect(current.hasAttribute('data-active')).toBe(true);
   });
@@ -120,11 +120,7 @@ describe('ProfileNavGroup', () => {
     expect(screen.queryByRole('button', { name: 'New CV' })).toBeNull();
     await userEvent.click(other);
 
-    expect(reloadForProfileChange).toHaveBeenCalledWith(
-      cvId(2),
-      expect.stringContaining('Backend'),
-      cvPath(cvId(2))
-    );
+    expect(reloadForProfileChange).toHaveBeenCalledWith(cvId(2), null, cvPath(cvId(2)));
   });
 
   it('asks before losing unsaved changes of this tab', async () => {
@@ -150,8 +146,9 @@ describe('ProfileNavGroup', () => {
     stub();
     renderGroup();
 
-    const current = await screen.findByRole('link', { name: 'Main, current' });
-    expect(current.getAttribute('aria-current')).toBe('true');
+    const current = await screen.findByRole('link', { name: 'Main' });
+    expect(current.getAttribute('aria-current')).toBeNull();
+    expect(current.hasAttribute('data-active')).toBe(false);
     await screen.findByRole('button', { name: 'Switch to Backend' });
     await userEvent.click(screen.getByRole('button', { name: 'New CV' }));
     expect(await screen.findByRole('dialog', { name: 'New CV' })).toBeTruthy();
@@ -215,11 +212,7 @@ describe('ProfilesView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
 
     await waitFor(() =>
-      expect(reloadForProfileChange).toHaveBeenCalledWith(
-        cvId(3),
-        expect.stringContaining('Data'),
-        cvPath(cvId(3))
-      )
+      expect(reloadForProfileChange).toHaveBeenCalledWith(cvId(3), null, cvPath(cvId(3)))
     );
     expect(bodyOf(fetchMock, 'POST')).toEqual({ name: 'Data', source_profile_id: cvId(2) });
   });
@@ -231,7 +224,8 @@ describe('ProfilesView', () => {
     renderWithQuery(<ProfilesView />);
     await userEvent.click(await screen.findByRole('button', { name: 'New CV' }));
     await userEvent.type(screen.getByRole('textbox', { name: /CV name/ }), 'Data');
-    await userEvent.selectOptions(screen.getByLabelText('Start from'), 'Empty CV');
+    await userEvent.click(screen.getByRole('radio', { name: /Start empty/ }));
+    expect(screen.queryByLabelText('CV to copy')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
 
     await waitFor(() => expect(reloadForProfileChange).toHaveBeenCalled());
@@ -361,11 +355,9 @@ describe('ProfilesView', () => {
     renderWithQuery(<ProfilesView />);
     await userEvent.click(await screen.findByRole('button', { name: 'New CV' }));
     await userEvent.type(screen.getByRole('textbox', { name: /CV name/ }), 'Data');
-    await userEvent.selectOptions(screen.getByLabelText('Start from'), 'Copy of Backend');
+    await userEvent.selectOptions(screen.getByLabelText('CV to copy'), 'Backend');
     await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('option', { name: 'Copy of Backend' })).toBeNull()
-    );
+    await waitFor(() => expect(screen.queryByRole('option', { name: 'Backend' })).toBeNull());
 
     fetchMock.mockClear();
     await userEvent.click(screen.getByRole('button', { name: 'Create CV' }));

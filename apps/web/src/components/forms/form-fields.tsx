@@ -49,6 +49,7 @@ interface TextFieldProps<TValues extends FieldValues> extends BaseFieldProps<TVa
   maxLength?: number;
   spellCheck?: boolean;
   autoCapitalize?: string;
+  autoFocus?: boolean;
   emptyAsNull?: boolean;
   transform?: (value: string) => string;
   endAddon?: React.ReactNode;

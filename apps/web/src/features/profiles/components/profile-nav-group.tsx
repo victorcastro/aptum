@@ -92,13 +92,13 @@ export function ProfileNavGroup() {
                   render={
                     <Link
                       href={currentPath}
-                      aria-label={`${profile.name}, current`}
-                      aria-current={onCurrent ? 'page' : 'true'}
+                      aria-label={profile.name}
+                      aria-current={onCurrent ? 'page' : inCurrent ? 'true' : undefined}
                       onClick={() => setOpenMobile(false)}
                     />
                   }
                 >
-                  <Icons.check aria-hidden className='text-primary' />
+                  <Icons.cv aria-hidden />
                   <span>{profile.name}</span>
                 </SidebarMenuButton>
               ) : (

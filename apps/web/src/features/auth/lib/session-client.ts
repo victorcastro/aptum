@@ -221,13 +221,13 @@ export function reloadForAccountChange(notice: string): void {
 
 export function reloadForProfileChange(
   profileId: string | null,
-  notice: string,
+  notice: string | null,
   path = profileId === null ? pathOutsideCv() : currentDashboardPath()
 ): void {
   if (profileId === null) resetProfileBinding();
   else bindProfile(profileId);
   getQueryClient().clear();
-  leaveNotice(notice);
+  if (notice !== null) leaveNotice(notice);
   window.location.assign(path);
 }
 

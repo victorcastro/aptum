@@ -12,12 +12,12 @@ export function CvActions({ exportHref, onImport }: CvActionsProps) {
   return (
     <div className='flex flex-wrap justify-end gap-2'>
       {onImport && (
-        <Button variant='outline' size='sm' onClick={onImport}>
+        <Button variant='outline' size='lg' onClick={onImport}>
           <Icons.upload />
           Import CV
         </Button>
       )}
-      <Link href={exportHref} className={buttonVariants({ size: 'sm' })}>
+      <Link href={exportHref} className={buttonVariants({ size: 'lg' })}>
         <Icons.download />
         Export CV
       </Link>

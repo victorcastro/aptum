@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useId } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { TextField } from '@/components/forms/form-fields';
@@ -15,9 +15,18 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle
+} from '@/components/ui/field';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { errorMessage, fieldErrors } from '@/lib/api/errors';
 import { ApiError } from '@/lib/api/fetcher';
@@ -39,6 +48,15 @@ function nameError(error: unknown): string | undefined {
   }
   return fieldErrors(error).name;
 }
+
+const START_OPTIONS = [
+  {
+    value: 'copy',
+    title: 'Copy a CV you have',
+    detail: 'Comes filled in. Changes here do not affect the original.'
+  },
+  { value: 'empty', title: 'Start empty', detail: 'You fill it in step by step.' }
+];
 
 interface ProfileFormDialogProps {
   profile?: ProfileSummary;
@@ -64,6 +82,10 @@ export function ProfileFormDialog({
   });
   const { isDirty, isSubmitting } = form.formState;
   useUnsavedChanges(isDirty);
+  const source = useWatch({ control: form.control, name: 'source' });
+  const fallbackSource = profiles.some((item) => item.id === currentId)
+    ? (currentId ?? '')
+    : (profiles[0]?.id ?? '');
 
   useEffect(() => {
     const exists = (id: string) => profiles.some((item) => item.id === id);
@@ -107,7 +129,7 @@ export function ProfileFormDialog({
           <DialogDescription>
             {profile
               ? 'The name is only for you. It is never printed on the CV.'
-              : "Create one CV for each role you're targeting. The name is only for you. It is never printed on the CV."}
+              : 'Make one CV for each kind of job you apply to.'}
           </DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={(event) => void onSubmit(event)} className='flex flex-col gap-4'>
@@ -116,24 +138,48 @@ export function ProfileFormDialog({
             name='name'
             label='CV name'
             required
-            placeholder='e.g. iOS Developer'
+            placeholder='e.g. Frontend Developer'
             autoComplete='off'
+            description={
+              profile ? undefined : 'Only you see this name. It is not printed on the CV.'
+            }
           />
           {!profile && (
-            <Field>
-              <FieldLabel htmlFor={sourceId}>Start from</FieldLabel>
-              <NativeSelect id={sourceId} className='w-full' {...form.register('source')}>
-                {profiles.map((item) => (
-                  <NativeSelectOption key={item.id} value={String(item.id)}>
-                    Copy of {item.name}
-                  </NativeSelectOption>
+            <FieldSet>
+              <FieldLegend variant='label'>How do you want to start?</FieldLegend>
+              <RadioGroup
+                value={source === '' ? 'empty' : 'copy'}
+                onValueChange={(value) =>
+                  form.setValue('source', value === 'copy' ? fallbackSource : '', {
+                    shouldDirty: true
+                  })
+                }
+              >
+                {START_OPTIONS.map((option) => (
+                  <FieldLabel key={option.value} htmlFor={`${sourceId}-${option.value}`}>
+                    <Field orientation='horizontal'>
+                      <RadioGroupItem value={option.value} id={`${sourceId}-${option.value}`} />
+                      <FieldContent>
+                        <FieldTitle>{option.title}</FieldTitle>
+                        <FieldDescription>{option.detail}</FieldDescription>
+                      </FieldContent>
+                    </Field>
+                  </FieldLabel>
                 ))}
-                <NativeSelectOption value=''>Empty CV</NativeSelectOption>
-              </NativeSelect>
-              <FieldDescription>
-                A copy is independent: editing one CV never changes the other.
-              </FieldDescription>
-            </Field>
+              </RadioGroup>
+              {source !== '' && (
+                <Field>
+                  <FieldLabel htmlFor={sourceId}>CV to copy</FieldLabel>
+                  <NativeSelect id={sourceId} className='w-full' {...form.register('source')}>
+                    {profiles.map((item) => (
+                      <NativeSelectOption key={item.id} value={String(item.id)}>
+                        {item.name}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </Field>
+              )}
+            </FieldSet>
           )}
           <DialogFooter>
             <Button type='button' variant='outline' disabled={isSubmitting} onClick={onClose}>

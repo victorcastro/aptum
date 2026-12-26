@@ -18,17 +18,7 @@ export function SessionSync() {
     const notice = takeAccountNotice();
     if (!notice) return;
     const [title, description] = notice.split('\n');
-    const prefix = 'Switched to ';
-    const heading =
-      description && title.startsWith(prefix)
-        ? () => (
-            <>
-              {prefix}
-              <span className='text-primary font-semibold'>{title.slice(prefix.length)}</span>
-            </>
-          )
-        : title;
-    toast.info(heading, description ? { description } : undefined);
+    toast.info(title, description ? { description } : undefined);
   }, []);
 
   useEffect(

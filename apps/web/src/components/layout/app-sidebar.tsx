@@ -46,7 +46,6 @@ import { findActiveNavItem } from '@/lib/active-nav-item';
 import { HOME_PATH } from '@/lib/auth/constants';
 import { AptumIcon } from '@/components/brand';
 import { Icons } from '../icons';
-import { ThemeModeItem } from '../themes/theme-mode-item';
 
 function NavGroupMenu({
   group,
@@ -176,7 +175,6 @@ export default function AppSidebar({ installationName }: { installationName: str
                     <Icons.account aria-hidden />
                     Account
                   </DropdownMenuItem>
-                  <ThemeModeItem />
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
