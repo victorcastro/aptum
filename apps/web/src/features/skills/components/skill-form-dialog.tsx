@@ -17,14 +17,10 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { LoadingButton } from '@/components/ui/loading-button';
-import { useSectionSave } from '@/features/profile/hooks/use-profile';
+import { useSectionSave } from '@/features/cvs/hooks/use-current-cv';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import {
-  addSkill,
-  updateSkill,
-  useListSkillsGrouped
-} from '@/lib/api/generated/endpoints/profile/profile';
-import type { ProfileSkillItem, SkillCategoryRef, SkillRead } from '@/lib/api/generated/models';
+import { addSkill, updateSkill, useListSkillsGrouped } from '@/lib/api/generated/endpoints/cvs/cvs';
+import type { CVSkillItem, SkillCategoryRef, SkillRead } from '@/lib/api/generated/models';
 import { changedFields } from '@/lib/schemas';
 import { OTHER_LABEL, useSkillCategories } from '../hooks/use-skill-categories';
 import { ownedSkillIds } from '../lib/skill-groups';
@@ -32,14 +28,14 @@ import { skillFormSchema, type SkillFormInput, type SkillFormValues } from '../s
 import { SkillCombobox } from './skill-combobox';
 
 interface SkillFormDialogProps {
-  profileSkill?: ProfileSkillItem;
+  cvSkill?: CVSkillItem;
   category?: SkillCategoryRef | null;
   defaultCategoryId?: number | null;
   onOpenChange: (open: boolean) => void;
 }
 
 export function SkillFormDialog({
-  profileSkill,
+  cvSkill,
   category,
   defaultCategoryId = null,
   onOpenChange
@@ -47,7 +43,7 @@ export function SkillFormDialog({
   const skillId = useId();
   const save = useSectionSave('Skill', () => onOpenChange(false), false);
   const [skill, setSkill] = useState<Pick<SkillRead, 'id' | 'name'> | null>(
-    profileSkill ? { id: profileSkill.skill_id, name: profileSkill.name } : null
+    cvSkill ? { id: cvSkill.skill_id, name: cvSkill.name } : null
   );
   const categories = useSkillCategories();
   const categoryOptions = (categories.data ?? []).map((item) => ({
@@ -55,11 +51,11 @@ export function SkillFormDialog({
     label: item.name
   }));
   const owned = useListSkillsGrouped({
-    query: { select: ownedSkillIds, enabled: profileSkill === undefined }
+    query: { select: ownedSkillIds, enabled: cvSkill === undefined }
   });
-  const defaultValues: Partial<SkillFormInput> = profileSkill
+  const defaultValues: Partial<SkillFormInput> = cvSkill
     ? {
-        skill_id: profileSkill.skill_id,
+        skill_id: cvSkill.skill_id,
         category_id: category?.id ?? null
       }
     : { category_id: defaultCategoryId };
@@ -73,12 +69,12 @@ export function SkillFormDialog({
   useUnsavedChanges(isDirty);
 
   const onSubmit = form.handleSubmit(({ skill_id, ...details }) => {
-    if (!profileSkill) {
+    if (!cvSkill) {
       return save('added', () => addSkill({ skill_id, ...details }));
     }
     const changes = changedFields(details, defaultValues);
     return save('updated', async () => {
-      if (Object.keys(changes).length > 0) await updateSkill(profileSkill.id, changes);
+      if (Object.keys(changes).length > 0) await updateSkill(cvSkill.id, changes);
     });
   });
 
@@ -86,7 +82,7 @@ export function SkillFormDialog({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-lg'>
         <DialogHeader>
-          <DialogTitle>{profileSkill ? 'Edit skill' : 'Add skill'}</DialogTitle>
+          <DialogTitle>{cvSkill ? 'Edit skill' : 'Add skill'}</DialogTitle>
           <DialogDescription>
             A skill from the shared catalog and how well you know it.
           </DialogDescription>
@@ -112,11 +108,11 @@ export function SkillFormDialog({
                       field.onChange(next?.id);
                     }}
                     invalid={fieldState.invalid}
-                    disabled={profileSkill !== undefined}
+                    disabled={cvSkill !== undefined}
                     ownedSkillIds={owned.data}
                   />
                   <FieldDescription>
-                    {profileSkill
+                    {cvSkill
                       ? 'To change the skill, delete this entry and add a new one.'
                       : 'Search the catalog, or create the skill if it is missing.'}
                   </FieldDescription>
@@ -145,7 +141,7 @@ export function SkillFormDialog({
               Cancel
             </Button>
             <LoadingButton type='submit' loading={isSubmitting}>
-              {profileSkill ? 'Save changes' : 'Add skill'}
+              {cvSkill ? 'Save changes' : 'Add skill'}
             </LoadingButton>
           </DialogFooter>
         </form>

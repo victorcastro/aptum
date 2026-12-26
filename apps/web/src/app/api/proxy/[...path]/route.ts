@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { ACCOUNT_HEADER, SESSION_COOKIE } from '@/lib/auth/constants';
 import { isCrossSiteWrite } from '@/lib/auth/same-origin';
-import { PROFILE_HEADER } from '@/lib/profile/constants';
+import { CV_HEADER } from '@/lib/cvs/constants';
 import { NO_STORE } from '@/lib/server/api-response';
 import { apiUrl } from '@/lib/server/runtime-config';
 
@@ -13,7 +13,7 @@ const FORWARDED_REQUEST_HEADERS = [
   'accept',
   'content-type',
   ACCOUNT_HEADER.toLowerCase(),
-  PROFILE_HEADER.toLowerCase()
+  CV_HEADER.toLowerCase()
 ];
 const FORWARDED_RESPONSE_HEADERS = [
   'content-type',

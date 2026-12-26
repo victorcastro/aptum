@@ -323,7 +323,7 @@ DEMO_CVS = {
     "inactive@aptum.test": INACTIVE_CV,
 }
 
-EXTRA_PROFILES = {
+EXTRA_CVS = {
     "user@aptum.test": (
         {
             "name": "Full Stack",

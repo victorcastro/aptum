@@ -1,4 +1,4 @@
-"""Synthetic, in-memory CV profiles for tests. Every name, company and number here is made up.
+"""Synthetic, in-memory CVs for tests. Every name, company and number here is made up.
 
 Objects are transient ORM instances (never added to a session), so tests need no database.
 """
@@ -14,14 +14,14 @@ from aptum_api.common.utils import normalize_name, slugify
 from aptum_api.core.permissions import DEFAULT_ROLE_PERMISSIONS
 from aptum_api.modules.commons.models import Degree, Language
 from aptum_api.modules.companies.models import Company
-from aptum_api.modules.profile.models import (
+from aptum_api.modules.cvs.models import (
+    CV,
     Certification,
+    CVLanguage,
+    CVSkill,
     Education,
     Experience,
     ExperienceFunction,
-    Profile,
-    ProfileLanguage,
-    ProfileSkill,
     Project,
 )
 from aptum_api.modules.roles.models import PermissionRecord, Role
@@ -32,7 +32,7 @@ from aptum_api.modules.skills.models import Skill
 _ids = iter(range(1, 1_000_000))
 
 CATEGORIES = {
-    name: SkillCategory(id=position, profile_id=1, name=name, position=position)
+    name: SkillCategory(id=position, cv_id=1, name=name, position=position)
     for position, name in enumerate(["LLMs & AI", "Backend", "Cloud & DevOps", "Architecture", "Mobile"], 1)
 }
 _DICTIONARY_CATEGORY = {
@@ -84,18 +84,18 @@ def skill(name: str) -> Skill:
     return Skill(id=next(_ids), name=name, slug=slugify(name))
 
 
-def profile_language(code: str, name: str, level: str) -> ProfileLanguage:
-    return ProfileLanguage(id=next(_ids), language_code=code, language=Language(code=code, name=name), proficiency=level, is_active=True)
+def cv_language(code: str, name: str, level: str) -> CVLanguage:
+    return CVLanguage(id=next(_ids), language_code=code, language=Language(code=code, name=name), proficiency=level, is_active=True)
 
 
-def profile_skill(name: str, category: str | SkillCategory | None = None, **fields) -> ProfileSkill:
-    """A profile skill in `category` (a name from CATEGORIES, `Other` or a SkillCategory).
+def cv_skill(name: str, category: str | SkillCategory | None = None, **fields) -> CVSkill:
+    """A CV skill in `category` (a name from CATEGORIES, `Other` or a SkillCategory).
     Without one, the group the skill dictionary used to pick, so CV tests keep realistic groups."""
     s = skill(name)
     if category is None:
         category = _DICTIONARY_CATEGORY.get(skill_key(name), OTHER_LABEL)
     row_category = CATEGORIES.get(category) if isinstance(category, str) else category
-    return ProfileSkill(
+    return CVSkill(
         id=next(_ids),
         skill_id=s.id,
         skill=s,
@@ -135,7 +135,7 @@ def experience(
     )
 
 
-def base_profile(**fields) -> Profile:
+def base_cv(**fields) -> CV:
     """A mid-career engineer with backend, mobile and AI roles, overlapping dates and an old role."""
     defaults = {
         "first_name": "Alex",
@@ -150,8 +150,8 @@ def base_profile(**fields) -> Profile:
             {"kind": "github", "label": "GitHub", "url": "https://github.com/example-alex", "visible": True},
         ],
     }
-    profile = Profile(id=uuid4(), user_id=next(_ids), name="Main", is_default=True, **{**defaults, **fields})
-    profile.experiences = [
+    cv = CV(id=uuid4(), user_id=next(_ids), name="Main", is_default=True, **{**defaults, **fields})
+    cv.experiences = [
         experience(
             "AI Engineer",
             "Northwind Labs",
@@ -201,7 +201,7 @@ def base_profile(**fields) -> Profile:
             ],
         ),
     ]
-    profile.educations = [
+    cv.educations = [
         Education(
             id=next(_ids),
             institution="Lakeside University",
@@ -212,7 +212,7 @@ def base_profile(**fields) -> Profile:
             is_active=True,
         )
     ]
-    profile.certifications = [
+    cv.certifications = [
         Certification(
             id=next(_ids),
             name="Cloud Practitioner",
@@ -222,18 +222,18 @@ def base_profile(**fields) -> Profile:
             is_active=True,
         )
     ]
-    profile.projects = [
+    cv.projects = [
         Project(id=next(_ids), name="Open-source CLI", description="A small CLI for prompt testing.", show_url=True, is_active=True)
     ]
-    profile.languages = [
-        profile_language("es", "Spanish", "Native"),
-        profile_language("en", "English", "C1"),
+    cv.languages = [
+        cv_language("es", "Spanish", "Native"),
+        cv_language("en", "English", "C1"),
     ]
-    profile.skills = [
-        profile_skill(name)
+    cv.skills = [
+        cv_skill(name)
         for name in ["Python", "FastAPI", "OpenAI API", "RAG", "Docker", "AWS", "Swift", "Hexagonal Architecture", "Excel"]
     ]
-    return profile
+    return cv
 
 
 class FakeSession:

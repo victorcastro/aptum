@@ -7,7 +7,7 @@ import { SectionEmpty, SectionLoadError } from '@/components/section/section-tab
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCurrentUser } from '@/features/auth/hooks/use-current-user';
 import { canAny, type Permission } from '@/features/auth/lib/permissions';
-import { accountChangedOnThisLoad } from '@/features/auth/lib/session-client';
+import { accountChangedOnThisLoad } from '@/lib/auth/session-client';
 import { HOME_PATH } from '@/lib/auth/constants';
 
 interface AdminGuardProps {

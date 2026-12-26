@@ -28,3 +28,8 @@ export function formatBytes(bytes: number): string {
   const digits = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value);
   return `${digits} ${BYTE_UNITS[unit]}`;
 }
+
+export function locationLabel(parts: Array<string | null | undefined>, fallback = ''): string {
+  const label = parts.filter(Boolean).join(', ');
+  return label || fallback;
+}

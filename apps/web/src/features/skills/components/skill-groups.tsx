@@ -20,8 +20,8 @@ import {
 import { Icons } from '@/components/icons';
 import { SectionEmpty, SectionLoadError } from '@/components/section/section-table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useListSkillsGrouped } from '@/lib/api/generated/endpoints/profile/profile';
-import type { ProfileSkillGroup } from '@/lib/api/generated/models';
+import { useListSkillsGrouped } from '@/lib/api/generated/endpoints/cvs/cvs';
+import type { CVSkillGroup } from '@/lib/api/generated/models';
 import { useReorderSkillCategories, useSkillCategories } from '../hooks/use-skill-categories';
 import { withEmptyCategories } from '../lib/skill-groups';
 import { AddCategoryButton } from './add-category-button';
@@ -66,7 +66,7 @@ export function SkillGroups() {
   );
 }
 
-function SkillGroupList({ groups }: { groups: ProfileSkillGroup[] }) {
+function SkillGroupList({ groups }: { groups: CVSkillGroup[] }) {
   const { data: categories = [] } = useSkillCategories();
   const reorder = useReorderSkillCategories();
   const sensors = useSensors(

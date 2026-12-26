@@ -1,10 +1,10 @@
-import type { CurrentUserRead, ProfileRead, SkillCategoryRead } from '@/lib/api/generated/models';
+import type { CurrentUserRead, CVRead, SkillCategoryRead } from '@/lib/api/generated/models';
 
 export function cvId(number: number): string {
   return `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 }
 
-export const profileFixture: ProfileRead = {
+export const cvFixture: CVRead = {
   id: cvId(1),
   user_id: 1,
   name: 'Main',
@@ -24,8 +24,8 @@ export const profileFixture: ProfileRead = {
   projects: []
 };
 
-export const emptyProfileFixture: ProfileRead = {
-  ...profileFixture,
+export const emptyCvFixture: CVRead = {
+  ...cvFixture,
   headline: null,
   contact_email: null,
   based_in: null
@@ -86,7 +86,7 @@ export const adminFixture: CurrentUserRead = {
     'audit:read',
     'system:read',
     'role:manage',
-    'profile:manage_multiple'
+    'cv:manage_multiple'
   ]
 };
 

@@ -5,9 +5,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import type { CompanyOption } from '@/features/companies/lib/company';
-import { useSectionSave } from '@/features/profile/hooks/use-profile';
+import { useSectionSave } from '@/features/cvs/hooks/use-current-cv';
 import { fieldErrors } from '@/lib/api/errors';
-import { addExperience, updateExperience } from '@/lib/api/generated/endpoints/profile/profile';
+import { addExperience, updateExperience } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { ExperienceRead } from '@/lib/api/generated/models';
 import { changedFields } from '@/lib/schemas';
 import type { ExperienceSkill } from '../components/experience-skills-field';

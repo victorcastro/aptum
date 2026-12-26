@@ -8,9 +8,9 @@ import {
 import { useExperienceForm } from '@/features/experiences/hooks/use-experience-form';
 import { GuideStepForm, type GuideStepProps } from './guide-step';
 
-export function ExperienceStep({ profile, navigation }: GuideStepProps) {
+export function ExperienceStep({ cv, navigation }: GuideStepProps) {
   const { form, onSubmit, employer, setEmployer, isCurrent, setIsCurrent } = useExperienceForm({
-    experience: profile.experiences?.[0],
+    experience: cv.experiences?.[0],
     onDone: navigation.onNext,
     confirm: false
   });

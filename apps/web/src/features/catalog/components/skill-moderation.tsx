@@ -28,7 +28,7 @@ import {
   TableRow
 } from '@/components/ui/table';
 import { AdminSearchInput } from '@/features/admin/components/admin-search-input';
-import { useInvalidateProfile } from '@/features/profile/hooks/use-profile';
+import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { errorMessage } from '@/lib/api/errors';
 import {
@@ -42,7 +42,7 @@ import { CatalogResults } from './catalog-search';
 
 function SkillEditDialog({ skill, onClose }: { skill: SkillRead; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const invalidateProfile = useInvalidateProfile();
+  const invalidateCurrentCv = useInvalidateCurrentCv();
   const form = useForm<SkillEditInput, unknown, SkillEditValues>({
     resolver: zodResolver(skillEditSchema),
     defaultValues: { name: skill.name }
@@ -54,7 +54,7 @@ function SkillEditDialog({ skill, onClose }: { skill: SkillRead; onClose: () => 
       const saved = await updateCatalogSkill(skill.id, { name: values.name });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getSearchSkillsQueryKey() }),
-        invalidateProfile()
+        invalidateCurrentCv()
       ]);
       toast.success(`${saved.name} updated`);
       onClose();

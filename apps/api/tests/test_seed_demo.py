@@ -9,13 +9,13 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 from test_migrations import URL, _run, alembic, wipe
 
-from aptum_api.db.demo_cvs import DEMO_CVS, EXTRA_PROFILES
+from aptum_api.db.demo_cvs import DEMO_CVS, EXTRA_CVS
 from aptum_api.db.seed_demo import DEMO_PASSWORD
 from aptum_api.modules.auth.passwords import verify_password
 from aptum_api.modules.companies.models import Company
-from aptum_api.modules.cv.pdf import render_cv_pdf
-from aptum_api.modules.profile.models import Experience, Profile
-from aptum_api.modules.profile.schemas import ProfileRead
+from aptum_api.modules.cv_export.pdf import render_cv_pdf
+from aptum_api.modules.cvs.models import CV, Experience
+from aptum_api.modules.cvs.schemas import CVRead
 from aptum_api.modules.users.models import User
 
 pytestmark = pytest.mark.skipif(not URL, reason="MIGRATION_TEST_DATABASE_URL not set")
@@ -38,7 +38,7 @@ def snapshot(db: Session) -> dict:
             len(p.certifications),
             len(p.projects),
         )
-        for p in db.query(Profile)
+        for p in db.query(CV)
     }
 
 
@@ -50,14 +50,14 @@ def test_every_role_has_a_cv_and_the_seeder_can_run_again():
     with Session(engine) as db:
         roles = {user.email: user.role_name for user in db.query(User)}
         assert set(roles.values()) == {"user", "moderator", "admin", "catalog_editor"}
-        assert set(roles) == {*DEMO_CVS, *EXTRA_PROFILES}
-        for profile in db.query(Profile):
-            assert profile.experiences and profile.educations and profile.skills and profile.languages
-            ProfileRead.model_validate(profile)
-            assert render_cv_pdf(profile).startswith(b"%PDF")
+        assert set(roles) == {*DEMO_CVS, *EXTRA_CVS}
+        for cv in db.query(CV):
+            assert cv.experiences and cv.educations and cv.skills and cv.languages
+            CVRead.model_validate(cv)
+            assert render_cv_pdf(cv).startswith(b"%PDF")
         assert all(verify_password(user.password_hash, DEMO_PASSWORD) for user in db.query(User))
-        profiles = Counter(profile.user_id for profile in db.query(Profile))
-        assert {user.email: profiles[user.id] for user in db.query(User)} == {
+        cvs = Counter(cv.user_id for cv in db.query(CV))
+        assert {user.email: cvs[user.id] for user in db.query(User)} == {
             "inactive@aptum.test": 1,
             "candidate@aptum.test": 2,
             "user@aptum.test": 3,

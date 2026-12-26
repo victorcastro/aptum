@@ -1,5 +1,5 @@
 export type DraftSection =
-  | 'profile'
+  | 'header'
   | 'experience'
   | 'education'
   | 'skills'
@@ -31,7 +31,7 @@ export interface CvDraft {
 export type DraftAnswers = Record<string, string>;
 
 export const DRAFT_SECTIONS: Array<{ section: DraftSection; label: string }> = [
-  { section: 'profile', label: 'Header and about' },
+  { section: 'header', label: 'Header and about' },
   { section: 'experience', label: 'Experience' },
   { section: 'education', label: 'Education' },
   { section: 'skills', label: 'Skills' },

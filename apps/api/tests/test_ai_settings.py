@@ -6,13 +6,13 @@ import pytest
 from factories import FakeSession, actor
 from fastapi.testclient import TestClient
 
+from aptum_api.ai import providers
 from aptum_api.core.config import get_settings
 from aptum_api.core.data_dir import data_path
 from aptum_api.core.dependencies import get_current_user, get_db
 from aptum_api.core.encryption import KEY_FILE
 from aptum_api.core.exceptions import ConflictError
 from aptum_api.main import app
-from aptum_api.modules.ai_settings import providers
 from aptum_api.modules.ai_settings.repository import AiSettingsRepository
 from aptum_api.modules.ai_settings.service import AiSettingsService
 

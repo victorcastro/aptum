@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-import { AddLanguageBody } from '@/lib/api/generated/zod/profile/profile.zod';
+import { AddLanguageBody } from '@/lib/api/generated/zod/cvs/cvs.zod';
 
 export const languageFormSchema = AddLanguageBody.extend({
   language_code: z.string().regex(/^[a-z]{2}$/, 'Select a language'),

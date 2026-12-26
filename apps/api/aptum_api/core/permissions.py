@@ -36,7 +36,7 @@ class Permission(StrEnum):
     system_read = "system:read"
     role_read = "role:read"
     role_manage = "role:manage"
-    profile_manage_multiple = "profile:manage_multiple"
+    cv_manage_multiple = "cv:manage_multiple"
 
 
 PERMISSION_DESCRIPTIONS: dict[Permission, str] = {
@@ -55,10 +55,10 @@ PERMISSION_DESCRIPTIONS: dict[Permission, str] = {
     Permission.system_read: "See the versions, server, disk and database of this installation",
     Permission.role_read: "List roles and permissions",
     Permission.role_manage: "Create, edit and delete roles",
-    Permission.profile_manage_multiple: "Create additional CVs",
+    Permission.cv_manage_multiple: "Create additional CVs",
 }
 
-_USER = frozenset({Permission.profile_manage_multiple})
+_USER = frozenset({Permission.cv_manage_multiple})
 
 _MODERATOR = _USER | frozenset(
     {

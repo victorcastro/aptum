@@ -15,7 +15,7 @@ import { LoadingButton } from '@/components/ui/loading-button';
 import { INACTIVE_USER_MESSAGE } from '@/lib/api/fetcher';
 import { FORGOT_PASSWORD_PATH, changePasswordPath, safeNextPath } from '@/lib/auth/constants';
 import { authErrorMessage } from '../lib/errors';
-import { signIn } from '../lib/session-client';
+import { signIn } from '@/lib/auth/session-client';
 import { loginSchema, type LoginValues } from '../schemas/auth';
 
 export function LoginForm() {

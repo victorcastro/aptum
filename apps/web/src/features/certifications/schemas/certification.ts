@@ -1,6 +1,6 @@
 import type * as z from 'zod';
 
-import { AddCertificationBody } from '@/lib/api/generated/zod/profile/profile.zod';
+import { AddCertificationBody } from '@/lib/api/generated/zod/cvs/cvs.zod';
 import { httpUrlSchema, isChronological, monthSchema, requiredText } from '@/lib/schemas';
 
 export const certificationFormSchema = AddCertificationBody.extend({

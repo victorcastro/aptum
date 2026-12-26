@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-import { AddEducationBody } from '@/lib/api/generated/zod/profile/profile.zod';
+import { AddEducationBody } from '@/lib/api/generated/zod/cvs/cvs.zod';
 import { countryCodeSchema, requiredText } from '@/lib/schemas';
 
 export const MIN_YEAR = 1900;

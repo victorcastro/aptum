@@ -17,13 +17,13 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { LoadingButton } from '@/components/ui/loading-button';
-import { reloadForProfileChange } from '@/features/auth/lib/session-client';
+import { reloadForCvChange } from '@/lib/auth/session-client';
 import { useDegrees } from '@/features/educations/hooks/use-degrees';
 import { errorMessage } from '@/lib/api/errors';
 import { ApiError } from '@/lib/api/fetcher';
 import { previewMyBackup, restoreMyBackup } from '@/lib/api/generated/endpoints/backup/backup';
-import type { BackupFile, BackupPreview, ProfileSummary } from '@/lib/api/generated/models';
-import { MAX_PROFILES } from '@/lib/profile/constants';
+import type { BackupFile, BackupPreview, CVSummary } from '@/lib/api/generated/models';
+import { MAX_CVS } from '@/lib/cvs/constants';
 import { BackupFileError, DAMAGED_BACKUP_MESSAGE, readBackupFile } from '../lib/backup-file';
 import {
   choiceErrors,
@@ -34,7 +34,7 @@ import {
   type Choice
 } from '../lib/restore-plan';
 import { BackupDropzone } from './backup-dropzone';
-import { RestoreProfileItem } from './restore-profile-item';
+import { RestoreCvItem } from './restore-cv-item';
 
 interface Opened {
   backup: BackupFile;
@@ -42,7 +42,7 @@ interface Opened {
 }
 
 interface RestoreBackupDialogProps {
-  profiles: ProfileSummary[];
+  cvs: CVSummary[];
   currentId: string;
   canAdd: boolean;
   onClose: () => void;
@@ -54,12 +54,7 @@ function fileErrorMessage(error: unknown): string {
   return errorMessage(error, 'Could not read the backup');
 }
 
-export function RestoreBackupDialog({
-  profiles,
-  currentId,
-  canAdd,
-  onClose
-}: RestoreBackupDialogProps) {
+export function RestoreBackupDialog({ cvs, currentId, canAdd, onClose }: RestoreBackupDialogProps) {
   const id = useId();
   const queryClient = useQueryClient();
   const degreeCatalog = useDegrees();
@@ -71,20 +66,19 @@ export function RestoreBackupDialog({
   const [confirming, setConfirming] = useState(false);
   const [working, setWorking] = useState(false);
 
-  const previews = opened?.preview.profiles ?? [];
+  const previews = opened?.preview.cvs ?? [];
   const restored = previews.filter((_, index) => choices[index]?.target !== 'skip');
   const missingDegrees = [...new Set(restored.flatMap((preview) => preview.missing_degrees))];
-  const errors = choiceErrors(choices, profiles);
-  const overLimit = isOverLimit(choices, profiles);
+  const errors = choiceErrors(choices, cvs);
+  const overLimit = isOverLimit(choices, cvs);
   const isReady =
     restored.length > 0 &&
     !overLimit &&
     errors.every((error) => error === undefined) &&
     missingDegrees.every((name) => degrees[name] !== undefined);
-  const deleted = profiles.filter((profile) =>
+  const deleted = cvs.filter((cv) =>
     choices.some(
-      (choice, index) =>
-        choice.target === profile.id && previews[index].suggested_profile_id !== profile.id
+      (choice, index) => choice.target === cv.id && previews[index].suggested_cv_id !== cv.id
     )
   );
   const degreeOptions = (degreeCatalog.data ?? []).flatMap((group) =>
@@ -103,7 +97,7 @@ export function RestoreBackupDialog({
       const backup = await readBackupFile(file);
       const preview = await previewMyBackup(backup);
       setOpened({ backup, preview });
-      setChoices(preview.profiles.map(suggestedChoice));
+      setChoices(preview.cvs.map(suggestedChoice));
     } catch (error) {
       setFileError(fileErrorMessage(error));
     }
@@ -123,7 +117,7 @@ export function RestoreBackupDialog({
     try {
       await restoreMyBackup({
         backup: opened.backup,
-        profiles: toRestoreChoices(choices),
+        cvs: toRestoreChoices(choices),
         degrees: Object.fromEntries(missingDegrees.map((name) => [name, degrees[name]]))
       });
     } catch (error) {
@@ -133,7 +127,7 @@ export function RestoreBackupDialog({
       return;
     }
     if (choices.some((choice) => choice.target === currentId)) {
-      reloadForProfileChange(currentId, 'Backup restored.');
+      reloadForCvChange(currentId, 'Backup restored.');
       return;
     }
     void queryClient.invalidateQueries();
@@ -172,9 +166,9 @@ export function RestoreBackupDialog({
           )}
           {opened && confirming && (
             <ul className='list-disc pl-5'>
-              {deleted.map((profile) => (
-                <li key={profile.id} className='break-words'>
-                  {profile.name}
+              {deleted.map((cv) => (
+                <li key={cv.id} className='break-words'>
+                  {cv.name}
                 </li>
               ))}
             </ul>
@@ -192,10 +186,10 @@ export function RestoreBackupDialog({
               </div>
               <ul className='flex flex-col gap-3'>
                 {previews.map((preview, index) => (
-                  <RestoreProfileItem
+                  <RestoreCvItem
                     key={preview.index}
                     preview={preview}
-                    profiles={profiles}
+                    cvs={cvs}
                     choice={choices[index]}
                     error={errors[index]}
                     canAdd={canAdd}
@@ -207,7 +201,7 @@ export function RestoreBackupDialog({
                 role='status'
                 className={overLimit ? 'text-destructive' : 'text-muted-foreground tabular-nums'}
               >
-                You will have {finalCount(choices, profiles)} of {MAX_PROFILES} CVs.
+                You will have {finalCount(choices, cvs)} of {MAX_CVS} CVs.
                 {overLimit && ' Replace or leave out some of them.'}
               </p>
               {missingDegrees.length > 0 && (

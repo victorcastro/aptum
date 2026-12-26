@@ -5,12 +5,12 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { describe, expect, it } from 'vitest';
 
 import { TailorCv } from '@/features/ats/components/tailor-cv';
-import { CvProfileView } from '@/features/cv-profile/components/cv-profile-view';
+import { CvEditorView } from '@/features/cv-editor/components/cv-editor-view';
 import { EducationFormSheet } from '@/features/educations/components/education-form-sheet';
 import { ExperienceFormSheet } from '@/features/experiences/components/experience-form-sheet';
 import { SkillFormDialog } from '@/features/skills/components/skill-form-dialog';
 import { SkillList } from '@/features/skills/components/skill-list';
-import { countriesFixture, profileFixture } from './fixtures';
+import { countriesFixture, cvFixture } from './fixtures';
 import { json, renderWithQuery, stubFetch } from './utils';
 
 describe('ATS CV features without any environment variable', () => {
@@ -32,13 +32,13 @@ describe('ATS CV features without any environment variable', () => {
     expect(screen.getByRole('button', { name: /Download ATS PDF/ })).toBeTruthy();
   });
 
-  it('shows the profile link and work authorization fields', async () => {
+  it('shows the CV links and work authorization fields', async () => {
     stubFetch({
-      'GET /api/proxy/profile/me': () => json(profileFixture),
-      'GET /api/proxy/profile/me/skills/grouped': () => json({ total: 0, groups: [] }),
+      'GET /api/proxy/cvs/current': () => json(cvFixture),
+      'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
       'GET /api/proxy/commons/countries': () => json(countriesFixture)
     });
-    renderWithQuery(<CvProfileView />);
+    renderWithQuery(<CvEditorView />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit header' }));
     for (const label of ['LinkedIn', 'GitHub', 'Portfolio']) {
@@ -66,7 +66,7 @@ describe('ATS CV features without any environment variable', () => {
 
   it('groups the skills page by category', async () => {
     stubFetch({
-      'GET /api/proxy/profile/me/skills/grouped': () =>
+      'GET /api/proxy/cvs/current/skills/grouped': () =>
         json({
           total: 1,
           groups: [

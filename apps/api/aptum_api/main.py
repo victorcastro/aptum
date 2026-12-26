@@ -19,10 +19,9 @@ from aptum_api.modules.auth.router import router as auth_router
 from aptum_api.modules.backup.router import router as backup_router
 from aptum_api.modules.commons.router import router as commons_router
 from aptum_api.modules.companies.router import router as companies_router
-from aptum_api.modules.cv.router import router as cv_router
-from aptum_api.modules.matching.router import router as matching_router
-from aptum_api.modules.profile.profiles_router import router as profiles_router
-from aptum_api.modules.profile.router import router as profile_router
+from aptum_api.modules.cv_export.router import router as cv_export_router
+from aptum_api.modules.cvs.collection_router import router as cv_collection_router
+from aptum_api.modules.cvs.router import router as cv_router
 from aptum_api.modules.roles.router import router as roles_router
 from aptum_api.modules.setup.code import announce_setup_code
 from aptum_api.modules.setup.router import router as setup_router
@@ -80,15 +79,14 @@ app.include_router(setup_router)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(ai_settings_router)
-app.include_router(profiles_router)
-app.include_router(profile_router)
+app.include_router(cv_router)
+app.include_router(skill_categories_router)
+app.include_router(cv_export_router)
+app.include_router(cv_collection_router)
 app.include_router(backup_router)
 app.include_router(commons_router)
 app.include_router(companies_router)
 app.include_router(skills_router)
-app.include_router(skill_categories_router)
-app.include_router(cv_router)
-app.include_router(matching_router)
 app.include_router(admin_users_router)
 app.include_router(roles_router)
 app.include_router(audit_router)

@@ -5,9 +5,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
+from aptum_api.ai.schemas import AiModelsRead
 from aptum_api.core.dependencies import get_current_user, get_db
 from aptum_api.modules.ai_settings.schemas import (
-    AiModelsRead,
     AiModelsRequest,
     AiSettingsRead,
     AiSettingsUpdate,

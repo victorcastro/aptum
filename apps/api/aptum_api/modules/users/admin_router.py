@@ -44,7 +44,7 @@ def create_user(
     current_user: User = Depends(require(Permission.user_create)),
     db: Session = Depends(get_db),
 ):
-    """Adds a user with a default profile. `password` is temporary: they must change it on their first
+    """Adds a user with a default CV. `password` is temporary: they must change it on their first
     login. Needs `user:create`. Audited.
 
     401 bad token; 403 missing permission, or the role grants permissions you lack; 404 unknown

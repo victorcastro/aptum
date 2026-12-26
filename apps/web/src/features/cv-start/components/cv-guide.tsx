@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 
-import { isEmptyCv } from '@/features/cv-profile/lib/empty-cv';
-import type { ProfileRead } from '@/lib/api/generated/models';
+import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
+import type { CVRead } from '@/lib/api/generated/models';
 import { BasicsStep } from './basics-step';
 import { EducationStep } from './education-step';
 import { ExperienceStep } from './experience-step';
@@ -11,19 +11,19 @@ import { ExperienceStep } from './experience-step';
 const STEPS = [BasicsStep, ExperienceStep, EducationStep];
 
 interface CvGuideProps {
-  profile: ProfileRead;
+  cv: CVRead;
   onLeave: () => void;
   onFinish: () => void;
 }
 
-export function CvGuide({ profile, onLeave, onFinish }: CvGuideProps) {
+export function CvGuide({ cv, onLeave, onFinish }: CvGuideProps) {
   const [index, setIndex] = useState(0);
   const Step = STEPS[index];
-  const leave = isEmptyCv(profile) ? onLeave : undefined;
+  const leave = isEmptyCv(cv) ? onLeave : undefined;
 
   return (
     <Step
-      profile={profile}
+      cv={cv}
       navigation={{
         position: index + 1,
         total: STEPS.length,

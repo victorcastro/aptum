@@ -22,7 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { ChangePasswordForm } from '@/features/auth/components/change-password-form';
 import { useUnsavedChangesWarning } from '@/features/auth/hooks/use-unsaved-changes-warning';
-import { endSession } from '@/features/auth/lib/session-client';
+import { endSession } from '@/lib/auth/session-client';
 import { errorMessage } from '@/lib/api/errors';
 import { useReadCurrentUser, useRevokeMySessions } from '@/lib/api/generated/endpoints/users/users';
 

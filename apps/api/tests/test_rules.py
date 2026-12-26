@@ -2,15 +2,15 @@ import random
 from datetime import date
 
 from conftest import pdf_text
-from factories import base_profile, experience
+from factories import base_cv, experience
 
 from aptum_api.modules.commons.models import Degree
-from aptum_api.modules.cv.ats import rules
-from aptum_api.modules.cv.ats.builder import build_ats_document
-from aptum_api.modules.cv.ats.pipeline import generate_ats_cv
-from aptum_api.modules.cv.ats.years import years_of_experience
-from aptum_api.modules.profile.checks import duplicate_educations
-from aptum_api.modules.profile.models import Education
+from aptum_api.modules.cv_export.ats import rules
+from aptum_api.modules.cv_export.ats.builder import build_ats_document
+from aptum_api.modules.cv_export.ats.pipeline import generate_ats_cv
+from aptum_api.modules.cv_export.ats.years import years_of_experience
+from aptum_api.modules.cvs.checks import duplicate_educations
+from aptum_api.modules.cvs.models import Education
 
 TODAY = date(2026, 10, 1)
 
@@ -20,46 +20,46 @@ def _codes(result) -> list[str]:
 
 
 def test_summary_years_claim_is_corrected_to_computed_total():
-    profile = base_profile(summary="Engineer with 20+ years of experience.")
-    result = generate_ats_cv(profile, today=TODAY)
+    cv = base_cv(summary="Engineer with 20+ years of experience.")
+    result = generate_ats_cv(cv, today=TODAY)
     assert result.document.summary == "Engineer with 14+ years of experience."
     assert "years_corrected" in _codes(result)
 
 
 def test_true_years_claim_is_left_alone():
-    profile = base_profile(summary="Engineer with 10+ years of experience.")
-    result = generate_ats_cv(profile, today=TODAY)
+    cv = base_cv(summary="Engineer with 10+ years of experience.")
+    result = generate_ats_cv(cv, today=TODAY)
     assert result.document.summary == "Engineer with 10+ years of experience."
     assert "years_corrected" not in _codes(result)
 
 
 def test_area_claim_uses_per_area_figure():
-    profile = base_profile(summary="5+ years in mobile development and 2 years in AI.")
-    profile.experiences[0].area = "ai"
-    profile.experiences[2].area = "frontend_mobile"
-    result = generate_ats_cv(profile, today=TODAY)
+    cv = base_cv(summary="5+ years in mobile development and 2 years in AI.")
+    cv.experiences[0].area = "ai"
+    cv.experiences[2].area = "frontend_mobile"
+    result = generate_ats_cv(cv, today=TODAY)
     assert result.document.summary == "3+ years in mobile development and 2 years in AI."
 
 
 def test_missing_summary_is_built_from_headline_and_computed_years_only():
-    profile = base_profile(summary=None)
-    profile.experiences[0].area = "ai"
-    result = generate_ats_cv(profile, today=TODAY)
+    cv = base_cv(summary=None)
+    cv.experiences[0].area = "ai"
+    result = generate_ats_cv(cv, today=TODAY)
     assert result.document.summary == (
         "Senior Software Engineer with 14+ years of professional experience, including 3+ years in AI."
     )
 
 
 def test_missing_summary_without_headline_is_a_warning():
-    result = generate_ats_cv(base_profile(summary=None, headline=None), today=TODAY)
+    result = generate_ats_cv(base_cv(summary=None, headline=None), today=TODAY)
     assert result.document.summary is None
     assert "missing_summary" in _codes(result)
 
 
 def test_roles_older_than_seven_years_are_compressed_recent_ones_untouched():
-    profile = base_profile()
-    profile.experiences[3].description = "Long description of an old job."
-    doc = build_ats_document(profile)
+    cv = base_cv()
+    cv.experiences[3].description = "Long description of an old job."
+    doc = build_ats_document(cv)
     warnings = []
     rules.compress_old_roles(doc, TODAY, frozenset(), warnings)
     recent, old = doc.experiences[0], doc.experiences[3]
@@ -71,11 +71,11 @@ def test_roles_older_than_seven_years_are_compressed_recent_ones_untouched():
 _WORDS = ["ledger", "kiosk", "sensor", "pipeline", "cache", "tenant", "invoice", "webhook", "quota", "parser", "shard", "replica", "cohort", "beacon", "voucher", "gateway", "ticket", "audit", "locale", "badge", "cron", "metric", "router", "widget", "batch", "stream", "schema", "token", "vault", "lambda", "portal", "queue", "mapper", "digest", "crawler", "ranker", "bundle", "canary", "rollout", "payroll", "catalog", "checkout"]
 
 
-def _long_profile():
+def _long_cv():
     """13 roles x 8 distinct bullets (deterministic pseudo-random words), far beyond 2 pages."""
-    profile = base_profile()
+    cv = base_cv()
     rng = random.Random(7)
-    profile.experiences = [
+    cv.experiences = [
         experience(
             f"Engineer {i}",
             f"Company {i}",
@@ -85,12 +85,12 @@ def _long_profile():
         )
         for i in range(13)
     ]
-    return profile
+    return cv
 
 
 def test_two_page_limit_trims_bullets_but_never_drops_a_role():
-    profile = _long_profile()
-    result = generate_ats_cv(profile, today=TODAY)
+    cv = _long_cv()
+    result = generate_ats_cv(cv, today=TODAY)
     assert result.pages <= 2
     assert [e.position for e in result.document.experiences] == [f"Engineer {i}" for i in reversed(range(13))]
     text = pdf_text(result.pdf)
@@ -101,13 +101,13 @@ def test_two_page_limit_trims_bullets_but_never_drops_a_role():
 
 
 def test_oldest_bullets_are_trimmed_first():
-    result = generate_ats_cv(_long_profile(), today=TODAY)
+    result = generate_ats_cv(_long_cv(), today=TODAY)
     trimmed_items = [w.item for w in result.warnings if w.code == "trimmed_for_length"]
     assert trimmed_items[0] == "Engineer 0 - Company 0"
 
 
 def test_near_duplicate_bullets_across_roles_are_kept_once():
-    result = generate_ats_cv(base_profile(), today=TODAY)
+    result = generate_ats_cv(base_cv(), today=TODAY)
     bullets = [b for e in result.document.experiences for b in e.bullets]
     assert sum("FastAPI microservices handling 2 million" in b for b in bullets) == 1
     assert result.document.experiences[1].bullets[0].startswith("Designed FastAPI")
@@ -116,16 +116,16 @@ def test_near_duplicate_bullets_across_roles_are_kept_once():
 
 def test_different_bullets_are_not_duplicates():
     assert rules.DUPLICATE_THRESHOLD > 0.5
-    from aptum_api.modules.cv.ats.text import similarity
+    from aptum_api.modules.cv_export.ats.text import similarity
 
     assert similarity("Built a RAG assistant for support", "Migrated batch jobs to Docker on AWS") < 0.5
     assert similarity("Designed FastAPI services.", "designed fastapi services!") == 1.0
 
 
 def test_filler_only_bullets_removed_and_filler_with_content_warned():
-    profile = base_profile()
-    profile.experiences[0].functions[2].description = "Responsible for migrating 40 services to Kubernetes clusters."
-    result = generate_ats_cv(profile, today=TODAY)
+    cv = base_cv()
+    cv.experiences[0].functions[2].description = "Responsible for migrating 40 services to Kubernetes clusters."
+    result = generate_ats_cv(cv, today=TODAY)
     bullets = [b for e in result.document.experiences for b in e.bullets]
     assert "Collaborated with product, design and QA." not in bullets
     assert "Responsible for migrating 40 services to Kubernetes clusters." in bullets
@@ -139,9 +139,9 @@ def test_filler_list_is_read_from_config_file():
 
 
 def test_bullets_without_metrics_are_warned_not_invented():
-    profile = base_profile()
-    original = {f.description for e in profile.experiences for f in e.functions}
-    result = generate_ats_cv(profile, today=TODAY)
+    cv = base_cv()
+    original = {f.description for e in cv.experiences for f in e.functions}
+    result = generate_ats_cv(cv, today=TODAY)
     missing = [w for w in result.warnings if w.code == "missing_metric"]
     assert any(w.text == "Migrated batch jobs to Docker on AWS." for w in missing)
     assert all(w.suggestion and "metric" in w.suggestion for w in missing)
@@ -160,20 +160,20 @@ def test_duplicate_education_detection():
     found = duplicate_educations([a, b, c])
     assert len(found) == 1 and found[0].institution == "Lakeside University"
 
-    profile = base_profile()
-    profile.educations.append(b)
-    assert "duplicate_education" in _codes(generate_ats_cv(profile, today=TODAY))
+    cv = base_cv()
+    cv.educations.append(b)
+    assert "duplicate_education" in _codes(generate_ats_cv(cv, today=TODAY))
 
 
 def test_years_helper_matches_pipeline():
-    profile = base_profile()
-    assert generate_ats_cv(profile, today=TODAY).years == years_of_experience(profile.experiences, TODAY)
+    cv = base_cv()
+    assert generate_ats_cv(cv, today=TODAY).years == years_of_experience(cv.experiences, TODAY)
 
 
 def test_area_claim_fails_when_area_experience_is_under_a_year():
-    profile = base_profile(summary="Engineer with 5+ years in AI.")
-    profile.experiences[0].start_date = date(2026, 4, 1)
-    profile.experiences[0].area = "ai"
-    result = generate_ats_cv(profile, today=TODAY)
+    cv = base_cv(summary="Engineer with 5+ years in AI.")
+    cv.experiences[0].start_date = date(2026, 4, 1)
+    cv.experiences[0].area = "ai"
+    result = generate_ats_cv(cv, today=TODAY)
     assert result.document.summary == "Engineer with 5+ years in AI."
     assert "years_unsupported" in _codes(result)

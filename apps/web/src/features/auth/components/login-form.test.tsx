@@ -2,14 +2,14 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { signIn } from '../lib/session-client';
+import { signIn } from '@/lib/auth/session-client';
 import { LoginForm } from './login-form';
 
 const query = vi.hoisted(() => ({ value: '' }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(query.value)
 }));
-vi.mock('../lib/session-client', () => {
+vi.mock('@/lib/auth/session-client', () => {
   class SessionError extends Error {
     constructor(
       readonly status: number,
@@ -21,7 +21,7 @@ vi.mock('../lib/session-client', () => {
   }
   return { SessionError, signIn: vi.fn(), endSession: vi.fn() };
 });
-const { SessionError } = await import('../lib/session-client');
+const { SessionError } = await import('@/lib/auth/session-client');
 
 const assign = vi.fn();
 

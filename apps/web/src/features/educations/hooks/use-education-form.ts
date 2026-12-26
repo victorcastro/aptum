@@ -4,10 +4,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 
-import { useSectionSave } from '@/features/profile/hooks/use-profile';
+import { useSectionSave } from '@/features/cvs/hooks/use-current-cv';
 import { ApiError } from '@/lib/api/fetcher';
 import { getListDegreesQueryKey } from '@/lib/api/generated/endpoints/commons/commons';
-import { addEducation, updateEducation } from '@/lib/api/generated/endpoints/profile/profile';
+import { addEducation, updateEducation } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { EducationRead } from '@/lib/api/generated/models';
 import { changedFields } from '@/lib/schemas';
 import {

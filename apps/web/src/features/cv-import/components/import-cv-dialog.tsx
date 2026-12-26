@@ -15,7 +15,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { errorMessage } from '@/lib/api/errors';
-import type { ProfileRead } from '@/lib/api/generated/models';
+import type { CVRead } from '@/lib/api/generated/models';
 import { suggestedSelection, type CvDraft, type DraftAnswers } from '../lib/cv-draft';
 import { CV_FILE_ACCEPT, CV_FILE_HINT, cvFileError } from '../lib/cv-file';
 import { interpretCvMock } from '../lib/interpret-cv-mock';
@@ -40,11 +40,11 @@ const STEP_TEXT: Record<Step, { title: string; description: string }> = {
 };
 
 interface ImportCvDialogProps {
-  profile: ProfileRead;
+  cv: CVRead;
   onClose: () => void;
 }
 
-export function ImportCvDialog({ profile, onClose }: ImportCvDialogProps) {
+export function ImportCvDialog({ cv, onClose }: ImportCvDialogProps) {
   const [step, setStep] = useState<Step>('file');
   const [fileName, setFileName] = useState<string>();
   const [fileError, setFileError] = useState<string>();
@@ -72,7 +72,7 @@ export function ImportCvDialog({ profile, onClose }: ImportCvDialogProps) {
     request.current = controller;
     setIsReading(true);
     try {
-      const result = await interpretCvMock(file, profile, controller.signal);
+      const result = await interpretCvMock(file, cv, controller.signal);
       setDraft(result);
       setAnswers({});
       setSelected(suggestedSelection(result));

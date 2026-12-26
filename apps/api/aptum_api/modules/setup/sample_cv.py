@@ -11,7 +11,7 @@ from aptum_api.common.enums import (
     WorkPreference,
 )
 
-SAMPLE_PROFILE_NAME = "Sample CV"
+SAMPLE_CV_NAME = "Sample CV"
 
 _LIMA = {"location_city": "Lima", "location_country_code": "PE"}
 

@@ -20,12 +20,13 @@ from aptum_api.db.session import SessionLocal, reset_engine
 from aptum_api.db.url import InvalidDatabaseUrlError, normalize_database_url
 from aptum_api.modules.audit.service import AuditService
 from aptum_api.modules.auth.passwords import hash_password
-from aptum_api.modules.profile.models import Profile
+from aptum_api.modules.cvs.models import CV
+from aptum_api.modules.cvs.write_cv import write_cv
 from aptum_api.modules.roles.repository import RoleRepository
 from aptum_api.modules.setup.code import forget_setup_code
 from aptum_api.modules.setup.database_check import check_database, failed_test
 from aptum_api.modules.setup.repository import SetupRepository
-from aptum_api.modules.setup.sample_cv import SAMPLE_CV, SAMPLE_PROFILE_NAME
+from aptum_api.modules.setup.sample_cv import SAMPLE_CV, SAMPLE_CV_NAME
 from aptum_api.modules.setup.schemas import (
     AppConfigRead,
     DatabaseChoice,
@@ -35,7 +36,6 @@ from aptum_api.modules.setup.schemas import (
     SetupStatusRead,
 )
 from aptum_api.modules.setup.state import SetupState, installation_status
-from aptum_api.modules.setup.write_cv import write_cv
 from aptum_api.modules.users.models import User
 from aptum_api.modules.users.service import UserService
 
@@ -152,19 +152,19 @@ def _install(db: Session, data: InstallRequest, password_hash: str) -> None:
     role = RoleRepository(db).get_by_name(UserRole.admin)
     if role is None:
         raise RuntimeError("Role 'admin' is missing after the roles sync")
-    admin, profile = UserService(db).add(data.admin.email, role, password_hash)
-    profile.first_name, profile.last_name = data.admin.first_name, data.admin.last_name
+    admin, cv = UserService(db).add(data.admin.email, role, password_hash)
+    cv.first_name, cv.last_name = data.admin.first_name, data.admin.last_name
     setup.create(data.installation_name, data.multi_accounts)
     if data.install_demo:
-        _add_sample_profile(db, admin)
+        _add_sample_cv(db, admin)
     AuditService(db).record(
         None, AuditAction.user_create, AuditEntity.user, admin.id, {"role": role.name, "via": "setup"}
     )
     db.commit()
 
 
-def _add_sample_profile(db: Session, admin: User) -> None:
-    profile = Profile(user_id=admin.id, name=SAMPLE_PROFILE_NAME, is_default=False)
-    db.add(profile)
+def _add_sample_cv(db: Session, admin: User) -> None:
+    cv = CV(user_id=admin.id, name=SAMPLE_CV_NAME, is_default=False)
+    db.add(cv)
     db.flush()
-    write_cv(db, profile, SAMPLE_CV, created_by=admin.id)
+    write_cv(db, cv, SAMPLE_CV, created_by=admin.id)

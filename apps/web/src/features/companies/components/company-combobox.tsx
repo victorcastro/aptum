@@ -17,9 +17,9 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useCountryName } from '@/features/countries/hooks/use-countries';
-import { locationLabel } from '@/features/profile/lib/profile';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useSearchCompanies } from '@/lib/api/generated/endpoints/companies/companies';
+import { locationLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { canEditCompany, type CompanyOption } from '../lib/company';
 import { CompanyCreateDialog } from './company-create-dialog';

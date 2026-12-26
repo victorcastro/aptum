@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ProfileSkillItem, ProfileSkillsGrouped } from '@/lib/api/generated/models';
+import type { CVSkillItem, CVSkillsGrouped } from '@/lib/api/generated/models';
 import { applySkillOrder, ownedSkillIds, withEmptyCategories } from './skill-groups';
 
-const item = (id: number, name: string): ProfileSkillItem => ({
+const item = (id: number, name: string): CVSkillItem => ({
   id,
   skill_id: 100 + id,
   name
 });
 
-const grouped: ProfileSkillsGrouped = {
+const grouped: CVSkillsGrouped = {
   total: 6,
   groups: [
     { category: { id: 3, name: 'Mobile' }, skills: [item(1, 'Swift')] },
@@ -35,7 +35,7 @@ describe('applySkillOrder', () => {
   });
 
   it('finds the Other group with a null category', () => {
-    const withOther: ProfileSkillsGrouped = {
+    const withOther: CVSkillsGrouped = {
       total: 2,
       groups: [{ category: null, skills: [item(7, 'Excel'), item(8, 'Cobol')] }]
     };
@@ -53,7 +53,7 @@ describe('applySkillOrder', () => {
 });
 
 describe('ownedSkillIds', () => {
-  it('collects the catalog skill_id of every item, never the profile skill id', () => {
+  it('collects the catalog skill_id of every item, never the CV skill id', () => {
     const owned = ownedSkillIds(grouped);
     expect([...owned].toSorted((a, b) => a - b)).toEqual([101, 102, 103, 104, 105, 109]);
     expect(owned.has(1)).toBe(false);

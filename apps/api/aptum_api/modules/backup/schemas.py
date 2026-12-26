@@ -10,7 +10,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from aptum_api.common.constants import MAX_PROFILES_PER_USER
+from aptum_api.common.constants import MAX_CVS_PER_USER
 from aptum_api.common.enums import (
     EmploymentType,
     ExperienceArea,
@@ -25,11 +25,11 @@ from aptum_api.common.types import (
     YearMonth,
 )
 from aptum_api.common.utils import slugify
-from aptum_api.modules.profile.schemas import (
+from aptum_api.modules.cvs.schemas import (
+    CVLinks,
+    CVName,
     HttpUrlStr,
     LanguageLevelCode,
-    ProfileLinks,
-    ProfileName,
     TimezoneLabel,
     WorkPreferences,
     Year,
@@ -152,8 +152,8 @@ class BackupProject(_Strict):
         return self
 
 
-class BackupProfileFields(_Strict):
-    """The columns of the profile itself, copied as they are."""
+class BackupCVFields(_Strict):
+    """The columns of the CV itself, copied as they are."""
 
     first_name: Text120 | None
     last_name: Text120 | None
@@ -164,15 +164,15 @@ class BackupProfileFields(_Strict):
     based_in: CountryCode | None
     timezone_label: TimezoneLabel
     preferred_template: Text40 | None
-    links: ProfileLinks
+    links: CVLinks
     work_authorization: WorkAuthorization | None
     work_authorization_country: CountryCode | None
     available_immediately: bool
     work_preferences: WorkPreferences
 
 
-class BackupProfile(BackupProfileFields):
-    name: ProfileName
+class BackupCV(BackupCVFields):
+    name: CVName
     is_default: bool
     experiences: Annotated[list[BackupExperience], Field(max_length=MAX_ROWS)]
     educations: Annotated[list[BackupEducation], Field(max_length=MAX_ROWS)]
@@ -202,11 +202,11 @@ class BackupFile(_Strict):
     format_version: Literal[1]
     exported_at: datetime
     api_version: Text40
-    profiles: Annotated[list[BackupProfile], Field(min_length=1, max_length=MAX_PROFILES_PER_USER)]
+    profiles: Annotated[list[BackupCV], Field(min_length=1, max_length=MAX_CVS_PER_USER)]
 
 
 class BackupExportRequest(BaseModel):
-    profile_ids: Annotated[list[UUID], Field(min_length=1, max_length=MAX_PROFILES_PER_USER)]
+    cv_ids: Annotated[list[UUID], Field(min_length=1, max_length=MAX_CVS_PER_USER)]
 
 
 class SkillMatch(BaseModel):
@@ -216,8 +216,8 @@ class SkillMatch(BaseModel):
     becomes: str
 
 
-class BackupProfilePreview(BaseModel):
-    index: int = Field(description="Position of the profile in the file.")
+class BackupCVPreview(BaseModel):
+    index: int = Field(description="Position of the CV in the file.")
     name: str
     headline: str | None
     experiences: int
@@ -226,36 +226,36 @@ class BackupProfilePreview(BaseModel):
     languages: int
     certifications: int
     projects: int
-    same_name_profile_id: UUID | None = Field(description="The caller's profile with the same name.")
+    same_name_cv_id: UUID | None = Field(description="The caller's CV with the same name.")
     suggested_action: Literal["add", "replace", "skip"]
     suggested_name: str = Field(description="Free name to add it with.")
-    suggested_profile_id: UUID | None = Field(description="Profile to replace when `suggested_action` is `replace`.")
+    suggested_cv_id: UUID | None = Field(description="CV to replace when `suggested_action` is `replace`.")
     missing_degrees: list[str] = Field(description="Degrees that need an equivalent from the catalog.")
     skill_matches: list[SkillMatch]
 
 
 class BackupPreview(BaseModel):
-    profiles: list[BackupProfilePreview]
+    cvs: list[BackupCVPreview]
 
 
 class RestoreChoice(BaseModel):
-    index: int = Field(ge=0, description="Position of the profile in the file.")
+    index: int = Field(ge=0, description="Position of the CV in the file.")
     action: Literal["add", "replace"]
-    name: ProfileName
-    replace_profile_id: UUID | None = Field(default=None, description="Required to `replace`; null to `add`.")
+    name: CVName
+    replace_cv_id: UUID | None = Field(default=None, description="Required to `replace`; null to `add`.")
 
     @model_validator(mode="after")
     def _validate(self):
-        if (self.action == "replace") != (self.replace_profile_id is not None):
-            raise ValueError("replace_profile_id is required to replace a profile, and only then")
+        if (self.action == "replace") != (self.replace_cv_id is not None):
+            raise ValueError("replace_cv_id is required to replace a CV, and only then")
         return self
 
 
 class BackupRestoreRequest(BaseModel):
     backup: BackupFile
-    profiles: Annotated[
+    cvs: Annotated[
         list[RestoreChoice],
-        Field(min_length=1, max_length=MAX_PROFILES_PER_USER, description="Profiles left out are not restored."),
+        Field(min_length=1, max_length=MAX_CVS_PER_USER, description="CVs left out are not restored."),
     ]
     degrees: dict[str, int] = Field(
         default_factory=dict, description="Catalog degree id for each of the `missing_degrees`, by name."

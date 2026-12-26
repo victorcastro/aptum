@@ -1,19 +1,19 @@
 import pytest
-from factories import base_profile
+from factories import base_cv
 from pydantic import ValidationError
 
-from aptum_api.modules.cv.header import (
+from aptum_api.modules.cv_export.header import (
     authorization_phrase,
     availability_line,
     location_with_timezone,
     work_preference_phrase,
 )
-from aptum_api.modules.cv.links import (
+from aptum_api.modules.cv_export.links import (
     format_link_display,
     header_links,
     normalize_link_href,
 )
-from aptum_api.modules.profile.schemas import ProfileUpdate
+from aptum_api.modules.cvs.schemas import CVUpdate
 
 
 @pytest.mark.parametrize(
@@ -69,7 +69,7 @@ def test_location_with_timezone(location, timezone, expected):
     assert location_with_timezone(location, timezone) == expected
 
 
-def _profile(**fields):
+def _cv(**fields):
     defaults = {
         "based_in": "ES",
         "timezone_label": None,
@@ -78,7 +78,7 @@ def _profile(**fields):
         "work_authorization": None,
         "work_authorization_country": None,
     }
-    return base_profile(**{**defaults, **fields})
+    return base_cv(**{**defaults, **fields})
 
 
 @pytest.mark.parametrize(
@@ -123,7 +123,7 @@ def _profile(**fields):
     ],
 )
 def test_availability_line(fields, expected):
-    line = availability_line(_profile(**fields))
+    line = availability_line(_cv(**fields))
     assert line == expected
     if line:
         assert not line.startswith(" |") and not line.endswith("| ") and "|  |" not in line
@@ -168,7 +168,7 @@ def _link(kind: str, url: str, visible: bool = True) -> dict:
 
 
 def test_header_links_go_linkedin_github_portfolio_then_others_in_saved_order():
-    profile = base_profile(links=[
+    cv = base_cv(links=[
         _link("other", "https://medium.com/@alex"),
         _link("portfolio", "https://alex.dev/"),
         _link("github", "https://github.com/alex"),
@@ -176,7 +176,7 @@ def test_header_links_go_linkedin_github_portfolio_then_others_in_saved_order():
         _link("linkedin", "https://www.linkedin.com/in/alex/"),
         _link("other", "https://hidden.example.com", visible=False),
     ])
-    assert [(link.label, link.url) for link in header_links(profile)] == [
+    assert [(link.label, link.url) for link in header_links(cv)] == [
         ("linkedin.com/in/alex", "https://www.linkedin.com/in/alex/"),
         ("github.com/alex", "https://github.com/alex"),
         ("alex.dev", "https://alex.dev/"),
@@ -185,17 +185,17 @@ def test_header_links_go_linkedin_github_portfolio_then_others_in_saved_order():
     ]
 
 
-def test_profile_update_accepts_work_preferences_and_timezone_label():
-    data = ProfileUpdate(work_preferences=["remote", "hybrid", "remote"], timezone_label="  CET ")
+def test_cv_update_accepts_work_preferences_and_timezone_label():
+    data = CVUpdate(work_preferences=["remote", "hybrid", "remote"], timezone_label="  CET ")
     assert data.model_dump(exclude_unset=True) == {"work_preferences": ["remote", "hybrid"], "timezone_label": "CET"}
-    assert ProfileUpdate(timezone_label="").timezone_label is None
-    assert ProfileUpdate(work_preferences=[]).work_preferences == []
+    assert CVUpdate(timezone_label="").timezone_label is None
+    assert CVUpdate(work_preferences=[]).work_preferences == []
 
 
 @pytest.mark.parametrize(
     "body",
     [{"work_preferences": ["anywhere"]}, {"work_preferences": None}, {"timezone_label": "X" * 17}],
 )
-def test_profile_update_rejects_bad_values(body):
+def test_cv_update_rejects_bad_values(body):
     with pytest.raises(ValidationError):
-        ProfileUpdate(**body)
+        CVUpdate(**body)

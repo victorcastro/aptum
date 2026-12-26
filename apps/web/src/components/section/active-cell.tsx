@@ -1,7 +1,7 @@
 'use client';
 
 import { Switch } from '@/components/ui/switch';
-import { useToggleActive, type ActiveSection } from '@/features/profile/hooks/use-profile';
+import { useToggleActive, type ActiveSection } from '@/features/cvs/hooks/use-current-cv';
 
 interface ActiveCellProps {
   section: ActiveSection;

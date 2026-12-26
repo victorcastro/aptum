@@ -1,14 +1,14 @@
 from sqlalchemy.orm import Session
 
+from aptum_api.ai.providers import ProviderClient
+from aptum_api.ai.schemas import AiModelsRead
 from aptum_api.common.enums import AiProvider
 from aptum_api.core.encryption import UnreadableSecretError, decrypt, encrypt
 from aptum_api.core.exceptions import AptumError, ConflictError
 from aptum_api.modules.ai_settings.models import UserAiSettings
-from aptum_api.modules.ai_settings.providers import ProviderClient
 from aptum_api.modules.ai_settings.repository import AiSettingsRepository
 from aptum_api.modules.ai_settings.schemas import (
     AiCredentials,
-    AiModelsRead,
     AiModelsRequest,
     AiSettingsRead,
     AiSettingsUpdate,

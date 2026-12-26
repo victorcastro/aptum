@@ -7,20 +7,20 @@ vi.mock('next/headers', () => ({
 
 const { GET } = await import('./route');
 
-it('forwards the account and profile headers, and no others', async () => {
+it('forwards the account and CV headers, and no others', async () => {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
   vi.stubGlobal('fetch', fetchMock);
 
   await GET(
-    new NextRequest('http://localhost/api/proxy/profile/me', {
-      headers: { 'X-Aptum-Account': '1', 'X-Aptum-Profile': '4', 'X-Other': 'x' }
+    new NextRequest('http://localhost/api/proxy/cvs/current', {
+      headers: { 'X-Aptum-Account': '1', 'X-Aptum-CV': '4', 'X-Other': 'x' }
     }),
-    { params: Promise.resolve({ path: ['profile', 'me'] }) }
+    { params: Promise.resolve({ path: ['cvs', 'current'] }) }
   );
 
   const headers = new Headers(fetchMock.mock.calls[0][1].headers);
   expect(headers.get('x-aptum-account')).toBe('1');
-  expect(headers.get('x-aptum-profile')).toBe('4');
+  expect(headers.get('x-aptum-cv')).toBe('4');
   expect(headers.get('x-other')).toBeNull();
 });
 
@@ -48,8 +48,8 @@ it('keeps the browser from reusing the answer of another CV', async () => {
     vi.fn(async () => new Response('{}'))
   );
 
-  const response = await GET(new NextRequest('http://localhost/api/proxy/profile/me'), {
-    params: Promise.resolve({ path: ['profile', 'me'] })
+  const response = await GET(new NextRequest('http://localhost/api/proxy/cvs/current'), {
+    params: Promise.resolve({ path: ['cvs', 'current'] })
   });
 
   expect(response.headers.get('cache-control')).toBe('no-store');

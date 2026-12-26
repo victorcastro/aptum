@@ -22,7 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { trackEvent } from '@/lib/analytics';
 import { errorMessage, fieldErrors } from '@/lib/api/errors';
-import { atsCvReport, exportAtsCv } from '@/lib/api/generated/endpoints/cv/cv';
+import { atsCvReport, exportAtsCv } from '@/lib/api/generated/endpoints/cv-export/cv-export';
 import type { ATSReport } from '@/lib/api/generated/models';
 import { downloadBlob } from '@/lib/download';
 import { JOB_DESCRIPTION_MAX_LENGTH } from '../constants';

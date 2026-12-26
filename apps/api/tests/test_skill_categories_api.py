@@ -1,4 +1,4 @@
-"""Each user's own skill categories under /profile/me. Stubbed repositories, in-memory rows."""
+"""Each user's own skill categories under /cvs/current. Stubbed repositories, in-memory rows."""
 
 from types import SimpleNamespace
 
@@ -9,37 +9,37 @@ from sqlalchemy.exc import IntegrityError
 
 from aptum_api.core.dependencies import get_current_user, get_db
 from aptum_api.main import app
-from aptum_api.modules.profile.repository import ProfileRepository
+from aptum_api.modules.cvs.repository import CVRepository
 from aptum_api.modules.skill_categories.models import SkillCategory
 from aptum_api.modules.skill_categories.repository import SkillCategoryRepository
 
-ANA, BRUNO, NO_PROFILE = 7, 8, 9
-PROFILES = {ANA: 70, BRUNO: 80}
-URL = "/profile/me/skill-categories"
+ANA, BRUNO, NO_CV = 7, 8, 9
+CVS = {ANA: 70, BRUNO: 80}
+URL = "/cvs/current/skill-categories"
 
 
 @pytest.fixture
 def world(monkeypatch):
     rows = {
-        1: SkillCategory(id=1, profile_id=70, name="Backend", position=1),
-        2: SkillCategory(id=2, profile_id=70, name="Mobile", position=2),
-        3: SkillCategory(id=3, profile_id=70, name="Data", position=3),
-        4: SkillCategory(id=4, profile_id=80, name="Backend", position=1),
+        1: SkillCategory(id=1, cv_id=70, name="Backend", position=1),
+        2: SkillCategory(id=2, cv_id=70, name="Mobile", position=2),
+        3: SkillCategory(id=3, cv_id=70, name="Data", position=3),
+        4: SkillCategory(id=4, cv_id=80, name="Backend", position=1),
     }
     state = SimpleNamespace(session=FakeSession(), rows=rows, deleted=[])
 
-    def list_for(self, profile_id):
-        return sorted((c for c in rows.values() if c.profile_id == profile_id), key=lambda c: (c.position, c.id))
+    def list_for(self, cv_id):
+        return sorted((c for c in rows.values() if c.cv_id == cv_id), key=lambda c: (c.position, c.id))
 
-    def get_owned(self, profile_id, category_id):
+    def get_owned(self, cv_id, category_id):
         category = rows.get(category_id)
-        return category if category is not None and category.profile_id == profile_id else None
+        return category if category is not None and category.cv_id == cv_id else None
 
-    def next_position(self, profile_id):
-        return max((c.position for c in list_for(self, profile_id)), default=0) + 1
+    def next_position(self, cv_id):
+        return max((c.position for c in list_for(self, cv_id)), default=0) + 1
 
-    def create(self, profile_id, name, position):
-        category = SkillCategory(id=max(rows) + 1, profile_id=profile_id, name=name, position=position)
+    def create(self, cv_id, name, position):
+        category = SkillCategory(id=max(rows) + 1, cv_id=cv_id, name=name, position=position)
         rows[category.id] = category
         return category
 
@@ -48,9 +48,9 @@ def world(monkeypatch):
         del rows[category.id]
 
     monkeypatch.setattr(
-        ProfileRepository,
+        CVRepository,
         "get_by_user_id",
-        lambda self, user_id: SimpleNamespace(id=PROFILES[user_id]) if user_id in PROFILES else None,
+        lambda self, user_id: SimpleNamespace(id=CVS[user_id]) if user_id in CVS else None,
     )
     monkeypatch.setattr(SkillCategoryRepository, "list_for", list_for)
     monkeypatch.setattr(SkillCategoryRepository, "get_owned", get_owned)
@@ -79,8 +79,8 @@ def test_a_user_lists_only_their_own_categories_in_print_order(world):
     assert [c["id"] for c in as_user(BRUNO).get(URL).json()] == [4]
 
 
-def test_without_a_profile_the_list_is_empty_and_writes_are_404(world):
-    client = as_user(NO_PROFILE)
+def test_without_a_cv_the_list_is_empty_and_writes_are_404(world):
+    client = as_user(NO_CV)
     assert client.get(URL).json() == []
     assert client.post(URL, json={"name": "Data"}).status_code == 404
 
@@ -89,7 +89,7 @@ def test_any_user_creates_a_category_at_the_end_of_their_order(world):
     response = as_user(BRUNO).post(URL, json={"name": "  Data  "})
     assert response.status_code == 201
     assert response.json() == {"id": 5, "name": "Data", "position": 2}
-    assert world.rows[5].profile_id == 80
+    assert world.rows[5].cv_id == 80
     assert world.session.commits == 1
 
 

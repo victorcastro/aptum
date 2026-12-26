@@ -8,7 +8,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { Progress } from '@/components/ui/progress';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import type { ProfileRead } from '@/lib/api/generated/models';
+import type { CVRead } from '@/lib/api/generated/models';
 
 export interface GuideNavigation {
   position: number;
@@ -18,7 +18,7 @@ export interface GuideNavigation {
 }
 
 export interface GuideStepProps {
-  profile: ProfileRead;
+  cv: CVRead;
   navigation: GuideNavigation;
 }
 

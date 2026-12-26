@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { userFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
-import { endSession } from '../lib/session-client';
+import { endSession } from '@/lib/auth/session-client';
 import { ForcedPasswordChange } from './forced-password-change';
 
 vi.mock('next/navigation', () => ({

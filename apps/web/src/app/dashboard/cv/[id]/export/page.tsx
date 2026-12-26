@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 import PageContainer from '@/components/layout/page-container';
-import { CvExport } from '@/features/cv/components/cv-export';
+import { CvExport } from '@/features/cv-export/components/cv-export';
 
 export const metadata: Metadata = { title: 'Export CV' };
 

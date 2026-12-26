@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { features } from '@/config/features';
-import { CvProfileView } from '@/features/cv-profile/components/cv-profile-view';
-import { countriesFixture, profileFixture } from '@/test/fixtures';
+import { CvEditorView } from '@/features/cv-editor/components/cv-editor-view';
+import { countriesFixture, cvFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { MAX_CV_BYTES } from '../lib/cv-file';
 import { READING_MS } from '../lib/interpret-cv-mock';
@@ -16,11 +16,11 @@ const pdf = (name = 'my-cv.pdf', content = 'cv') => new File([content], name);
 
 function setup() {
   const fetchMock = stubFetch({
-    'GET /api/proxy/profile/me': () => json(profileFixture),
-    'GET /api/proxy/profile/me/skills/grouped': () => json({ total: 0, groups: [] }),
+    'GET /api/proxy/cvs/current': () => json(cvFixture),
+    'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
     'GET /api/proxy/commons/countries': () => json(countriesFixture)
   });
-  renderWithQuery(<CvProfileView />);
+  renderWithQuery(<CvEditorView />);
   return fetchMock;
 }
 

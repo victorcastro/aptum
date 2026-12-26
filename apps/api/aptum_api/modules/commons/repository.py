@@ -2,7 +2,7 @@ from sqlalchemy import exists
 from sqlalchemy.orm import Session
 
 from aptum_api.modules.commons.models import Degree, Language, LanguageLevel
-from aptum_api.modules.profile.models import Education
+from aptum_api.modules.cvs.models import Education
 
 
 class CommonsRepository:

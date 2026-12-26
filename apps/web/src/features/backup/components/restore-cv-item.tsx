@@ -1,0 +1,97 @@
+'use client';
+
+import { useId } from 'react';
+
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import type { BackupCVPreview, CVSummary } from '@/lib/api/generated/models';
+import { retarget, type Choice } from '../lib/restore-plan';
+
+const CV_NAME_MAX_LENGTH = 60;
+
+function summary(preview: BackupCVPreview): string {
+  const counts: Array<[number, string, string]> = [
+    [preview.experiences, 'experience', 'experiences'],
+    [preview.educations, 'study', 'studies'],
+    [preview.skills, 'skill', 'skills'],
+    [preview.languages, 'language', 'languages'],
+    [preview.certifications, 'certification', 'certifications'],
+    [preview.projects, 'project', 'projects']
+  ];
+  const parts = counts
+    .filter(([count]) => count > 0)
+    .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
+  return parts.length > 0 ? parts.join(', ') : 'Empty CV';
+}
+
+interface RestoreCvItemProps {
+  preview: BackupCVPreview;
+  cvs: CVSummary[];
+  choice: Choice;
+  error?: string;
+  canAdd: boolean;
+  onChange: (choice: Choice) => void;
+}
+
+export function RestoreCvItem({
+  preview,
+  cvs,
+  choice,
+  error,
+  canAdd,
+  onChange
+}: RestoreCvItemProps) {
+  const id = useId();
+  const isRestored = choice.target !== 'skip';
+
+  return (
+    <li aria-label={preview.name} className='flex flex-col gap-3 rounded-lg border p-3'>
+      <div className='min-w-0'>
+        <p className='truncate font-medium'>{preview.name}</p>
+        <p className='text-muted-foreground'>{summary(preview)}</p>
+      </div>
+      <Field>
+        <FieldLabel htmlFor={`${id}-action`}>What to do</FieldLabel>
+        <NativeSelect
+          id={`${id}-action`}
+          className='w-full'
+          value={choice.target}
+          onChange={(event) => onChange(retarget(preview, event.target.value))}
+        >
+          {canAdd && <NativeSelectOption value='add'>Add as a new CV</NativeSelectOption>}
+          {cvs.map((cv) => (
+            <NativeSelectOption key={cv.id} value={String(cv.id)}>
+              Replace {cv.name}
+            </NativeSelectOption>
+          ))}
+          <NativeSelectOption value='skip'>Do not restore</NativeSelectOption>
+        </NativeSelect>
+        {preview.same_name_cv_id !== null && (
+          <FieldDescription>You already have a CV with this name.</FieldDescription>
+        )}
+      </Field>
+      {isRestored && (
+        <Field data-invalid={error !== undefined || undefined}>
+          <FieldLabel htmlFor={`${id}-name`}>CV name</FieldLabel>
+          <Input
+            id={`${id}-name`}
+            value={choice.name}
+            maxLength={CV_NAME_MAX_LENGTH}
+            autoComplete='off'
+            aria-invalid={error !== undefined || undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
+            onChange={(event) => onChange({ ...choice, name: event.target.value })}
+          />
+          {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+        </Field>
+      )}
+      {isRestored && preview.skill_matches.length > 0 && (
+        <p className='text-muted-foreground'>
+          Skills that change their name here:{' '}
+          {preview.skill_matches.map(({ name, becomes }) => `${name} → ${becomes}`).join(', ')}.
+        </p>
+      )}
+    </li>
+  );
+}

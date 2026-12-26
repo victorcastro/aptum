@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import PageContainer from '@/components/layout/page-container';
-import { OpenCurrentCv } from '@/features/profiles/components/open-current-cv';
+import { OpenCurrentCv } from '@/features/cvs/components/open-current-cv';
 
 export const metadata: Metadata = { title: 'My CV' };
 

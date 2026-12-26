@@ -1,6 +1,6 @@
 {
   "name": "aptum-web",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Aptum CV builder web client",
   "scripts": {
@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "oxlint --deny-warnings",
+    "lint:boundaries": "depcruise src --config .dependency-cruiser.mjs",
     "lint:fix": "oxlint --fix && npm run format",
     "format": "oxfmt --write . '!**/*.md' '!**/*.mdc' '!**/*.mdx' '!**/*.yml' '!**/*.yaml'",
     "format:check": "oxfmt --check . '!**/*.md' '!**/*.mdc' '!**/*.mdx' '!**/*.yml' '!**/*.yaml'",
@@ -19,7 +20,7 @@
     "api:spec": "cd ../api && uv run --frozen python -m aptum_api.openapi > ../web/openapi.json",
     "api:client": "orval --config orval.config.ts",
     "api:generate": "npm run api:spec && npm run api:client",
-    "verify": "npm run api:generate && npm run lint && npm run typecheck && npm test && npm run build"
+    "verify": "npm run api:generate && npm run lint && npm run lint:boundaries && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -73,6 +74,7 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "dependency-cruiser": "^18.9.1",
     "husky": "^9.1.7",
     "jsdom": "^30.1.1",
     "lint-staged": "^15.5.2",

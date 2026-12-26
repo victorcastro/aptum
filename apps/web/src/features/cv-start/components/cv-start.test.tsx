@@ -2,9 +2,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CvProfileView } from '@/features/cv-profile/components/cv-profile-view';
-import type { ProfileRead } from '@/lib/api/generated/models';
-import { countriesFixture, emptyProfileFixture } from '@/test/fixtures';
+import { CvEditorView } from '@/features/cv-editor/components/cv-editor-view';
+import type { CVRead } from '@/lib/api/generated/models';
+import { countriesFixture, emptyCvFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 
 const flags = vi.hoisted(() => ({ cvImport: true }));
@@ -24,37 +24,37 @@ const company = {
 const bodyOf = (init: RequestInit | undefined) => JSON.parse(String(init?.body));
 
 function setup({ searchParams = '', failSave = false } = {}) {
-  let profile: ProfileRead = emptyProfileFixture;
+  let cv: CVRead = emptyCvFixture;
   const fetchMock = stubFetch({
-    'GET /api/proxy/profile/me': () => json(profile),
-    'PATCH /api/proxy/profile/me': (init) => {
+    'GET /api/proxy/cvs/current': () => json(cv),
+    'PATCH /api/proxy/cvs/current': (init) => {
       if (failSave) return json({ detail: 'Try again later' }, 500);
-      profile = { ...profile, ...bodyOf(init) };
-      return json(profile);
+      cv = { ...cv, ...bodyOf(init) };
+      return json(cv);
     },
-    'POST /api/proxy/profile/me/experiences': (init) => {
+    'POST /api/proxy/cvs/current/experiences': (init) => {
       const experience = { ...bodyOf(init), id: 1, employer: company, client: null };
-      profile = { ...profile, experiences: [experience] };
+      cv = { ...cv, experiences: [experience] };
       return json(experience, 201);
     },
-    'PATCH /api/proxy/profile/me/experiences/1': (init) => {
-      const experience = { ...profile.experiences![0], ...bodyOf(init) };
-      profile = { ...profile, experiences: [experience] };
+    'PATCH /api/proxy/cvs/current/experiences/1': (init) => {
+      const experience = { ...cv.experiences![0], ...bodyOf(init) };
+      cv = { ...cv, experiences: [experience] };
       return json(experience);
     },
-    'POST /api/proxy/profile/me/educations': (init) => {
+    'POST /api/proxy/cvs/current/educations': (init) => {
       const education = { ...bodyOf(init), id: 1, degree: { id: 3, name: 'Bachelor' } };
-      profile = { ...profile, educations: [education] };
+      cv = { ...cv, educations: [education] };
       return json(education, 201);
     },
-    'GET /api/proxy/profile/me/skills/grouped': () => json({ total: 0, groups: [] }),
-    'GET /api/proxy/profile/me/skill-categories': () => json([]),
+    'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
+    'GET /api/proxy/cvs/current/skill-categories': () => json([]),
     'GET /api/proxy/commons/countries': () => json(countriesFixture),
     'GET /api/proxy/commons/degrees': () =>
       json([{ heading: 'University', options: [{ id: 3, name: 'Bachelor' }] }]),
     'GET /api/proxy/companies': () => json([company])
   });
-  renderWithQuery(<CvProfileView />, searchParams);
+  renderWithQuery(<CvEditorView />, searchParams);
   const requests = (method: string) =>
     fetchMock.mock.calls.filter(([, init]) => init?.method === method);
   return { user: userEvent.setup(), requests };
@@ -174,8 +174,8 @@ describe('empty CV', () => {
     expect(await screen.findByRole('link', { name: 'Export CV' })).toBeTruthy();
     expect(await screen.findByText('Universidad de Ejemplo')).toBeTruthy();
     expect(requests('POST').map(([url]) => url)).toEqual([
-      '/api/proxy/profile/me/experiences',
-      '/api/proxy/profile/me/educations'
+      '/api/proxy/cvs/current/experiences',
+      '/api/proxy/cvs/current/educations'
     ]);
     expect(requests('PATCH').map(([, init]) => bodyOf(init))).toEqual([
       {

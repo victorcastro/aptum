@@ -66,7 +66,7 @@ def use_database(data: DatabaseChoice) -> SetupStatusRead:
     dependencies=[Depends(require_setup_code)],
 )
 def install(data: InstallRequest) -> SetupStatusRead:
-    """Creates the administrator, the settings and, if asked, a sample CV in an extra profile. Closes
+    """Creates the administrator, the settings and, if asked, a sample CV in an extra CV. Closes
     the setup for good.
 
     403 `Invalid setup code`; 409 `Already installed`, or no database chosen yet; 429 after repeated

@@ -5,13 +5,13 @@ import { toast } from 'sonner';
 
 import { getBoundAccount } from '@/lib/auth/account-binding';
 import { LOGIN_PATH } from '@/lib/auth/constants';
-import { resetProfileBinding } from '@/lib/profile/profile-binding';
+import { resetCvBinding } from '@/lib/cvs/cv-binding';
 import { AccountChangeGuard } from './account-change-guard';
 import {
   reloadForAccountChange,
   subscribeToAccountChanges,
   takeAccountNotice
-} from '../lib/session-client';
+} from '@/lib/auth/session-client';
 
 export function SessionSync() {
   useEffect(() => {
@@ -25,7 +25,7 @@ export function SessionSync() {
     () =>
       subscribeToAccountChanges((message) => {
         if (message.type === 'signed-out') {
-          resetProfileBinding();
+          resetCvBinding();
           window.location.assign(LOGIN_PATH);
           return;
         }

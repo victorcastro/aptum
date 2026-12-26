@@ -55,8 +55,8 @@ cookies="$(mktemp)"
 curl -fsS -c "$cookies" -H 'Content-Type: application/json' -d "$admin" "$url/api/auth/session" >/dev/null
 curl -fsS -b "$cookies" "$url/api/proxy/users/me" | jq -e '.email == "admin@example.com"' >/dev/null
 curl -fsS -b "$cookies" -o /dev/null -w 'My CV: %{http_code}\n' "$url/dashboard/cv"
-for profile in $(curl -fsS -b "$cookies" "$url/api/proxy/profiles" | jq -r '.[].id'); do
-  curl -fsS -b "$cookies" -H "X-Aptum-Profile: $profile" "$url/api/proxy/profile/me" | jq -er '"Profile: \(.first_name)"'
+for cv in $(curl -fsS -b "$cookies" "$url/api/proxy/cvs" | jq -r '.[].id'); do
+  curl -fsS -b "$cookies" -H "X-Aptum-CV: $cv" "$url/api/proxy/cvs/current" | jq -er '"CV: \(.first_name)"'
 done
 rm "$cookies"
 sign_in=(-H 'Content-Type: application/json' -d "$admin" "$url/api/auth/session")

@@ -13,7 +13,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { deleteExperience } from '@/lib/api/generated/endpoints/profile/profile';
+import { deleteExperience } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { ExperienceRead } from '@/lib/api/generated/models';
 import { EMPLOYMENT_TYPE_LABELS, EXPERIENCE_AREA_LABELS, WORK_MODE_LABELS } from '@/lib/labels';
 import { formatMonthRange } from '@/lib/month';

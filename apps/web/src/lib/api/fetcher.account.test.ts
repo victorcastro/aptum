@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { reloadForAccountChange } from '@/features/auth/lib/session-client';
+import { reloadForAccountChange } from '@/lib/auth/session-client';
 import { bindAccount, getBoundAccount, resetAccountBinding } from '@/lib/auth/account-binding';
 import { json, stubFetch } from '@/test/utils';
 import { ACCOUNT_CHANGED_MESSAGE, apiFetch } from './fetcher';
@@ -27,18 +27,18 @@ describe('apiFetch account binding', () => {
     bindAccount(7);
     const seen: (string | null)[] = [];
     stubFetch({
-      'GET /api/proxy/profile/me': (init) => {
+      'GET /api/proxy/cvs/current': (init) => {
         seen.push(accountHeader(init));
         return json({});
       },
-      'PATCH /api/proxy/profile/me': (init) => {
+      'PATCH /api/proxy/cvs/current': (init) => {
         seen.push(accountHeader(init));
         return json({});
       }
     });
 
-    await apiFetch('/profile/me');
-    await apiFetch('/profile/me', {
+    await apiFetch('/cvs/current');
+    await apiFetch('/cvs/current', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' }
     });
@@ -49,10 +49,10 @@ describe('apiFetch account binding', () => {
   it('resolves the account before the first write of the tab', async () => {
     const fetchMock = stubFetch({
       'GET /api/proxy/users/me': () => json({ id: 9, email: 'b@example.com' }),
-      'POST /api/proxy/profile/me/skills': (init) => json({ header: accountHeader(init) })
+      'POST /api/proxy/cvs/current/skills': (init) => json({ header: accountHeader(init) })
     });
 
-    const body = await apiFetch<{ header: string }>('/profile/me/skills', { method: 'POST' });
+    const body = await apiFetch<{ header: string }>('/cvs/current/skills', { method: 'POST' });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(body.header).toBe('9');
@@ -61,10 +61,10 @@ describe('apiFetch account binding', () => {
   it('reloads instead of acting on another account', async () => {
     bindAccount(7);
     stubFetch({
-      'DELETE /api/proxy/profile/me/skills/1': () => json({ detail: 'Account mismatch' }, 409)
+      'DELETE /api/proxy/cvs/current/skills/1': () => json({ detail: 'Account mismatch' }, 409)
     });
 
-    await expect(apiFetch('/profile/me/skills/1', { method: 'DELETE' })).rejects.toEqual(
+    await expect(apiFetch('/cvs/current/skills/1', { method: 'DELETE' })).rejects.toEqual(
       expect.objectContaining({ status: 409, message: ACCOUNT_CHANGED_MESSAGE })
     );
     expect(reloadForAccountChange).toHaveBeenCalledOnce();

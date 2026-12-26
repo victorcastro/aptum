@@ -83,7 +83,7 @@ def delete_degree(
 
 @router.get("/languages", response_model=list[LanguageOption])
 def list_languages(db: Session = Depends(get_db)):
-    """Languages a profile can list, sorted by name."""
+    """Languages a CV can list, sorted by name."""
     return CommonsRepository(db).list_languages()
 
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0] - 2026-12-26
+
+A cleaner base for the AI features. Nothing changes on the screen.
+
+- **API:** what the code called a profile is now a CV. The routes are `/cvs` and `/cvs/current`, the header is `X-Aptum-CV` and the permission is `cv:manage_multiple`. Scripts that call the API must be updated.
+- **Database:** migration `0004` renames the tables and keeps the data. Earlier versions cannot open the updated database, so back up first. Backup files from earlier versions still work.
+- **Removed:** the unfinished job matching endpoint, `/matching`.
+- **Documentation:** how to [contribute](CONTRIBUTING.md), how to [report a vulnerability](SECURITY.md), the [architecture](docs/architecture.md) and the [decisions](docs/decisions/README.md) behind it.
+- **Development:** CI checks which modules may depend on each other, in the API and in the web.
+
 ## [0.6.0] - 2026-12-26
 
 - **AI API key:** each user can save their own OpenAI, Anthropic, Google or DeepSeek key in **Settings** and choose a model from the provider's current list, ready for the AI features. Saving sends one tiny test request, billed by the provider. The key is stored encrypted and is not part of the backup file.

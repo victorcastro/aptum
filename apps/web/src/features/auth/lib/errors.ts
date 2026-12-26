@@ -1,6 +1,6 @@
 import { INACTIVE_USER_DETAIL, INACTIVE_USER_MESSAGE } from '@/lib/api/fetcher';
 import { tooManyAttempts } from '@/lib/wait-time';
-import { SessionError } from './session-client';
+import { SessionError } from '@/lib/auth/session-client';
 
 export function authErrorMessage(error: unknown): string {
   if (error instanceof SessionError) {

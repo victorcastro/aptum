@@ -1,4 +1,4 @@
-"""Backup of a user's profiles: the file, the rules to restore it and its endpoints. No database;
+"""Backup of a user's CVs: the file, the rules to restore it and its endpoints. No database;
 tests/test_backup_db.py restores for real."""
 
 import json
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from factories import CATEGORIES, FakeSession, actor, base_profile
+from factories import CATEGORIES, FakeSession, actor, base_cv
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
@@ -20,35 +20,35 @@ from aptum_api.core.exceptions import (
 from aptum_api.main import app
 from aptum_api.modules.backup import policy, schemas
 from aptum_api.modules.backup.schemas import BackupFile, RestoreChoice
-from aptum_api.modules.backup.serialize import serialize_profile
-from aptum_api.modules.profile.duplicate import COPIED_MODELS
-from aptum_api.modules.profile.models import Profile
-from aptum_api.modules.profile.repository import ProfileRepository
+from aptum_api.modules.backup.serialize import serialize_cv
+from aptum_api.modules.cvs.duplicate import COPIED_MODELS
+from aptum_api.modules.cvs.models import CV
+from aptum_api.modules.cvs.repository import CVRepository
 from aptum_api.modules.skill_categories.repository import SkillCategoryRepository
 
 ANA, BRUNO = 7, 8
-MANAGE = {"profile:manage_multiple"}
+MANAGE = {"cv:manage_multiple"}
 
 
-def _source(**fields) -> Profile:
-    profile = base_profile(available_immediately=False, work_preferences=[], **fields)
-    for experience in profile.experiences:
+def _source(**fields) -> CV:
+    cv = base_cv(available_immediately=False, work_preferences=[], **fields)
+    for experience in cv.experiences:
         for index, function in enumerate(experience.functions):
             function.id = index
-    return profile
+    return cv
 
 
 def _file(*names: str, **fields) -> dict:
     categories = sorted(CATEGORIES.values(), key=lambda category: category.position)
-    profiles = [serialize_profile(_source(), categories).model_dump(mode="json") for _ in names]
-    for index, (profile, name) in enumerate(zip(profiles, names, strict=True)):
-        profile.update(name=name, is_default=index == 0)
+    cvs = [serialize_cv(_source(), categories).model_dump(mode="json") for _ in names]
+    for index, (cv, name) in enumerate(zip(cvs, names, strict=True)):
+        cv.update(name=name, is_default=index == 0)
     return {
         "format": "aptum-backup",
         "format_version": 1,
         "exported_at": "2026-12-25T15:00:00Z",
         "api_version": "0.2.0",
-        "profiles": profiles,
+        "profiles": cvs,
         **fields,
     }
 
@@ -65,33 +65,33 @@ def _add(index: int, name: str) -> RestoreChoice:
     return RestoreChoice(index=index, action="add", name=name)
 
 
-def _replace(index: int, name: str, profile_id: int) -> RestoreChoice:
-    return RestoreChoice(index=index, action="replace", name=name, replace_profile_id=_id(profile_id))
+def _replace(index: int, name: str, cv_id: int) -> RestoreChoice:
+    return RestoreChoice(index=index, action="replace", name=name, replace_cv_id=_id(cv_id))
 
 
 EXCLUDED = {
-    "profiles": {"id", "user_id", "embedding", "created_at", "updated_at"},
-    "skill_categories": {"id", "profile_id", "position"},
-    "experiences": {"id", "profile_id", "employer_id", "client_id", "is_current", "created_at", "updated_at"},
+    "cvs": {"id", "user_id", "embedding", "created_at", "updated_at"},
+    "skill_categories": {"id", "cv_id", "position"},
+    "experiences": {"id", "cv_id", "employer_id", "client_id", "is_current", "created_at", "updated_at"},
     "experience_functions": {"id", "experience_id", "description"},
-    "educations": {"id", "profile_id", "degree_id", "created_at", "updated_at"},
-    "profile_languages": {"id", "profile_id"},
-    "profile_skills": {"id", "profile_id", "skill_id", "category_id", "position"},
-    "certifications": {"id", "profile_id", "created_at", "updated_at"},
-    "projects": {"id", "profile_id", "created_at", "updated_at"},
+    "educations": {"id", "cv_id", "degree_id", "created_at", "updated_at"},
+    "cv_languages": {"id", "cv_id"},
+    "cv_skills": {"id", "cv_id", "skill_id", "category_id", "position"},
+    "certifications": {"id", "cv_id", "created_at", "updated_at"},
+    "projects": {"id", "cv_id", "created_at", "updated_at"},
 }
 SCHEMAS = {
-    "profiles": schemas.BackupProfile,
+    "cvs": schemas.BackupCV,
     "skill_categories": schemas.BackupSkillGroup,
     "experiences": schemas.BackupExperience,
     "educations": schemas.BackupEducation,
-    "profile_languages": schemas.BackupLanguage,
+    "cv_languages": schemas.BackupLanguage,
     "certifications": schemas.BackupCertification,
     "projects": schemas.BackupProject,
 }
 
 
-@pytest.mark.parametrize("model", [Profile, *COPIED_MODELS], ids=lambda model: model.__tablename__)
+@pytest.mark.parametrize("model", [CV, *COPIED_MODELS], ids=lambda model: model.__tablename__)
 def test_no_column_is_left_out_of_the_backup(model):
     """A new column goes in the file, or in EXCLUDED when it is an id, a date or a derived value.
     Functions and skills are lists of names in the file, and their order is the position."""
@@ -105,7 +105,7 @@ def test_the_file_has_hidden_entries_and_empty_groups_but_no_ids():
     source.experiences[0].is_active = False
     source.links[0]["visible"] = False
     source.skills = [row for row in source.skills if row.category_id != CATEGORIES["Mobile"].id]
-    data = serialize_profile(source, list(CATEGORIES.values())).model_dump(mode="json")
+    data = serialize_cv(source, list(CATEGORIES.values())).model_dump(mode="json")
 
     assert len(data["experiences"]) == 4 and data["experiences"][0]["is_active"] is False
     assert data["links"][0]["visible"] is False
@@ -191,7 +191,7 @@ def test_only_adding_needs_the_permission():
 def _suggest(names, mine, **options):
     in_file = BackupFile.model_validate(_file(*names)).profiles
     options = {"empty": None, "can_add": True, **options}
-    return [(s.action, s.name, s.profile_id) for s in policy.suggest(in_file, mine, **options)]
+    return [(s.action, s.name, s.cv_id) for s in policy.suggest(in_file, mine, **options)]
 
 
 def test_suggestions_never_delete_data():
@@ -200,14 +200,14 @@ def test_suggestions_never_delete_data():
     assert _suggest(["X"], _mine("A"), can_add=False) == [("skip", "X", None)]
 
 
-def test_five_profiles_fit_in_a_new_account():
+def test_five_cvs_fit_in_a_new_account():
     mine = _mine("Developer")
     suggestions = _suggest("ABCDE", mine, empty=mine[0])
     assert suggestions[0] == ("replace", "A", _id(1))
     assert [action for action, _, _ in suggestions[1:]] == ["add"] * 4
 
 
-def test_the_empty_default_profile_is_used_next_to_the_sample_one():
+def test_the_empty_default_cv_is_used_next_to_the_sample_one():
     mine = _mine("Developer", "Sample")
     assert _suggest(["Sample", "Developer"], mine, empty=mine[0]) == [
         ("replace", "Sample (2)", _id(1)),
@@ -222,37 +222,37 @@ def test_a_free_name_fits_in_the_column():
 
 @pytest.fixture
 def client(monkeypatch):
-    profiles = {ANA: _source(), BRUNO: _source()}
-    monkeypatch.setattr(ProfileRepository, "list_by_user", lambda self, user_id: [profiles[user_id]])
+    cvs = {ANA: _source(), BRUNO: _source()}
+    monkeypatch.setattr(CVRepository, "list_by_user", lambda self, user_id: [cvs[user_id]])
     monkeypatch.setattr(
         SkillCategoryRepository, "list_for", lambda self, _: sorted(CATEGORIES.values(), key=lambda c: c.position)
     )
     app.dependency_overrides[get_db] = lambda: FakeSession()
     app.dependency_overrides[get_current_user] = lambda: actor("user", ANA)
-    yield SimpleNamespace(http=TestClient(app), mine=str(profiles[ANA].id), theirs=str(profiles[BRUNO].id))
+    yield SimpleNamespace(http=TestClient(app), mine=str(cvs[ANA].id), theirs=str(cvs[BRUNO].id))
     app.dependency_overrides.clear()
 
 
-def test_export_gives_only_the_callers_profiles(client):
-    response = client.http.post("/backup/export", json={"profile_ids": [client.mine]})
+def test_export_gives_only_the_callers_cvs(client):
+    response = client.http.post("/backup/export", json={"cv_ids": [client.mine]})
     assert response.status_code == 200, response.text
     data = response.json()
     assert (data["format"], data["format_version"], len(data["profiles"])) == ("aptum-backup", 1, 1)
     assert BackupFile.model_validate(data).model_dump(mode="json") == data
     assert f"u{ANA}@example.com" not in response.text and "password" not in response.text
     for ids, status in [([client.theirs], 404), ([client.mine, client.theirs], 404), ([], 422)]:
-        assert client.http.post("/backup/export", json={"profile_ids": ids}).status_code == status
+        assert client.http.post("/backup/export", json={"cv_ids": ids}).status_code == status
 
 
 @pytest.mark.parametrize(
     "choice",
     [
         {"index": 0, "action": "replace", "name": "A"},
-        {"index": 0, "action": "add", "name": "A", "replace_profile_id": str(_id(1))},
+        {"index": 0, "action": "add", "name": "A", "replace_cv_id": str(_id(1))},
         {"index": -1, "action": "add", "name": "A"},
         {"index": 0, "action": "delete", "name": "A"},
     ],
 )
 def test_a_bad_choice_is_422(client, choice):
-    body = {"backup": _file("Main"), "profiles": [choice]}
+    body = {"backup": _file("Main"), "cvs": [choice]}
     assert client.http.post("/backup/restore", json=body).status_code == 422

@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { useInvalidateProfile } from '@/features/profile/hooks/use-profile';
+import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { errorMessage } from '@/lib/api/errors';
 import {
   createMySkillCategory,
@@ -12,7 +12,7 @@ import {
   renameMySkillCategory,
   reorderMySkillCategories,
   useListMySkillCategories
-} from '@/lib/api/generated/endpoints/profile/profile';
+} from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { SkillCategoryRead, SkillCategoryRef } from '@/lib/api/generated/models';
 
 export const OTHER_LABEL = 'Other';
@@ -35,11 +35,11 @@ export function useSetSkillCategories() {
 
 export function useInvalidateSkillCategories() {
   const queryClient = useQueryClient();
-  const invalidateProfile = useInvalidateProfile();
+  const invalidateCurrentCv = useInvalidateCurrentCv();
   return ({ withSkills }: { withSkills: boolean }) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: getListMySkillCategoriesQueryKey() }),
-      withSkills ? invalidateProfile() : undefined
+      withSkills ? invalidateCurrentCv() : undefined
     ]);
 }
 
