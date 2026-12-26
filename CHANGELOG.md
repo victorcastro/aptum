@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.0] - 2026-12-26
+
+- **System info:** new page for administrators with the versions, hostname, disk space, server and database of the installation. **Copy details** puts them all in one text, ready to send for support.
+- **Roles:** new permission `system:read`, which only administrators have by default.
+
 ## [0.4.0] - 2026-12-25
 
 - **Export:** new page per CV, `/dashboard/cv/<id>/export`, with format, preview and download. The export entries of the menu are removed.

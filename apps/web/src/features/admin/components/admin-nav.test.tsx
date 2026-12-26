@@ -37,6 +37,7 @@ describe('admin navigation', () => {
     expect(await screen.findByText('Users')).toBeTruthy();
     expect(screen.getByText('Roles')).toBeTruthy();
     expect(screen.queryByText('Audit log')).toBeNull();
+    expect(screen.queryByText('System info')).toBeNull();
   });
 
   it('shows only the catalog entries the permissions allow', async () => {
@@ -48,11 +49,12 @@ describe('admin navigation', () => {
     expect(screen.queryByText('Degrees')).toBeNull();
   });
 
-  it('shows both entries to an admin', async () => {
+  it('shows the access and system entries to an admin', async () => {
     asUser(adminFixture);
     renderWithQuery(<AdminNav />);
     expect(await screen.findByText('Users')).toBeTruthy();
     expect(screen.getByText('Audit log')).toBeTruthy();
+    expect(screen.getByText('System info')).toBeTruthy();
   });
 });
 

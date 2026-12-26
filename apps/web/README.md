@@ -36,7 +36,7 @@ The server reads them at runtime, so one build works with any values.
 
 ## Version
 
-The web has its own version, in `package.json`. Raise it, then run `npm install`, whenever something in `apps/web` changes. The menu and the installer show the public version instead, read from the root `VERSION` at build time.
+The web has its own version, in `package.json`. Raise it, then run `npm install`, whenever something in `apps/web` changes. The menu and the installer show the public version instead, read from the root `VERSION` at build time. **System info** shows both.
 
 ## API client
 

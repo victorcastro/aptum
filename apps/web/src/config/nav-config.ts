@@ -20,6 +20,7 @@ export const ADMIN_USERS_PATH = '/dashboard/admin/users';
 export const ADMIN_AUDIT_PATH = '/dashboard/admin/audit';
 export const ADMIN_CATALOG_PATH = '/dashboard/admin/catalog';
 export const ADMIN_ROLES_PATH = '/dashboard/admin/roles';
+export const ADMIN_SYSTEM_PATH = '/dashboard/admin/system';
 
 export const adminNavGroups: NavGroup[] = [
   {
@@ -80,6 +81,13 @@ export const adminNavGroups: NavGroup[] = [
         icon: 'clock',
         shortcut: ['g', 'a'],
         permissions: ['audit:read']
+      },
+      {
+        title: 'System info',
+        url: ADMIN_SYSTEM_PATH,
+        icon: 'server',
+        shortcut: ['g', 'i'],
+        permissions: ['system:read']
       }
     ]
   }

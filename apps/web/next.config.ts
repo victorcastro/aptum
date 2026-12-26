@@ -6,12 +6,16 @@ import type { NextConfig } from 'next';
 import { API_CONTENT_SECURITY_POLICY, STATIC_SECURITY_HEADERS } from './src/lib/security-headers';
 
 const publicVersion = readFileSync(join(process.cwd(), '../../VERSION'), 'utf8').trim();
+const { version: webVersion } = JSON.parse(
+  readFileSync(join(process.cwd(), 'package.json'), 'utf8')
+) as { version: string };
 
 const nextConfig: NextConfig = {
   agentRules: false,
   images: { unoptimized: true },
   env: {
-    NEXT_PUBLIC_APP_VERSION: publicVersion
+    NEXT_PUBLIC_APP_VERSION: publicVersion,
+    NEXT_PUBLIC_WEB_VERSION: webVersion
   },
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
   compiler: {
