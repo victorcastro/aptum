@@ -1,0 +1,41 @@
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+from uuid import uuid4
+
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import StateGraph
+from langgraph.types import Command
+from langsmith.run_helpers import tracing_context
+
+LEGACY_TRACING_VARIABLES = ("LANGCHAIN_TRACING", "LANGCHAIN_HANDLER")
+
+
+@contextmanager
+def without_tracing() -> Iterator[None]:
+    for name in LEGACY_TRACING_VARIABLES:
+        os.environ.pop(name, None)
+    with tracing_context(enabled=False, parent=False):
+        yield
+
+
+class PausableRun:
+    def __init__(self, builder: StateGraph) -> None:
+        self._thread_id = uuid4().hex
+        self._saver = InMemorySaver()
+        self._graph = builder.compile(checkpointer=self._saver)
+
+    def start(self, state: dict[str, Any], context: Any) -> dict[str, Any]:
+        return self._invoke(state, context)
+
+    def resume(self, answer: Any) -> dict[str, Any]:
+        return self._invoke(Command(resume=answer))
+
+    def erase(self) -> None:
+        self._saver.delete_thread(self._thread_id)
+
+    def _invoke(self, value: Any, context: Any = None) -> dict[str, Any]:
+        config = {"configurable": {"thread_id": self._thread_id}}
+        with without_tracing():
+            return self._graph.invoke(value, config, context=context, version="v2").value

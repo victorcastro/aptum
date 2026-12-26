@@ -28,7 +28,7 @@ flowchart LR
 - Only the web has a published port. The browser never calls the API: it calls `/api/proxy/*`, and the web adds the session token, which it keeps in an httpOnly cookie. Sign-in and the installer have their own routes, `/api/auth/session` and `/api/setup/*`.
 - Before the API starts, the container runs the pending migrations and brings the permissions and system roles up to date.
 - The database is the one in `compose.yml` or in the Dokploy template, or an external one.
-- The API calls the AI providers only to list the models of a user's key and to test it. No AI feature uses the key yet.
+- The API calls the AI providers to list the models of a user's key, to test it and to import a CV.
 - `UPDATE_CHECK=false` turns off the call to Docker Hub.
 
 ## A request in the API
@@ -81,6 +81,7 @@ The modules of the API:
 | Module | Contents |
 | --- | --- |
 | `cvs` | The CVs of each user and everything written in them |
+| `cv_import` | Reads a PDF or Word file with AI and proposes the content of an empty CV |
 | `cv_export` | PDF, Word and Markdown, the templates and the ATS checks |
 | `backup` | The backup file: download and restore |
 | `companies`, `skills`, `skill_categories`, `commons` | Catalogs: companies and industries, skills and their categories, degrees and languages |
@@ -99,7 +100,8 @@ In the API:
 
 - `common` and `ai` import nothing from `modules`.
 - `cvs` never imports `cv_export`, `backup`, `setup`, `ai_settings` or `ai`. Writing a CV by hand never depends on AI.
-- `cv_export` never imports `backup`, `setup` or `ai_settings`.
+- `cv_export` never imports `backup`, `setup`, `ai_settings` or `cv_import`.
+- `cv_import` never imports `backup` or `setup`, and nothing in `ai`, `cvs` or `cv_export` imports it.
 
 In the web:
 
@@ -149,26 +151,39 @@ To run several API processes, Aptum would have to:
 4. Separate the API from the web in different containers, or accept that they grow together.
 5. Run the migrations as a step before the start, because earlier versions may not work with an updated database.
 
-The planned import of a CV adds one more: its state would also be in memory (see below).
+The import of a CV adds one more: a draft waits for the user in memory, for 30 minutes at most, in the process that created it. A restart loses it.
 
-## Planned: AI flows
+## AI flows
 
-**None of these flows exists yet.** Today a user can save an AI key, and that is all. The web has a draft of the import screen that is turned off (`cvImport` in `src/config/features.ts`) and works with sample answers, not with AI.
+The flows are written with [LangGraph](decisions/0004-langgraph-for-ai-flows.md), in the API, with the key of each user. A flow gets the key from `ai_settings`, calls the provider through `ai` and saves through `cvs`, which knows nothing about AI.
 
-| Flow | What it would do |
-| --- | --- |
-| Import a CV | Read a file, propose the content of a CV and wait for the user to review it before saving |
-| Improve texts | Suggest a better version of a text the user wrote |
-| Review a CV | Point out what to improve in a whole CV |
+### Import a CV
 
-The plan is to write them with [LangGraph](decisions/0004-langgraph-for-ai-flows.md), in the API, with the key of each user. Each flow would get the key from `ai_settings`, call the provider through `ai` and save through `cvs`, which would still know nothing about AI.
+It fills an empty CV from a PDF or Word file.
 
 ```mermaid
 flowchart LR
-    subgraph planned["Planned: import a CV"]
-        read["Read the file"] --> propose["Propose the content"]
-        propose --> review{"The user reviews it"}
-        review -->|"accepts"| save["Save the CV"]
-        review -->|"rejects"| discard["Discard it"]
+    read["Read the text"] --> extract
+    subgraph graph["LangGraph"]
+        extract["extract<br>AI provider"] --> validate["validate"]
+        validate -->|"several problems, one retry"| extract
+        validate --> prepare["prepare<br>items and questions"]
+        prepare --> review["review<br>waits for the user"]
+        review --> build["build"]
     end
+    build --> save["Save the CV"]
 ```
+
+- Only `extract` uses AI. The other steps are plain code.
+- `validate` compares names, contact details, years, numbers and texts with the file. What is not there, such as an invented company, is left out with a notice. It cannot check what the model interprets: the country, the months, the equivalent degree and the languages with their level. That is one more reason why the user reviews everything.
+- `prepare` turns the details that the database needs and the file lacks into questions.
+- The steps know nothing about HTTP or the database: `service.py` checks who asks, runs the graph and saves.
+
+### Planned
+
+**These flows do not exist yet.**
+
+| Flow | What it would do |
+| --- | --- |
+| Improve texts | Suggest a better version of a text the user wrote |
+| Review a CV | Point out what to improve in a whole CV |

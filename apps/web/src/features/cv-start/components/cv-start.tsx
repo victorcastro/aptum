@@ -67,7 +67,7 @@ export function CvStart({ cv, onManual }: { cv: CVRead; onManual: () => void }) 
           onSelect={onManual}
         />
       </div>
-      {importing && <ImportCvDialog cv={cv} onClose={() => setImporting(false)} />}
+      {importing && <ImportCvDialog cvId={cv.id} onClose={() => setImporting(false)} />}
     </div>
   );
 }

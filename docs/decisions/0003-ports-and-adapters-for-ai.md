@@ -20,4 +20,4 @@ Aptum supports four AI providers, each with its own API, and they change often. 
 - Adding or fixing a provider changes `ai`, and no CV code.
 - The AI code can be tested without a network or a real key.
 - Changing the database or the web framework would be a large change. That is accepted, because it is not planned.
-- `ai` starts small. In 0.7.0 one class, `ProviderClient`, lists the models and tests a key for the four providers. The separate interface and adapters come with the first AI flow, not before.
+- The interface came with the first AI flow, in 0.8.0: `StructuredModel`, in `ai/generation.py`, receives a prompt and a schema and returns validated data.

@@ -17,6 +17,8 @@ interface MonthPickerProps {
   disabled?: boolean;
   invalid?: boolean;
   className?: string;
+  'aria-labelledby'?: string;
+  'aria-describedby'?: string;
 }
 
 export function MonthPicker({
@@ -27,7 +29,9 @@ export function MonthPicker({
   clearable = true,
   disabled = false,
   invalid = false,
-  className
+  className,
+  'aria-labelledby': labelledBy,
+  'aria-describedby': describedBy
 }: MonthPickerProps) {
   const selected = parseMonth(value);
   const [open, setOpen] = useState(false);
@@ -53,6 +57,8 @@ export function MonthPicker({
             variant='outline'
             disabled={disabled}
             aria-invalid={invalid || undefined}
+            aria-labelledby={labelledBy}
+            aria-describedby={describedBy}
             className={cn(
               'w-full justify-start font-normal',
               !selected && 'text-muted-foreground',

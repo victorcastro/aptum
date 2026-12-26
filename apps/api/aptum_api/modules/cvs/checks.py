@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from aptum_api.common.utils import normalize_name, normalize_text
-from aptum_api.modules.cvs.models import Education
+from aptum_api.modules.cvs.models import CV, Education
 
 _DEGREE_STOPWORDS = frozenset({"of", "in", "and", "the", "de", "en", "y", "la", "el", "del", "degree", "program"})
 
@@ -40,3 +40,9 @@ def duplicate_educations(educations: Sequence[Education]) -> list[DuplicateEduca
                 titles = tuple(f"{e.degree.name}{f', {e.field_of_study}' if e.field_of_study else ''}" for e in (a, b))
                 duplicates.append(DuplicateEducation(a.institution, titles))
     return duplicates
+
+
+def is_empty_cv(cv: CV) -> bool:
+    texts = (cv.headline, cv.summary, cv.contact_email, cv.phone, cv.based_in)
+    lists = (cv.links, cv.experiences, cv.educations, cv.languages, cv.skills, cv.certifications, cv.projects)
+    return not any((text or "").strip() for text in texts) and not any(lists)

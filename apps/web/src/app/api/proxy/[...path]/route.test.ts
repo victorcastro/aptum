@@ -5,7 +5,7 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => ({ value: 'token' }) })
 }));
 
-const { GET } = await import('./route');
+const { GET, POST } = await import('./route');
 
 it('forwards the account and CV headers, and no others', async () => {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
@@ -53,4 +53,24 @@ it('keeps the browser from reusing the answer of another CV', async () => {
   });
 
   expect(response.headers.get('cache-control')).toBe('no-store');
+});
+
+it('forwards a multipart file with its boundary', async () => {
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
+  vi.stubGlobal('fetch', fetchMock);
+  const contentType = 'multipart/form-data; boundary=example';
+  const body = '--example\r\nContent-Disposition: form-data; name="file"\r\n\r\ncv\r\n--example--';
+
+  await POST(
+    new NextRequest('http://localhost/api/proxy/cvs/current/imports', {
+      method: 'POST',
+      headers: { 'Content-Type': contentType },
+      body
+    }),
+    { params: Promise.resolve({ path: ['cvs', 'current', 'imports'] }) }
+  );
+
+  const [, init] = fetchMock.mock.calls[0];
+  expect(new Headers(init.headers).get('content-type')).toBe(contentType);
+  expect(new TextDecoder().decode(init.body as ArrayBuffer)).toBe(body);
 });

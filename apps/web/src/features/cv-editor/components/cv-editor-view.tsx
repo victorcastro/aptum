@@ -8,9 +8,7 @@ import { SectionLoadError } from '@/components/section/section-table';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { features } from '@/config/features';
 import { CertificationFormSheet } from '@/features/certifications/components/certification-form-sheet';
-import { ImportCvDialog } from '@/features/cv-import/components/import-cv-dialog';
 import { CvGuide } from '@/features/cv-start/components/cv-guide';
 import { CvStart } from '@/features/cv-start/components/cv-start';
 import { EducationFormSheet } from '@/features/educations/components/education-form-sheet';
@@ -145,7 +143,6 @@ function CvContent({
   const [addingLanguage, setAddingLanguage] = useState(false);
   const [editingAbout, setEditingAbout] = useState(false);
   const [editingIdentity, setEditingIdentity] = useState<IdentitySection | null>(null);
-  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useQueryState('edit', editParser);
   const editSkills = () => void setEditing('skills');
   const extraFor = (section: DiagnosticSection): SectionExtra =>
@@ -186,14 +183,8 @@ function CvContent({
 
   const header = (
     <>
-      {editable && (
-        <CvActions
-          exportHref={cvExportPath(cv.id)}
-          onImport={features.cvImport ? () => setImporting(true) : undefined}
-        />
-      )}
+      {editable && <CvActions exportHref={cvExportPath(cv.id)} />}
       <CvHeader cv={cv} onEdit={editable ? () => setEditingIdentity('identity') : undefined} />
-      {importing && <ImportCvDialog cv={cv} onClose={() => setImporting(false)} />}
       {editingIdentity && (
         <IdentitySheet
           cv={cv}
