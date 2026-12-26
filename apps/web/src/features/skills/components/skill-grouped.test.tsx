@@ -2,20 +2,20 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { ProfileSkillItem, ProfileSkillsGrouped } from '@/lib/api/generated/models';
-import { ListSkillsGroupedResponse } from '@/lib/api/generated/zod/profile/profile.zod';
+import type { CVSkillItem, CVSkillsGrouped } from '@/lib/api/generated/models';
+import { ListSkillsGroupedResponse } from '@/lib/api/generated/zod/cvs/cvs.zod';
 import { categoryRef, skillCategoriesFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { SkillFormDialog } from './skill-form-dialog';
 import { SkillList } from './skill-list';
 
-const GROUPED = 'GET /api/proxy/profile/me/skills/grouped';
-const CATEGORIES = 'GET /api/proxy/profile/me/skill-categories';
+const GROUPED = 'GET /api/proxy/cvs/current/skills/grouped';
+const CATEGORIES = 'GET /api/proxy/cvs/current/skill-categories';
 const categoriesRoute = { [CATEGORIES]: () => json(skillCategoriesFixture) };
 
-const item = (id: number, name: string): ProfileSkillItem => ({ id, skill_id: 500 + id, name });
+const item = (id: number, name: string): CVSkillItem => ({ id, skill_id: 500 + id, name });
 
-const response: ProfileSkillsGrouped = {
+const response: CVSkillsGrouped = {
   total: 5,
   groups: [
     { category: categoryRef(2), skills: [item(1, 'Zig'), item(4, 'Elixir')] },
@@ -35,14 +35,14 @@ const skillNames = (list: HTMLElement) =>
 
 describe('grouped skills contract', () => {
   it('items are flat, with both ids and no nested skill or category', () => {
-    expectTypeOf<ProfileSkillItem>().toHaveProperty('skill_id').toEqualTypeOf<number>();
-    expectTypeOf<ProfileSkillItem>().not.toHaveProperty('skill');
-    expectTypeOf<ProfileSkillItem>().not.toHaveProperty('category');
+    expectTypeOf<CVSkillItem>().toHaveProperty('skill_id').toEqualTypeOf<number>();
+    expectTypeOf<CVSkillItem>().not.toHaveProperty('skill');
+    expectTypeOf<CVSkillItem>().not.toHaveProperty('category');
     expect(ListSkillsGroupedResponse.parse(response)).toEqual(response);
   });
 });
 
-describe('skills page from GET /profile/me/skills/grouped', () => {
+describe('skills page from GET /cvs/current/skills/grouped', () => {
   it("renders one block per category in the user's order, skills in server order inside", async () => {
     const fetchMock = stubFetch({ [GROUPED]: () => json(response), ...categoriesRoute });
     renderWithQuery(<SkillList />);
@@ -60,7 +60,7 @@ describe('skills page from GET /profile/me/skills/grouped', () => {
     expect(screen.getByRole('list', { name: /Other/ })).toBeTruthy();
     expect(skillNames(tables[1])).toEqual(['Zig', 'Elixir']);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(
-      '/api/proxy/profile/me/skills/grouped'
+      '/api/proxy/cvs/current/skills/grouped'
     );
     expect(screen.queryByRole('button', { name: /Move .* (up|down)/ })).toBeNull();
   });
@@ -77,9 +77,9 @@ describe('skills page from GET /profile/me/skills/grouped', () => {
     const fetchMock = stubFetch({
       [GROUPED]: () => json(response),
       ...categoriesRoute,
-      'GET /api/proxy/profile/me': () => json({}),
-      'GET /api/proxy/profile/me/languages': () => json([]),
-      'PATCH /api/proxy/profile/me/skill-categories/3': () =>
+      'GET /api/proxy/cvs/current': () => json({}),
+      'GET /api/proxy/cvs/current/languages': () => json([]),
+      'PATCH /api/proxy/cvs/current/skill-categories/3': () =>
         json({ id: 3, name: 'Mobile apps', position: 3 })
     });
     renderWithQuery(<SkillList />);
@@ -102,9 +102,9 @@ describe('skills page from GET /profile/me/skills/grouped', () => {
     const fetchMock = stubFetch({
       [GROUPED]: () => json(response),
       ...categoriesRoute,
-      'GET /api/proxy/profile/me': () => json({}),
-      'GET /api/proxy/profile/me/languages': () => json([]),
-      'DELETE /api/proxy/profile/me/skill-categories/3': () => new Response(null, { status: 204 })
+      'GET /api/proxy/cvs/current': () => json({}),
+      'GET /api/proxy/cvs/current/languages': () => json([]),
+      'DELETE /api/proxy/cvs/current/skill-categories/3': () => new Response(null, { status: 204 })
     });
     renderWithQuery(<SkillList />);
 
@@ -147,13 +147,13 @@ describe('skills page from GET /profile/me/skills/grouped', () => {
     expect(groupLists()).toHaveLength(0);
   });
 
-  it('changes the category from the edit form with the profile skill id and refetches so the skill moves', async () => {
+  it('changes the category from the edit form with the CV skill id and refetches so the skill moves', async () => {
     let grouped = response;
     const fetchMock = stubFetch({
       [GROUPED]: () => json(grouped),
       ...categoriesRoute,
-      'GET /api/proxy/profile/me': () => json({}),
-      'PATCH /api/proxy/profile/me/skills/2': () => {
+      'GET /api/proxy/cvs/current': () => json({}),
+      'PATCH /api/proxy/cvs/current/skills/2': () => {
         grouped = {
           total: 4,
           groups: [
@@ -184,12 +184,12 @@ describe('skills page from GET /profile/me/skills/grouped', () => {
     );
   });
 
-  it('deletes with the profile skill id, never the catalog skill_id', async () => {
+  it('deletes with the CV skill id, never the catalog skill_id', async () => {
     const fetchMock = stubFetch({
       [GROUPED]: () => json(response),
       ...categoriesRoute,
-      'GET /api/proxy/profile/me': () => json({}),
-      'DELETE /api/proxy/profile/me/skills/3': () => new Response(null, { status: 204 })
+      'GET /api/proxy/cvs/current': () => json({}),
+      'DELETE /api/proxy/cvs/current/skills/3': () => new Response(null, { status: 204 })
     });
     renderWithQuery(<SkillList />);
 
@@ -201,7 +201,7 @@ describe('skills page from GET /profile/me/skills/grouped', () => {
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true)
     );
     expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain(
-      '/api/proxy/profile/me/skills/503'
+      '/api/proxy/cvs/current/skills/503'
     );
   });
 });
@@ -216,8 +216,8 @@ describe('add skill form', () => {
           { id: 503, name: 'Agents', slug: 'agents' },
           { id: 777, name: 'Kafka', slug: 'kafka' }
         ]),
-      'POST /api/proxy/profile/me/skills': () => json({}, 201),
-      'GET /api/proxy/profile/me': () => json({})
+      'POST /api/proxy/cvs/current/skills': () => json({}, 201),
+      'GET /api/proxy/cvs/current': () => json({})
     });
     renderWithQuery(<SkillFormDialog onOpenChange={() => {}} />);
 

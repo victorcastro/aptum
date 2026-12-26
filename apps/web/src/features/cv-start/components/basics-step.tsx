@@ -5,8 +5,8 @@ import { useForm } from 'react-hook-form';
 import type * as z from 'zod';
 
 import { TextField } from '@/components/forms/form-fields';
-import { useSaveProfile } from '@/features/profile/hooks/use-profile';
-import { identityFormSchema } from '@/features/profile/schemas/profile';
+import { useSaveCurrentCv } from '@/features/cvs/hooks/use-current-cv';
+import { identityFormSchema } from '@/features/cvs/schemas/cv-details';
 import { GuideStepForm, type GuideStepProps } from './guide-step';
 
 const basicsFormSchema = identityFormSchema.pick({
@@ -19,15 +19,15 @@ const basicsFormSchema = identityFormSchema.pick({
 type BasicsInput = z.input<typeof basicsFormSchema>;
 type BasicsValues = z.output<typeof basicsFormSchema>;
 
-export function BasicsStep({ profile, navigation }: GuideStepProps) {
-  const save = useSaveProfile('Header', navigation.onNext, false);
+export function BasicsStep({ cv, navigation }: GuideStepProps) {
+  const save = useSaveCurrentCv('Header', navigation.onNext, false);
   const form = useForm<BasicsInput, unknown, BasicsValues>({
     resolver: zodResolver(basicsFormSchema),
     defaultValues: {
-      first_name: profile.first_name,
-      last_name: profile.last_name,
-      headline: profile.headline,
-      contact_email: profile.contact_email
+      first_name: cv.first_name,
+      last_name: cv.last_name,
+      headline: cv.headline,
+      contact_email: cv.contact_email
     }
   });
   const { isDirty, isSubmitting } = form.formState;

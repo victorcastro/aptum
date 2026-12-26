@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-import { AddExperienceBody } from '@/lib/api/generated/zod/profile/profile.zod';
+import { AddExperienceBody } from '@/lib/api/generated/zod/cvs/cvs.zod';
 import { countryCodeSchema, isChronological, monthSchema, requiredText } from '@/lib/schemas';
 import {
   MAX_RESPONSIBILITIES,

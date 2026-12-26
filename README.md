@@ -9,7 +9,7 @@
 Fill in simple forms, keep a CV for each type of job and download it as PDF or Word.<br>
 Free and open source. Your data stays with you.
 
-[Install](#install) · [Questions](#questions) · [Changelog](CHANGELOG.md)
+[Install](#install) · [Questions](#questions) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 [![Version](https://img.shields.io/docker/v/victorcastro/aptum?sort=semver&label=version&color=E05D38)](CHANGELOG.md) [![Security](https://github.com/victorcastro/aptum/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/victorcastro/aptum/actions/workflows/security.yml) [![CodeQL](https://github.com/victorcastro/aptum/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/victorcastro/aptum/actions/workflows/codeql.yml) [![License: MIT](https://img.shields.io/github/license/victorcastro/aptum?color=555)](LICENSE)
 
@@ -85,7 +85,7 @@ Yes. You write your own experience, studies and skills, and you can keep up to 5
 <details>
 <summary><strong>Where is my data?</strong></summary>
 
-In the database of your own installation, on your computer or your server. Aptum does not use an AI service, and Google Analytics is off unless you set it up.
+In the database of your own installation, on your computer or your server. Your CVs are not sent to any AI service, and Google Analytics is off unless you set it up. If you save an AI API key, Aptum only tests it with its provider.
 
 </details>
 
@@ -185,6 +185,9 @@ To go back to the version that made the backup, set `APTUM_VERSION` before the l
 | [`apps/api`](apps/api/README.md) | FastAPI backend, Postgres with pgvector |
 | [`apps/web`](apps/web/README.md) | Next.js web client and installer |
 | `dokploy` | Dokploy template |
+| [`docs`](docs/architecture.md) | Architecture and [decisions](docs/decisions/README.md) |
+
+To take part, read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 With Docker, [uv](https://docs.astral.sh/uv/) and Node.js 22 or newer installed, one command starts everything on macOS or Linux:
 

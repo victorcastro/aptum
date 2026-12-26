@@ -17,20 +17,20 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { LoadingButton } from '@/components/ui/loading-button';
 import { errorMessage } from '@/lib/api/errors';
 import { exportMyBackup } from '@/lib/api/generated/endpoints/backup/backup';
-import type { ProfileSummary } from '@/lib/api/generated/models';
+import type { CVSummary } from '@/lib/api/generated/models';
 import { downloadBlob } from '@/lib/download';
 import { backupBlob, backupFilename } from '../lib/backup-file';
 
 interface DownloadBackupDialogProps {
-  profiles: ProfileSummary[];
+  cvs: CVSummary[];
   onClose: () => void;
 }
 
-export function DownloadBackupDialog({ profiles, onClose }: DownloadBackupDialogProps) {
+export function DownloadBackupDialog({ cvs, onClose }: DownloadBackupDialogProps) {
   const baseId = useId();
   const [excluded, setExcluded] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
-  const chosen = profiles.filter((profile) => !excluded.includes(profile.id));
+  const chosen = cvs.filter((cv) => !excluded.includes(cv.id));
 
   const toggle = (id: string, checked: boolean) =>
     setExcluded((ids) => (checked ? ids.filter((other) => other !== id) : [...ids, id]));
@@ -38,7 +38,7 @@ export function DownloadBackupDialog({ profiles, onClose }: DownloadBackupDialog
   const download = async () => {
     setWorking(true);
     try {
-      const backup = await exportMyBackup({ profile_ids: chosen.map((profile) => profile.id) });
+      const backup = await exportMyBackup({ cv_ids: chosen.map((cv) => cv.id) });
       downloadBlob(backupBlob(backup), backupFilename());
       toast.success('Backup downloaded');
       onClose();
@@ -60,18 +60,18 @@ export function DownloadBackupDialog({ profiles, onClose }: DownloadBackupDialog
         </DialogHeader>
         <FieldSet>
           <FieldLegend variant='label'>CVs to include</FieldLegend>
-          {profiles.map((profile) => {
-            const id = `${baseId}-${profile.id}`;
+          {cvs.map((cv) => {
+            const id = `${baseId}-${cv.id}`;
             return (
-              <Field key={profile.id} orientation='horizontal'>
+              <Field key={cv.id} orientation='horizontal'>
                 <Checkbox
                   id={id}
-                  checked={!excluded.includes(profile.id)}
+                  checked={!excluded.includes(cv.id)}
                   disabled={working}
-                  onCheckedChange={(checked) => toggle(profile.id, checked)}
+                  onCheckedChange={(checked) => toggle(cv.id, checked)}
                 />
                 <FieldLabel htmlFor={id} className='min-w-0'>
-                  <span className='truncate'>{profile.name}</span>
+                  <span className='truncate'>{cv.name}</span>
                 </FieldLabel>
               </Field>
             );

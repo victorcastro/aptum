@@ -10,7 +10,7 @@ from aptum_api.modules.audit import models as _audit  # noqa: F401
 from aptum_api.modules.auth import models as _auth  # noqa: F401
 from aptum_api.modules.commons import models as _commons  # noqa: F401
 from aptum_api.modules.companies import models as _companies  # noqa: F401
-from aptum_api.modules.profile import models as _profile  # noqa: F401
+from aptum_api.modules.cvs import models as _cv  # noqa: F401
 from aptum_api.modules.roles import models as _roles  # noqa: F401
 from aptum_api.modules.setup import models as _setup  # noqa: F401
 from aptum_api.modules.skills import models as _skills  # noqa: F401

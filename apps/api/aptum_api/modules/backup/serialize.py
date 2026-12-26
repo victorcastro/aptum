@@ -1,4 +1,4 @@
-"""A profile as the backup file stores it. A new CV column or table must be added here:
+"""A CV as the backup file stores it. A new CV column or table must be added here:
 tests/test_backup.py fails when one is missing."""
 
 from pydantic import BaseModel
@@ -6,16 +6,16 @@ from pydantic import BaseModel
 from aptum_api.modules.backup.schemas import (
     BackupCertification,
     BackupCompany,
+    BackupCV,
+    BackupCVFields,
     BackupEducation,
     BackupExperience,
     BackupLanguage,
-    BackupProfile,
-    BackupProfileFields,
     BackupProject,
     BackupSkillGroup,
 )
 from aptum_api.modules.companies.models import Company
-from aptum_api.modules.profile.models import Experience, Profile, ProfileSkill
+from aptum_api.modules.cvs.models import CV, CVSkill, Experience
 from aptum_api.modules.skill_categories.models import SkillCategory
 
 
@@ -43,25 +43,25 @@ def _experience(row: Experience) -> BackupExperience:
     )
 
 
-def _skill_names(rows: list[ProfileSkill], category_id: int | None) -> list[str]:
+def _skill_names(rows: list[CVSkill], category_id: int | None) -> list[str]:
     group = [row for row in rows if row.category_id == category_id]
     return [row.skill.name for row in sorted(group, key=lambda row: (row.position or 0, row.id))]
 
 
-def serialize_profile(profile: Profile, categories: list[SkillCategory]) -> BackupProfile:
-    """`categories` are the skill groups of the profile, in print order."""
-    return BackupProfile(
-        **{name: getattr(profile, name) for name in BackupProfileFields.model_fields},
-        name=profile.name,
-        is_default=profile.is_default,
-        experiences=[_experience(row) for row in _by_id(profile.experiences)],
-        educations=[_build(BackupEducation, row, degree=row.degree.name) for row in _by_id(profile.educations)],
+def serialize_cv(cv: CV, categories: list[SkillCategory]) -> BackupCV:
+    """`categories` are the skill groups of the CV, in print order."""
+    return BackupCV(
+        **{name: getattr(cv, name) for name in BackupCVFields.model_fields},
+        name=cv.name,
+        is_default=cv.is_default,
+        experiences=[_experience(row) for row in _by_id(cv.experiences)],
+        educations=[_build(BackupEducation, row, degree=row.degree.name) for row in _by_id(cv.educations)],
         skill_groups=[
-            BackupSkillGroup(name=category.name, skills=_skill_names(profile.skills, category.id))
+            BackupSkillGroup(name=category.name, skills=_skill_names(cv.skills, category.id))
             for category in categories
         ],
-        other_skills=_skill_names(profile.skills, None),
-        languages=[_build(BackupLanguage, row) for row in _by_id(profile.languages)],
-        certifications=[_build(BackupCertification, row) for row in _by_id(profile.certifications)],
-        projects=[_build(BackupProject, row) for row in _by_id(profile.projects)],
+        other_skills=_skill_names(cv.skills, None),
+        languages=[_build(BackupLanguage, row) for row in _by_id(cv.languages)],
+        certifications=[_build(BackupCertification, row) for row in _by_id(cv.certifications)],
+        projects=[_build(BackupProject, row) for row in _by_id(cv.projects)],
     )

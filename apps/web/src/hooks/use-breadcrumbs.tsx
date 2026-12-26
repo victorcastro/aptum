@@ -3,15 +3,15 @@
 import { usePathname } from 'next/navigation';
 
 import {
-  PROFILES_PATH,
+  CVS_PATH,
   accountNavItems,
   adminNavGroups,
   cvNavItem,
   preferenceNavItems
 } from '@/config/nav-config';
-import { useProfiles } from '@/features/profiles/hooks/use-profiles';
+import { useCvs } from '@/features/cvs/hooks/use-cvs';
 import { DASHBOARD_PATH } from '@/lib/auth/constants';
-import { cvExportPath, cvIdFromPath, cvPath } from '@/lib/profile/paths';
+import { cvExportPath, cvIdFromPath, cvPath } from '@/lib/cvs/paths';
 
 type BreadcrumbItem = {
   title: string;
@@ -19,7 +19,7 @@ type BreadcrumbItem = {
 };
 
 const titlesByUrl = new Map([
-  [PROFILES_PATH, 'My CVs'] as const,
+  [CVS_PATH, 'My CVs'] as const,
   ...[
     cvNavItem,
     ...adminNavGroups.flatMap((group) => group.items),
@@ -30,13 +30,13 @@ const titlesByUrl = new Map([
 
 export function useBreadcrumbs(): BreadcrumbItem[] {
   const pathname = usePathname();
-  const { current, visible } = useProfiles();
+  const { current, visible } = useCvs();
   const cvId = cvIdFromPath(pathname);
 
   if (cvId !== null) {
     const name = current?.id === cvId ? current.name : cvNavItem.title;
     return [
-      ...(visible ? [{ title: 'My CVs', link: PROFILES_PATH }] : []),
+      ...(visible ? [{ title: 'My CVs', link: CVS_PATH }] : []),
       { title: name, link: cvPath(cvId) },
       ...(pathname === cvExportPath(cvId) ? [{ title: 'Export', link: pathname }] : [])
     ];

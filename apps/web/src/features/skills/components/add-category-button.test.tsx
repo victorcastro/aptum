@@ -7,7 +7,7 @@ import { skillCategoriesFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { AddCategoryButton } from './add-category-button';
 
-const URL = '/api/proxy/profile/me/skill-categories';
+const URL = '/api/proxy/cvs/current/skill-categories';
 const CATEGORIES = `GET ${URL}`;
 
 const callsTo = (fetchMock: ReturnType<typeof stubFetch>, method: string) =>

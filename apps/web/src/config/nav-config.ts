@@ -93,7 +93,7 @@ export const adminNavGroups: NavGroup[] = [
   }
 ];
 
-export const PROFILES_PATH = '/dashboard/cvs';
+export const CVS_PATH = '/dashboard/cvs';
 
 export const settingsNavItem: NavItem = {
   title: 'Settings',

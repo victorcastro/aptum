@@ -99,6 +99,8 @@ jobs:
         run: uv sync --locked
       - name: Lint
         run: uv run --frozen ruff check aptum_api tests
+      - name: Check the dependencies between modules
+        run: uv run --frozen lint-imports
       - name: Test with Postgres
         run: uv run --frozen pytest -q -rs
         env:
@@ -131,6 +133,8 @@ jobs:
         run: npm run api:generate
       - name: Lint
         run: npm run lint
+      - name: Check the module boundaries
+        run: npm run lint:boundaries
       - name: Check the format
         run: npm run format:check
       - name: Check the types

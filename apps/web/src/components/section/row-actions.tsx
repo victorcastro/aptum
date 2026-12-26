@@ -14,7 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { useInvalidateProfile } from '@/features/profile/hooks/use-profile';
+import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { errorMessage } from '@/lib/api/errors';
 
 interface RowActionsProps {
@@ -36,12 +36,12 @@ export function RowActions({
 }: RowActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const invalidateProfile = useInvalidateProfile();
+  const invalidateCurrentCv = useInvalidateCurrentCv();
 
   const remove = useMutation({
     mutationFn: onDelete,
     onSuccess: async () => {
-      await invalidateProfile();
+      await invalidateCurrentCv();
       toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} deleted`);
       setDeleteOpen(false);
     },

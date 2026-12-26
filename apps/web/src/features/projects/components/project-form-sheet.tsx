@@ -9,8 +9,8 @@ import { Icons } from '@/components/icons';
 import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
-import { useSectionSave } from '@/features/profile/hooks/use-profile';
-import { addProject, updateProject } from '@/lib/api/generated/endpoints/profile/profile';
+import { useSectionSave } from '@/features/cvs/hooks/use-current-cv';
+import { addProject, updateProject } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { ProjectRead } from '@/lib/api/generated/models';
 import { changedFields } from '@/lib/schemas';
 import {

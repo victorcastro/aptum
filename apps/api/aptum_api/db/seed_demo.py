@@ -6,10 +6,10 @@ role can do.
 Local development only: it refuses to run with ENVIRONMENT=production. Idempotent: rows are looked up
 by email, slug or normalized name before being created, so it can run again at any time.
 
-Every user gets a demo CV. A profile that already has CV data is kept as is, unless --reset
+Every user gets a demo CV. A CV that already has data is kept as is, unless --reset
 replaces it. The CVs of user@ and admin@ are below; the others are in `demo_cvs.py`.
 
-- user@aptum.test (user): a full CV and three profiles: the default, "Full Stack" and "Tech Lead".
+- user@aptum.test (user): three full CVs: the default, "Full Stack" and "Tech Lead".
 - moderator@aptum.test (moderator): catalog rows to moderate. Skills with typos or duplicates
   ("Pyhton", "ReactJS"), a misspelled industry ("Bankng"), and companies created by the user:
   "Acme Startup" (unused: the user may edit it, a moderator may delete it) and "BCP" (used by
@@ -17,10 +17,10 @@ replaces it. The CVs of user@ and admin@ are below; the others are in `demo_cvs.
 - editor@aptum.test (catalog_editor, a custom role): may only fix skills and industries. To delete
   the role from /admin/roles, give this user another one first (409 otherwise).
 - admin@aptum.test (admin): "BCP" duplicates "Banco de Credito del Peru" and is in use, to
-  merge. Has a second profile, "Engineering Manager". The role changes made here are already in
+  merge. Has a second CV, "Engineering Manager". The role changes made here are already in
   the audit log.
 - candidate@aptum.test and inactive@aptum.test (user): to change roles and status. candidate@ has
-  two profiles; inactive@ is deactivated, with a single profile and its CV half done.
+  two CVs; inactive@ is deactivated, with a single CV, half done.
 
 Runs the roles sync first, as the container does on start, so permissions and system roles exist.
 The language, language level and degree catalogs come from the migrations: run
@@ -36,7 +36,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from aptum_api.common.constants import MAX_PROFILES_PER_USER
+from aptum_api.common.constants import MAX_CVS_PER_USER
 from aptum_api.common.enums import (
     EmploymentType,
     ExperienceArea,
@@ -47,33 +47,33 @@ from aptum_api.common.enums import (
 )
 from aptum_api.common.utils import normalize_name, slugify
 from aptum_api.core.config import get_settings
-from aptum_api.db.demo_cvs import DEMO_CVS, EXTRA_PROFILES
+from aptum_api.db.demo_cvs import DEMO_CVS, EXTRA_CVS
 from aptum_api.db.session import SessionLocal
 from aptum_api.modules.auth.passwords import hash_password
 from aptum_api.modules.commons.models import Degree, Language, LanguageLevel
 from aptum_api.modules.companies.models import Industry
-from aptum_api.modules.cv.pdf import render_cv_pdf
-from aptum_api.modules.profile.models import (
+from aptum_api.modules.cv_export.pdf import render_cv_pdf
+from aptum_api.modules.cvs.collection_service import CVCollectionService
+from aptum_api.modules.cvs.models import (
+    CV,
     Certification,
+    CVLanguage,
+    CVSkill,
     Education,
     Experience,
     ExperienceFunction,
-    Profile,
-    ProfileLanguage,
-    ProfileSkill,
     Project,
 )
-from aptum_api.modules.profile.profiles_service import ProfilesService
-from aptum_api.modules.profile.repository import ProfileRepository
-from aptum_api.modules.profile.schemas import ProfileCreate
-from aptum_api.modules.roles.repository import RoleRepository
-from aptum_api.modules.roles.sync import sync as sync_roles
-from aptum_api.modules.setup.write_cv import (
+from aptum_api.modules.cvs.repository import CVRepository
+from aptum_api.modules.cvs.schemas import CVCreate
+from aptum_api.modules.cvs.write_cv import (
     get_degree,
     get_or_create_company,
     get_or_create_skill,
     write_cv,
 )
+from aptum_api.modules.roles.repository import RoleRepository
+from aptum_api.modules.roles.sync import sync as sync_roles
 from aptum_api.modules.skill_categories.models import SkillCategory
 from aptum_api.modules.skills.models import Skill
 from aptum_api.modules.users.admin_service import UserAdminService
@@ -124,22 +124,22 @@ _DEMO_CATEGORIES = {
 _DEMO_CATEGORY_ORDER = ("Backend", "Cloud & DevOps")
 
 
-def _profile_skill(db: Session, profile: Profile, skill: Skill, **fields) -> ProfileSkill:
-    """A demo profile skill in one of the profile's own categories, created on first use;
+def _cv_skill(db: Session, cv: CV, skill: Skill, **fields) -> CVSkill:
+    """A demo CV skill in one of the CV's own categories, created on first use;
     `Other` (no category) when the demo does not name one."""
     name = _DEMO_CATEGORIES.get(skill.name)
     if name is None:
-        return ProfileSkill(skill_id=skill.id, category_id=None, **fields)
+        return CVSkill(skill_id=skill.id, category_id=None, **fields)
     category = (
         db.query(SkillCategory)
-        .filter(SkillCategory.profile_id == profile.id, SkillCategory.name == name)
+        .filter(SkillCategory.cv_id == cv.id, SkillCategory.name == name)
         .first()
     )
     if category is None:
-        category = SkillCategory(profile_id=profile.id, name=name, position=_DEMO_CATEGORY_ORDER.index(name) + 1)
+        category = SkillCategory(cv_id=cv.id, name=name, position=_DEMO_CATEGORY_ORDER.index(name) + 1)
         db.add(category)
         db.flush()
-    return ProfileSkill(skill_id=skill.id, category_id=category.id, **fields)
+    return CVSkill(skill_id=skill.id, category_id=category.id, **fields)
 
 
 def _industry(db: Session, name: str) -> Industry:
@@ -153,7 +153,7 @@ def _industry(db: Session, name: str) -> Industry:
 
 
 def _user(db: Session, seed_user: SeedUser, reset: bool) -> User:
-    """Find by email, else create it with its profile."""
+    """Find by email, else create it with its CV."""
     user = UserRepository(db).get_by_email(seed_user.email)
     if user is None:
         role = RoleRepository(db).get_by_name(UserRole.user)
@@ -161,11 +161,11 @@ def _user(db: Session, seed_user: SeedUser, reset: bool) -> User:
         db.flush()
     if user.password_hash is None or reset:
         user.password_hash, user.must_change_password = hash_password(DEMO_PASSWORD), False
-    profiles = ProfileRepository(db)
-    profile = profiles.get_by_user_id(user.id) or profiles.create(user.id)
-    profile.first_name = profile.first_name or seed_user.first_name
-    profile.last_name = profile.last_name or seed_user.last_name
-    profile.headline = profile.headline or seed_user.headline
+    cvs = CVRepository(db)
+    cv = cvs.get_by_user_id(user.id) or cvs.create(user.id)
+    cv.first_name = cv.first_name or seed_user.first_name
+    cv.last_name = cv.last_name or seed_user.last_name
+    cv.headline = cv.headline or seed_user.headline
     db.commit()
     return user
 
@@ -203,40 +203,40 @@ def seed_catalog(db: Session, user: User) -> None:
     db.commit()
 
 
-def _has_data(profile: Profile) -> bool:
+def _has_data(cv: CV) -> bool:
     return any(
         (
-            profile.experiences,
-            profile.educations,
-            profile.skills,
-            profile.languages,
-            profile.certifications,
-            profile.projects,
+            cv.experiences,
+            cv.educations,
+            cv.skills,
+            cv.languages,
+            cv.certifications,
+            cv.projects,
         )
     )
 
 
-def _clear_cv(db: Session, profile: Profile) -> None:
+def _clear_cv(db: Session, cv: CV) -> None:
     for collection in (
-        profile.experiences,
-        profile.educations,
-        profile.skills,
-        profile.languages,
-        profile.certifications,
-        profile.projects,
+        cv.experiences,
+        cv.educations,
+        cv.skills,
+        cv.languages,
+        cv.certifications,
+        cv.projects,
     ):
         collection.clear()
     db.flush()
 
 
-def seed_demo_cv(db: Session, user: User, reset: bool) -> Profile | None:
-    """The demo CV on the user's profile. None (nothing touched) when it already has CV data
+def seed_demo_cv(db: Session, user: User, reset: bool) -> CV | None:
+    """The demo content on the user's default CV. None (nothing touched) when it already has data
     and `reset` is false."""
-    profile = ProfileRepository(db).get_by_user_id(user.id)
-    if _has_data(profile):
+    cv = CVRepository(db).get_by_user_id(user.id)
+    if _has_data(cv):
         if not reset:
             return None
-        _clear_cv(db, profile)
+        _clear_cv(db, cv)
 
     ntt = get_or_create_company(db, "NTT Data", "Information Technology and Services", consultancy=True)
     get_or_create_company(db, "Banco de Credito del Peru", "Banking")
@@ -259,7 +259,7 @@ def seed_demo_cv(db: Session, user: User, reset: bool) -> Profile | None:
         get_or_create_skill(db, "Kafka"),
     )
 
-    profile.summary = (
+    cv.summary = (
         "Backend engineer with 8 years of experience building APIs and data platforms for "
         "banking and e-commerce. Focused on clean architecture, observability and mentoring.\n\n"
         "I have led the design of payment and onboarding services that handle millions of requests "
@@ -271,21 +271,21 @@ def seed_demo_cv(db: Session, user: User, reset: bool) -> Profile | None:
         "first week. I enjoy working with product and data teams to turn ambiguous problems into "
         "simple, reliable and well-tested solutions."
     )
-    profile.phone = "+51 999 888 777"
-    profile.contact_email = "ana.torres@example.com"
-    profile.based_in = "PE"
-    profile.timezone_label = "PET"
-    profile.preferred_template = "modern"
-    profile.links = [
+    cv.phone = "+51 999 888 777"
+    cv.contact_email = "ana.torres@example.com"
+    cv.based_in = "PE"
+    cv.timezone_label = "PET"
+    cv.preferred_template = "modern"
+    cv.links = [
         {"kind": "linkedin", "label": "LinkedIn", "url": "https://linkedin.com/in/ana-torres-demo", "visible": True},
         {"kind": "github", "label": "GitHub", "url": "https://github.com/ana-torres-demo", "visible": True},
     ]
-    profile.work_authorization = WorkAuthorization.requires_sponsorship
-    profile.work_authorization_country = "CA"
-    profile.available_immediately = True
-    profile.work_preferences = [WorkPreference.remote, WorkPreference.relocation]
+    cv.work_authorization = WorkAuthorization.requires_sponsorship
+    cv.work_authorization_country = "CA"
+    cv.available_immediately = True
+    cv.work_preferences = [WorkPreference.remote, WorkPreference.relocation]
 
-    profile.experiences = [
+    cv.experiences = [
         Experience(
             position="Senior Backend Engineer",
             employer_id=ntt.id,
@@ -381,7 +381,7 @@ def seed_demo_cv(db: Session, user: User, reset: bool) -> Profile | None:
             skills=[python, java],
         ),
     ]
-    profile.educations = [
+    cv.educations = [
         Education(
             institution="Universidad Nacional de Ingenieria",
             location_city="Lima",
@@ -401,23 +401,23 @@ def seed_demo_cv(db: Session, user: User, reset: bool) -> Profile | None:
             end_year=2022,
         ),
     ]
-    profile.skills = [
-        _profile_skill(db, profile, python),
-        _profile_skill(db, profile, fastapi),
-        _profile_skill(db, profile, postgres),
-        _profile_skill(db, profile, docker),
-        _profile_skill(db, profile, aws),
-        _profile_skill(db, profile, java),
-        _profile_skill(db, profile, kafka),
-        _profile_skill(db, profile, redis),
-        _profile_skill(db, profile, react),
+    cv.skills = [
+        _cv_skill(db, cv, python),
+        _cv_skill(db, cv, fastapi),
+        _cv_skill(db, cv, postgres),
+        _cv_skill(db, cv, docker),
+        _cv_skill(db, cv, aws),
+        _cv_skill(db, cv, java),
+        _cv_skill(db, cv, kafka),
+        _cv_skill(db, cv, redis),
+        _cv_skill(db, cv, react),
     ]
-    profile.languages = [
-        ProfileLanguage(language_code="es", proficiency="Native"),
-        ProfileLanguage(language_code="en", proficiency="C1"),
-        ProfileLanguage(language_code="pt", proficiency="B1"),
+    cv.languages = [
+        CVLanguage(language_code="es", proficiency="Native"),
+        CVLanguage(language_code="en", proficiency="C1"),
+        CVLanguage(language_code="pt", proficiency="B1"),
     ]
-    profile.certifications = [
+    cv.certifications = [
         Certification(
             name="AWS Certified Developer - Associate",
             issuing_organization="Amazon Web Services",
@@ -442,7 +442,7 @@ def seed_demo_cv(db: Session, user: User, reset: bool) -> Profile | None:
             show_credential_url=False,
         ),
     ]
-    profile.projects = [
+    cv.projects = [
         Project(
             name="Aptum API",
             description="Open CV platform with matching by industry and skills.",
@@ -458,18 +458,18 @@ def seed_demo_cv(db: Session, user: User, reset: bool) -> Profile | None:
         ),
     ]
     db.commit()
-    db.refresh(profile)
-    return profile
+    db.refresh(cv)
+    return cv
 
 
-def seed_admin_cv(db: Session, user: User, reset: bool) -> Profile | None:
+def seed_admin_cv(db: Session, user: User, reset: bool) -> CV | None:
     """A complete made-up CV for the admin user. None (nothing touched) when it already has CV
     data and `reset` is false."""
-    profile = ProfileRepository(db).get_by_user_id(user.id)
-    if _has_data(profile):
+    cv = CVRepository(db).get_by_user_id(user.id)
+    if _has_data(cv):
         if not reset:
             return None
-        _clear_cv(db, profile)
+        _clear_cv(db, cv)
 
     globant = get_or_create_company(db, "Globant", "Information Technology and Services", consultancy=True)
     mercadolibre = get_or_create_company(db, "Mercado Libre", "Software Development")
@@ -488,7 +488,7 @@ def seed_admin_cv(db: Session, user: User, reset: bool) -> Profile | None:
     )
     terraform, kubernetes = get_or_create_skill(db, "Terraform"), get_or_create_skill(db, "Kubernetes")
 
-    profile.summary = (
+    cv.summary = (
         "Platform engineer and technical lead with 12 years of experience running cloud infrastructure, "
         "developer platforms and data pipelines for fintech and e-commerce. Focused on reliability, "
         "cost control and growing engineering teams.\n\n"
@@ -501,18 +501,18 @@ def seed_admin_cv(db: Session, user: User, reset: bool) -> Profile | None:
         "roles. I value blameless postmortems, written decisions and pragmatic architecture that "
         "the whole team can operate."
     )
-    profile.phone = "+51 987 654 321"
-    profile.contact_email = "lucia.vargas@example.com"
-    profile.based_in = "PE"
-    profile.links = [
+    cv.phone = "+51 987 654 321"
+    cv.contact_email = "lucia.vargas@example.com"
+    cv.based_in = "PE"
+    cv.links = [
         {"kind": "linkedin", "label": "LinkedIn", "url": "https://linkedin.com/in/lucia-vargas-demo", "visible": True},
         {"kind": "github", "label": "GitHub", "url": "https://github.com/lucia-vargas-demo", "visible": True},
         {"kind": "portfolio", "label": "Portfolio", "url": "https://lucia-vargas.example.dev", "visible": False},
     ]
-    profile.work_authorization = WorkAuthorization.authorized
-    profile.work_authorization_country = "PE"
+    cv.work_authorization = WorkAuthorization.authorized
+    cv.work_authorization_country = "PE"
 
-    profile.experiences = [
+    cv.experiences = [
         Experience(
             position="Platform Lead",
             employer_id=globant.id,
@@ -570,7 +570,7 @@ def seed_admin_cv(db: Session, user: User, reset: bool) -> Profile | None:
             skills=[java, kafka, postgres],
         ),
     ]
-    profile.educations = [
+    cv.educations = [
         Education(
             institution="Universidad Catolica San Pablo",
             location_city="Arequipa",
@@ -590,23 +590,23 @@ def seed_admin_cv(db: Session, user: User, reset: bool) -> Profile | None:
             end_year=2020,
         ),
     ]
-    profile.skills = [
-        _profile_skill(db, profile, aws),
-        _profile_skill(db, profile, terraform),
-        _profile_skill(db, profile, kubernetes),
-        _profile_skill(db, profile, docker),
-        _profile_skill(db, profile, python),
-        _profile_skill(db, profile, postgres),
-        _profile_skill(db, profile, java),
-        _profile_skill(db, profile, fastapi),
-        _profile_skill(db, profile, react),
+    cv.skills = [
+        _cv_skill(db, cv, aws),
+        _cv_skill(db, cv, terraform),
+        _cv_skill(db, cv, kubernetes),
+        _cv_skill(db, cv, docker),
+        _cv_skill(db, cv, python),
+        _cv_skill(db, cv, postgres),
+        _cv_skill(db, cv, java),
+        _cv_skill(db, cv, fastapi),
+        _cv_skill(db, cv, react),
     ]
-    profile.languages = [
-        ProfileLanguage(language_code="es", proficiency="Native"),
-        ProfileLanguage(language_code="en", proficiency="C2"),
-        ProfileLanguage(language_code="fr", proficiency="A2", is_active=False),
+    cv.languages = [
+        CVLanguage(language_code="es", proficiency="Native"),
+        CVLanguage(language_code="en", proficiency="C2"),
+        CVLanguage(language_code="fr", proficiency="A2", is_active=False),
     ]
-    profile.certifications = [
+    cv.certifications = [
         Certification(
             name="AWS Certified Solutions Architect - Professional",
             issuing_organization="Amazon Web Services",
@@ -631,7 +631,7 @@ def seed_admin_cv(db: Session, user: User, reset: bool) -> Profile | None:
             show_credential_url=False,
         ),
     ]
-    profile.projects = [
+    cv.projects = [
         Project(
             name="InfraKit",
             description="Open-source Terraform modules for secure AWS landing zones.",
@@ -648,38 +648,38 @@ def seed_admin_cv(db: Session, user: User, reset: bool) -> Profile | None:
         ),
     ]
     db.commit()
-    db.refresh(profile)
-    return profile
+    db.refresh(cv)
+    return cv
 
 
-def seed_cv(db: Session, user: User, cv: dict, reset: bool) -> bool:
-    """A CV of `demo_cvs.py` on the user's default profile. False (nothing touched) when it already
-    has CV data and `reset` is false."""
-    profile = ProfileRepository(db).get_by_user_id(user.id)
-    if _has_data(profile):
+def seed_cv(db: Session, user: User, content: dict, reset: bool) -> bool:
+    """The content of `demo_cvs.py` on the user's default CV. False (nothing touched) when it already
+    has data and `reset` is false."""
+    cv = CVRepository(db).get_by_user_id(user.id)
+    if _has_data(cv):
         if not reset:
             return False
-        _clear_cv(db, profile)
-    write_cv(db, profile, cv)
+        _clear_cv(db, cv)
+    write_cv(db, cv, content)
     db.commit()
     return True
 
 
-def seed_extra_profile(db: Session, user: User, extra: dict, reset: bool) -> bool:
-    """An additional profile: a copy of the default one with another headline and summary. False when
+def seed_extra_cv(db: Session, user: User, extra: dict, reset: bool) -> bool:
+    """An additional CV: a copy of the default one with another headline and summary. False when
     it is kept: it exists and `reset` is false, it is now the default, or the account is full."""
-    service = ProfilesService(db)
-    profiles = service.list_for(user.id)
-    existing = next((p for p in profiles if normalize_name(p.name) == normalize_name(extra["name"])), None)
+    service = CVCollectionService(db)
+    cvs = service.list_for(user.id)
+    existing = next((p for p in cvs if normalize_name(p.name) == normalize_name(extra["name"])), None)
     if existing is not None:
         if not reset or existing.is_default:
             return False
         service.delete(user.id, existing.id)
-    elif len(profiles) >= MAX_PROFILES_PER_USER:
+    elif len(cvs) >= MAX_CVS_PER_USER:
         return False
-    profile = service.create(user.id, ProfileCreate(name=extra["name"], source_profile_id=profiles[0].id))
-    profile.headline, profile.summary = extra["headline"], extra["summary"]
-    for experience in profile.experiences:
+    cv = service.create(user.id, CVCreate(name=extra["name"], source_cv_id=cvs[0].id))
+    cv.headline, cv.summary = extra["headline"], extra["summary"]
+    for experience in cv.experiences:
         if experience.position in extra["hidden"]:
             experience.is_active = False
     db.commit()
@@ -699,7 +699,7 @@ def check_catalogs(db: Session) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--reset", action="store_true", help="Replace the demo CV, extra profiles and password of every demo user")
+    parser.add_argument("--reset", action="store_true", help="Replace the demo CV, extra CVs and password of every demo user")
     parser.add_argument("--pdf", metavar="PATH", help="Also write the CV of user@aptum.test to this file")
     args = parser.parse_args()
 
@@ -717,23 +717,23 @@ def main() -> None:
             print(f"user_id={user.id} {user.email} role={user.role_name} {state}")
         cv_user = users["user@aptum.test"]
         seed_catalog(db, cv_user)
-        profile = seed_demo_cv(db, cv_user, args.reset)
-        if profile is None:
-            profile = ProfileRepository(db).get_by_user_id(cv_user.id)
+        cv = seed_demo_cv(db, cv_user, args.reset)
+        if cv is None:
+            cv = CVRepository(db).get_by_user_id(cv_user.id)
             print("Demo CV already there (pass --reset to replace it)")
         else:
-            print(f"Seeded demo CV for user_id={cv_user.id} (profile_id={profile.id})")
-        admin_profile = seed_admin_cv(db, users["admin@aptum.test"], args.reset)
-        print("Seeded demo CV for the admin" if admin_profile else "Admin demo CV already there")
-        for email, cv in DEMO_CVS.items():
-            print(f"{email}: {'seeded demo CV' if seed_cv(db, users[email], cv, args.reset) else 'CV already there'}")
-        for email, extras in EXTRA_PROFILES.items():
+            print(f"Seeded demo CV for user_id={cv_user.id} (cv_id={cv.id})")
+        admin_cv = seed_admin_cv(db, users["admin@aptum.test"], args.reset)
+        print("Seeded demo CV for the admin" if admin_cv else "Admin demo CV already there")
+        for email, content in DEMO_CVS.items():
+            print(f"{email}: {'seeded demo CV' if seed_cv(db, users[email], content, args.reset) else 'CV already there'}")
+        for email, extras in EXTRA_CVS.items():
             for extra in extras:
-                created = seed_extra_profile(db, users[email], extra, args.reset)
-                print(f"{email}: profile \"{extra['name']}\" {'created' if created else 'skipped (exists or no room)'}")
+                created = seed_extra_cv(db, users[email], extra, args.reset)
+                print(f"{email}: CV \"{extra['name']}\" {'created' if created else 'skipped (exists or no room)'}")
         if args.pdf:
             with open(args.pdf, "wb") as file:
-                file.write(render_cv_pdf(profile))
+                file.write(render_cv_pdf(cv))
             print(f"PDF written to {args.pdf}")
 
 

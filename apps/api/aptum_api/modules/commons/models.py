@@ -5,7 +5,7 @@ from aptum_api.db.base import Base
 
 
 class Language(Base):
-    """Languages a profile can list. `code` is ISO 639-1; `name` is in English."""
+    """Languages a CV can list. `code` is ISO 639-1; `name` is in English."""
 
     __tablename__ = "languages"
 
@@ -14,7 +14,7 @@ class Language(Base):
 
 
 class LanguageLevel(Base):
-    """CEFR levels plus Native, ordered by `rank`. `code` is what profiles store and the CV prints."""
+    """CEFR levels plus Native, ordered by `rank`. `code` is what CVs store and the CV prints."""
 
     __tablename__ = "language_levels"
 

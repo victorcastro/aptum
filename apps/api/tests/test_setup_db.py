@@ -17,8 +17,8 @@ from aptum_api.main import app
 from aptum_api.modules.auth.passwords import verify_password
 from aptum_api.modules.auth.service import login_attempts
 from aptum_api.modules.companies.models import Company, Industry
-from aptum_api.modules.cv.pdf import render_cv_pdf
-from aptum_api.modules.profile.models import Profile
+from aptum_api.modules.cv_export.pdf import render_cv_pdf
+from aptum_api.modules.cvs.models import CV
 from aptum_api.modules.setup import service
 from aptum_api.modules.setup.state import installation_status
 from aptum_api.modules.users.models import User
@@ -80,31 +80,31 @@ def test_from_no_database_to_a_working_installation_without_a_restart(client, en
     admin = sign_in(client, " ANA@example.com ", ADMIN["password"])
     me = client.get("/users/me", headers=admin).json()
     assert me["role"] == "admin" and "user:create" in me["permissions"] and me["must_change_password"] is False
-    own, sample = client.get("/profiles", headers=admin).json()
+    own, sample = client.get("/cvs", headers=admin).json()
     assert own["is_default"] and sample["name"] == "Sample CV" and not sample["is_default"]
-    mine = client.get("/profile/me", headers=admin).json()
+    mine = client.get("/cvs/current", headers=admin).json()
     assert (mine["first_name"], mine["last_name"], mine["experiences"]) == ("Ana", "Torres", [])
-    opened = client.get("/profile/me", headers={**admin, "X-Aptum-Profile": str(sample["id"])})
+    opened = client.get("/cvs/current", headers={**admin, "X-Aptum-CV": str(sample["id"])})
     assert opened.json()["first_name"] == "Alex" and opened.json()["experiences"]
     assert (opened.json()["based_in"], opened.json()["work_authorization_country"]) == ("PE", "PE")
     with Session(engine) as db:
-        assert render_cv_pdf(db.get(Profile, sample["id"])).startswith(b"%PDF")
+        assert render_cv_pdf(db.get(CV, sample["id"])).startswith(b"%PDF")
         assert db.query(User).count() == 1
         assert db.query(Company).filter(Company.industry_id.is_(None)).count() == 0
         assert db.query(Industry).filter(Industry.name == "Bankng").count() == 0
-    assert client.delete(f"/profiles/{sample['id']}", headers=admin).status_code == 204
+    assert client.delete(f"/cvs/{sample['id']}", headers=admin).status_code == 204
 
     created = post(
         client, "/admin/users", {"email": "leo@example.com", "role": "user", "password": "temporary password"}, admin
     )
     assert created.status_code == 201
     leo = sign_in(client, "leo@example.com", "temporary password")
-    assert client.get("/profiles", headers=leo).json() == {"detail": "Password change required"}
+    assert client.get("/cvs", headers=leo).json() == {"detail": "Password change required"}
     other = sign_in(client, "leo@example.com", "temporary password")
     change = {"current_password": "temporary password", "new_password": "chosen by leo"}
     assert post(client, "/users/me/password", change, leo).status_code == 204
     assert client.get("/users/me", headers=other).status_code == 401
-    assert len(client.get("/profiles", headers=leo).json()) == 1
+    assert len(client.get("/cvs", headers=leo).json()) == 1
     assert post(client, "/admin/users", {**change, "email": "x@example.com", "role": "user", "password": "x" * 12}, leo).status_code == 403
     assert client.post("/auth/logout", headers=leo).status_code == 204
     assert client.get("/users/me", headers=leo).status_code == 401

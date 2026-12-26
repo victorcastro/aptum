@@ -2,12 +2,12 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ProfileSkillItem } from '@/lib/api/generated/models';
+import type { CVSkillItem } from '@/lib/api/generated/models';
 import { categoryRef, skillCategoriesFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { SkillFormDialog } from './skill-form-dialog';
 
-const profileSkill: ProfileSkillItem = {
+const cvSkill: CVSkillItem = {
   id: 7,
   skill_id: 107,
   name: 'FastAPI'
@@ -15,8 +15,8 @@ const profileSkill: ProfileSkillItem = {
 
 function stubSkillPatch() {
   return stubFetch({
-    'GET /api/proxy/profile/me/skill-categories': () => json(skillCategoriesFixture),
-    'PATCH /api/proxy/profile/me/skills/7': (init) =>
+    'GET /api/proxy/cvs/current/skill-categories': () => json(skillCategoriesFixture),
+    'PATCH /api/proxy/cvs/current/skills/7': (init) =>
       json({
         id: 7,
         skill: { id: 107, name: 'FastAPI', slug: 'fastapi' },
@@ -44,11 +44,7 @@ describe('skill category', () => {
   it('edit form: picking a category sends its id, and only what changed', async () => {
     const fetchMock = stubSkillPatch();
     renderWithQuery(
-      <SkillFormDialog
-        profileSkill={profileSkill}
-        category={categoryRef(2)}
-        onOpenChange={() => {}}
-      />
+      <SkillFormDialog cvSkill={cvSkill} category={categoryRef(2)} onOpenChange={() => {}} />
     );
 
     await waitFor(() =>
@@ -64,11 +60,7 @@ describe('skill category', () => {
   it('edit form: Other sends category_id null', async () => {
     const fetchMock = stubSkillPatch();
     renderWithQuery(
-      <SkillFormDialog
-        profileSkill={profileSkill}
-        category={categoryRef(2)}
-        onOpenChange={() => {}}
-      />
+      <SkillFormDialog cvSkill={cvSkill} category={categoryRef(2)} onOpenChange={() => {}} />
     );
 
     await waitFor(() =>
@@ -85,11 +77,7 @@ describe('skill category', () => {
     const fetchMock = stubSkillPatch();
     const onOpenChange = vi.fn();
     renderWithQuery(
-      <SkillFormDialog
-        profileSkill={profileSkill}
-        category={categoryRef(2)}
-        onOpenChange={onOpenChange}
-      />
+      <SkillFormDialog cvSkill={cvSkill} category={categoryRef(2)} onOpenChange={onOpenChange} />
     );
 
     await waitFor(() =>

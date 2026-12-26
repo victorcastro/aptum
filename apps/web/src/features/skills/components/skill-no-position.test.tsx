@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type {
-  ProfileSkillCreate,
-  ProfileSkillItem,
-  ProfileSkillRead,
-  ProfileSkillUpdate
+  CVSkillCreate,
+  CVSkillItem,
+  CVSkillRead,
+  CVSkillUpdate
 } from '@/lib/api/generated/models';
 import {
   AddSkillBody,
@@ -14,14 +14,14 @@ import {
   ListSkillsResponseItem,
   UpdateSkillBody,
   UpdateSkillResponse
-} from '@/lib/api/generated/zod/profile/profile.zod';
+} from '@/lib/api/generated/zod/cvs/cvs.zod';
 import { categoryRef, skillCategoriesFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { SkillFormDialog } from './skill-form-dialog';
 
 const PATCH_FIELDS = ['category_id'];
 
-const profileSkill: ProfileSkillItem = {
+const cvSkill: CVSkillItem = {
   id: 11,
   skill_id: 211,
   name: 'Kotlin'
@@ -29,8 +29,8 @@ const profileSkill: ProfileSkillItem = {
 
 function stubSkillPatch() {
   return stubFetch({
-    'GET /api/proxy/profile/me/skill-categories': () => json(skillCategoriesFixture),
-    'PATCH /api/proxy/profile/me/skills/11': (init) =>
+    'GET /api/proxy/cvs/current/skill-categories': () => json(skillCategoriesFixture),
+    'PATCH /api/proxy/cvs/current/skills/11': (init) =>
       json({
         id: 11,
         skill: { id: 211, name: 'Kotlin', slug: 'kotlin' },
@@ -46,12 +46,12 @@ const patchCalls = (fetchMock: ReturnType<typeof stubFetch>) =>
 const patchBody = (fetchMock: ReturnType<typeof stubFetch>) =>
   JSON.parse(String(patchCalls(fetchMock)[0][1]?.body)) as Record<string, unknown>;
 
-describe('profile skill contract without position', () => {
+describe('CV skill contract without position', () => {
   it('has no position in the skill types', () => {
-    expectTypeOf<ProfileSkillRead>().not.toHaveProperty('position');
-    expectTypeOf<ProfileSkillUpdate>().not.toHaveProperty('position');
-    expectTypeOf<ProfileSkillCreate>().not.toHaveProperty('position');
-    expectTypeOf<ProfileSkillItem>().not.toHaveProperty('position');
+    expectTypeOf<CVSkillRead>().not.toHaveProperty('position');
+    expectTypeOf<CVSkillUpdate>().not.toHaveProperty('position');
+    expectTypeOf<CVSkillCreate>().not.toHaveProperty('position');
+    expectTypeOf<CVSkillItem>().not.toHaveProperty('position');
   });
 
   it('has no position in the generated request and response schemas', () => {
@@ -69,11 +69,7 @@ describe('skill PATCH payloads', () => {
   it('edit form sends only category_id', async () => {
     const fetchMock = stubSkillPatch();
     renderWithQuery(
-      <SkillFormDialog
-        profileSkill={profileSkill}
-        category={categoryRef(3)}
-        onOpenChange={() => {}}
-      />
+      <SkillFormDialog cvSkill={cvSkill} category={categoryRef(3)} onOpenChange={() => {}} />
     );
 
     await waitFor(() =>

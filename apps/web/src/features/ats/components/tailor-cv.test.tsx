@@ -7,8 +7,8 @@ import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { reportFixture } from '../test/report-fixture';
 import { TailorCv, jobDescriptionLength } from './tailor-cv';
 
-const REPORT = 'POST /api/proxy/cv/ats/report';
-const EXPORT = 'POST /api/proxy/cv/ats/export';
+const REPORT = 'POST /api/proxy/cvs/current/export/ats/report';
+const EXPORT = 'POST /api/proxy/cvs/current/export/ats';
 
 function pdfResponse(filename: string) {
   return new Response(new Blob(['%PDF-1.7 synthetic'], { type: 'application/pdf' }), {
@@ -51,7 +51,7 @@ describe('TailorCv', () => {
 
     await waitFor(() => expect(downloads).toHaveLength(1));
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/proxy/cv/ats/export');
+    expect(url).toBe('/api/proxy/cvs/current/export/ats');
     expect(init?.method).toBe('POST');
     expect(JSON.parse(String(init?.body))).toEqual({
       job_description: 'Senior Python engineer with Kubernetes.'
@@ -85,7 +85,7 @@ describe('TailorCv', () => {
     expect(screen.getByText(/The job description changed/)).toBeTruthy();
   });
 
-  it('shows a 404 from /cv/ats/report as a normal error and keeps the screen', async () => {
+  it('shows a 404 from /cvs/current/export/ats/report as a normal error and keeps the screen', async () => {
     stubFetch({ [REPORT]: () => json({ detail: 'CV not available' }, 404) });
     renderWithQuery(<TailorCv />);
 
@@ -97,7 +97,7 @@ describe('TailorCv', () => {
     expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
   });
 
-  it('shows a 404 from /cv/ats/export as a normal error and downloads nothing', async () => {
+  it('shows a 404 from /cvs/current/export/ats as a normal error and downloads nothing', async () => {
     const toastError = vi.spyOn(toast, 'error');
     stubFetch({ [EXPORT]: () => json({ detail: 'CV not available' }, 404) });
     renderWithQuery(<TailorCv />);

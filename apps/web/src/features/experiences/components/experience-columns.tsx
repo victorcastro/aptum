@@ -6,12 +6,12 @@ import { Icons } from '@/components/icons';
 import { ActiveCell } from '@/components/section/active-cell';
 import { Badge } from '@/components/ui/badge';
 import { DataTableColumnHeader } from '@/components/ui/table/data-table-column-header';
-import { locationLabel } from '@/features/profile/lib/profile';
-import { updateExperience } from '@/lib/api/generated/endpoints/profile/profile';
+import { updateExperience } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { ExperienceRead } from '@/lib/api/generated/models';
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from '@/lib/labels';
 import { formatMonthRange } from '@/lib/month';
 import { CountryName } from '@/features/countries/components/country-name';
+import { locationLabel } from '@/lib/format';
 import { ExperienceRowActions } from './experience-row-actions';
 
 export const experienceColumns: ColumnDef<ExperienceRead>[] = [

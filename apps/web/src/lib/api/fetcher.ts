@@ -1,32 +1,27 @@
+import { API_PROXY_PATH } from '@/lib/api/constants';
+import { DATABASE_UNAVAILABLE_DETAIL, SETUP_REQUIRED_DETAIL } from '@/lib/api/details';
+import { bindAccount, getBoundAccount } from '@/lib/auth/account-binding';
+import { ACCOUNT_HEADER, ACCOUNT_MISMATCH_DETAIL } from '@/lib/auth/constants';
 import {
   endSession,
   leaveForPasswordChange,
   leaveForSetup,
   leaveForUnavailable,
   reloadForAccountChange
-} from '@/features/auth/lib/session-client';
-import { leaveMissingProfile } from '@/features/profiles/lib/leave-missing-profile';
-import { API_PROXY_PATH } from '@/lib/api/constants';
-import { DATABASE_UNAVAILABLE_DETAIL, SETUP_REQUIRED_DETAIL } from '@/lib/api/details';
+} from '@/lib/auth/session-client';
+import { CURRENT_CV_PATH, CV_HEADER, CV_NOT_FOUND_DETAIL, isCvScoped } from '@/lib/cvs/constants';
+import { getBoundCv, getCvGeneration, pinCv } from '@/lib/cvs/cv-binding';
+import { leaveMissingCv } from '@/lib/cvs/leave-missing-cv';
+import { parseCvId } from '@/lib/cvs/paths';
 import { parseRetryAfter } from '@/lib/wait-time';
-import { bindAccount, getBoundAccount } from '@/lib/auth/account-binding';
-import { ACCOUNT_HEADER, ACCOUNT_MISMATCH_DETAIL } from '@/lib/auth/constants';
-import {
-  CURRENT_PROFILE_PATH,
-  PROFILE_HEADER,
-  PROFILE_NOT_FOUND_DETAIL,
-  isProfileScoped
-} from '@/lib/profile/constants';
-import { parseCvId } from '@/lib/profile/paths';
-import { getBoundProfile, getProfileGeneration, pinProfile } from '@/lib/profile/profile-binding';
 
 export const INACTIVE_USER_DETAIL = 'Inactive user';
 export const INACTIVE_USER_MESSAGE = 'Your account has been deactivated.';
 export const PASSWORD_CHANGE_DETAIL = 'Password change required';
 export const PASSWORD_CHANGE_MESSAGE = 'Choose a new password to continue.';
 export const ACCOUNT_CHANGED_MESSAGE = 'The active account changed in another tab.';
-export const PROFILE_GONE_MESSAGE = 'That CV is not available.';
-export const PROFILE_UNKNOWN_MESSAGE = 'Could not tell which CV is open. Try again.';
+export const CV_GONE_MESSAGE = 'That CV is not available.';
+export const CV_UNKNOWN_MESSAGE = 'Could not tell which CV is open. Try again.';
 
 const CURRENT_USER_PATH = '/users/me';
 const SAFE_METHODS = new Set(['GET', 'HEAD']);
@@ -113,25 +108,25 @@ function ensureAccountBound(): Promise<void> {
   return pendingBinding;
 }
 
-let pendingProfile: Promise<void> | null = null;
+let pendingCvBinding: Promise<void> | null = null;
 
-function ensureProfileBound(): Promise<void> {
-  if (getBoundProfile() !== null) return Promise.resolve();
-  pendingProfile ??= (async () => {
+function ensureCvBound(): Promise<void> {
+  if (getBoundCv() !== null) return Promise.resolve();
+  pendingCvBinding ??= (async () => {
     try {
-      await apiFetch(CURRENT_PROFILE_PATH);
-      if (getBoundProfile() === null) throw new ApiError(409, PROFILE_UNKNOWN_MESSAGE, null);
+      await apiFetch(CURRENT_CV_PATH);
+      if (getBoundCv() === null) throw new ApiError(409, CV_UNKNOWN_MESSAGE, null);
     } finally {
-      pendingProfile = null;
+      pendingCvBinding = null;
     }
   })();
-  return pendingProfile;
+  return pendingCvBinding;
 }
 
-function withProfileHeader(options: RequestInit, profileId: string | null): RequestInit {
-  if (profileId === null) return options;
+function withCvHeader(options: RequestInit, cvId: string | null): RequestInit {
+  if (cvId === null) return options;
   const headers = new Headers(options.headers);
-  headers.set(PROFILE_HEADER, profileId);
+  headers.set(CV_HEADER, cvId);
   return { ...options, headers };
 }
 
@@ -144,17 +139,17 @@ function withAccountHeader(options?: RequestInit): RequestInit {
 
 export async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   const method = (options?.method ?? 'GET').toUpperCase();
-  const scoped = isProfileScoped(url);
+  const scoped = isCvScoped(url);
   if (!SAFE_METHODS.has(method)) {
     await ensureAccountBound();
-    if (scoped) await ensureProfileBound();
+    if (scoped) await ensureCvBound();
   }
-  const named = new Headers(options?.headers).has(PROFILE_HEADER);
-  const profileId = scoped && !named ? getBoundProfile() : null;
-  const generation = getProfileGeneration();
+  const named = new Headers(options?.headers).has(CV_HEADER);
+  const cvId = scoped && !named ? getBoundCv() : null;
+  const generation = getCvGeneration();
   const res = await fetch(
     `${API_PROXY_PATH}${url}`,
-    withProfileHeader(withAccountHeader(options), profileId)
+    withCvHeader(withAccountHeader(options), cvId)
   );
   if (res.status === 401) {
     await endSession('expired');
@@ -171,17 +166,13 @@ export async function apiFetch<T>(url: string, options?: RequestInit): Promise<T
     const id = bodyId(body);
     if (id !== null) bindAccount(id);
   }
-  if (res.ok && url === CURRENT_PROFILE_PATH && !named) {
+  if (res.ok && url === CURRENT_CV_PATH && !named) {
     const id = bodyCvId(body);
-    if (id !== null) pinProfile(id, generation);
+    if (id !== null) pinCv(id, generation);
   }
-  if (
-    res.status === 404 &&
-    profileId !== null &&
-    messageFrom(body, '') === PROFILE_NOT_FOUND_DETAIL
-  ) {
-    if (generation === getProfileGeneration()) leaveMissingProfile(PROFILE_GONE_MESSAGE);
-    throw new ApiError(404, PROFILE_GONE_MESSAGE, null);
+  if (res.status === 404 && cvId !== null && messageFrom(body, '') === CV_NOT_FOUND_DETAIL) {
+    if (generation === getCvGeneration()) leaveMissingCv(CV_GONE_MESSAGE);
+    throw new ApiError(404, CV_GONE_MESSAGE, null);
   }
   if (res.status === 403 && messageFrom(body, '') === INACTIVE_USER_DETAIL) {
     await endSession('inactive');

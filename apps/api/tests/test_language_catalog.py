@@ -9,9 +9,9 @@ from aptum_api.core.exceptions import NotFoundError
 from aptum_api.main import app
 from aptum_api.modules.commons.models import Language, LanguageLevel
 from aptum_api.modules.commons.repository import CommonsRepository
-from aptum_api.modules.profile.models import ProfileLanguage
-from aptum_api.modules.profile.schemas import LanguageCreate, LanguageUpdate
-from aptum_api.modules.profile.service import ProfileService
+from aptum_api.modules.cvs.models import CVLanguage
+from aptum_api.modules.cvs.schemas import LanguageCreate, LanguageUpdate
+from aptum_api.modules.cvs.service import CVService
 
 LANGUAGES = {"en": "English", "es": "Spanish"}
 LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2", "Native")
@@ -21,14 +21,14 @@ class _FakeRepo:
     def __init__(self):
         self.saved: dict = {}
 
-    def find_selected(self, user_id, profile_id):
+    def find_selected(self, user_id, cv_id):
         return SimpleNamespace(languages=[], skills=[])
 
-    def add_row(self, model, profile, **fields):
+    def add_row(self, model, cv, **fields):
         self.saved = fields
         return fields
 
-    def get_row(self, model, profile, row_id):
+    def get_row(self, model, cv, row_id):
         return SimpleNamespace()
 
     def update_row(self, row, **fields):
@@ -36,10 +36,10 @@ class _FakeRepo:
         return fields
 
 
-def _service() -> ProfileService:
-    service = ProfileService.__new__(ProfileService)
+def _service() -> CVService:
+    service = CVService.__new__(CVService)
     service.db = FakeSession()
-    service.profile_id = None
+    service.cv_id = None
     service.repository = _FakeRepo()
     service.commons = SimpleNamespace(
         has_language=lambda code: code in LANGUAGES,
@@ -50,7 +50,7 @@ def _service() -> ProfileService:
 
 def test_add_language_with_catalog_codes():
     service = _service()
-    service.add_row(1, ProfileLanguage, LanguageCreate(language_code="en", proficiency="B2"))
+    service.add_row(1, CVLanguage, LanguageCreate(language_code="en", proficiency="B2"))
     assert service.repository.saved == {"language_code": "en", "proficiency": "B2", "is_active": True}
 
 
@@ -60,15 +60,15 @@ def test_add_language_with_catalog_codes():
 )
 def test_add_language_outside_the_catalog_is_404(code, level, detail):
     with pytest.raises(NotFoundError, match=detail):
-        _service().add_row(1, ProfileLanguage, LanguageCreate(language_code=code, proficiency=level))
+        _service().add_row(1, CVLanguage, LanguageCreate(language_code=code, proficiency=level))
 
 
 def test_update_level_is_checked_against_the_catalog():
     service = _service()
-    service.update_row(1, ProfileLanguage, 5, LanguageUpdate(proficiency="C1"))
+    service.update_row(1, CVLanguage, 5, LanguageUpdate(proficiency="C1"))
     assert service.repository.saved == {"proficiency": "C1"}
     with pytest.raises(NotFoundError, match="Language level not found"):
-        service.update_row(1, ProfileLanguage, 5, LanguageUpdate(proficiency="Z9"))
+        service.update_row(1, CVLanguage, 5, LanguageUpdate(proficiency="Z9"))
 
 
 @pytest.fixture

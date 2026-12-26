@@ -2,7 +2,7 @@
 
 A skill name is normalized and looked up as a whole (name or alias) to recognize it in free
 text (job offers, CVs). It does not decide a skill's CV category: that is the user's choice
-(`profile_skills.category_id`), `Other` by default.
+(`cv_skills.category_id`), `Other` by default.
 """
 
 import json

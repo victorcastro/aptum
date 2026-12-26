@@ -14,7 +14,7 @@ from aptum_api.main import app
 from aptum_api.modules.audit.repository import AuditRepository
 from aptum_api.modules.auth.passwords import verify_password
 from aptum_api.modules.auth.repository import SessionRepository
-from aptum_api.modules.profile.repository import ProfileRepository
+from aptum_api.modules.cvs.repository import CVRepository
 from aptum_api.modules.roles.repository import RoleRepository
 from aptum_api.modules.users.admin_service import UserAdminService
 from aptum_api.modules.users.models import User
@@ -29,7 +29,7 @@ ADMIN = actor("admin", 1)
 OTHER_ADMIN = actor("admin", 2)
 MODERATOR = actor("moderator", 3)
 PLAIN = actor("user", 4)
-USER_MANAGER = actor("user_manager", 5, permissions={"profile:manage_multiple", "user:list_read", "user:manage_roles", "user:deactivate"})
+USER_MANAGER = actor("user_manager", 5, permissions={"cv:manage_multiple", "user:list_read", "user:manage_roles", "user:deactivate"})
 
 USER_ROLE, MODERATOR_ROLE, ADMIN_ROLE = role("user"), role("moderator"), role("admin")
 
@@ -105,7 +105,7 @@ def db_user(user_id: int, role_name: str, is_active: bool = True) -> User:
 @pytest.fixture
 def world(monkeypatch):
     users = {1: db_user(1, "admin"), 2: db_user(2, "admin"), 4: db_user(4, "user")}
-    state = SimpleNamespace(users=users, audit=[], session=FakeSession(), locks=[], profiles=[], signed_out=[])
+    state = SimpleNamespace(users=users, audit=[], session=FakeSession(), locks=[], cvs=[], signed_out=[])
 
     def lock_admins(self):
         state.locks.append("admins")
@@ -126,7 +126,7 @@ def world(monkeypatch):
     monkeypatch.setattr(
         UserRepository, "get_by_email", lambda self, email: next((u for u in users.values() if u.email == email), None)
     )
-    monkeypatch.setattr(ProfileRepository, "create", lambda self, user_id: state.profiles.append(user_id))
+    monkeypatch.setattr(CVRepository, "create", lambda self, user_id: state.cvs.append(user_id))
     monkeypatch.setattr(SessionRepository, "delete_for_user", lambda self, user_id: state.signed_out.append(user_id))
     monkeypatch.setattr(RoleRepository, "get_by_name", lambda self, name: ROLES.get(name))
     monkeypatch.setattr(AuditRepository, "add", lambda self, entry: state.audit.append(entry))
@@ -257,7 +257,7 @@ def test_plain_user_cannot_list_users(world):
 
 
 PASSWORD = "a temporary password"
-ACCOUNT_MANAGER = actor("account_manager", 6, permissions={"profile:manage_multiple", "user:create", "user:reset_password"})
+ACCOUNT_MANAGER = actor("account_manager", 6, permissions={"cv:manage_multiple", "user:create", "user:reset_password"})
 
 
 def new_user(**fields) -> dict:
@@ -273,7 +273,7 @@ def test_admin_creates_a_user_with_a_temporary_password(world):
     user = world.users[50]
     assert user.must_change_password and verify_password(user.password_hash, PASSWORD)
     assert user.password_hash.startswith("$argon2id$")
-    assert world.profiles == [50] and world.session.commits == 1
+    assert world.cvs == [50] and world.session.commits == 1
     [entry] = world.audit
     assert (entry.actor_user_id, entry.action, entry.entity_id, entry.changes) == (1, "user.create", 50, {"role": "user"})
 

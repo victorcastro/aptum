@@ -2,13 +2,9 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { reloadForProfileChange } from '@/features/auth/lib/session-client';
-import type {
-  BackupProfilePreview,
-  CurrentUserRead,
-  ProfileSummary
-} from '@/lib/api/generated/models';
-import { adminFixture, cvId, profileFixture, userFixture } from '@/test/fixtures';
+import { reloadForCvChange } from '@/lib/auth/session-client';
+import type { BackupCVPreview, CurrentUserRead, CVSummary } from '@/lib/api/generated/models';
+import { adminFixture, cvId, cvFixture, userFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import {
   DAMAGED_BACKUP_MESSAGE,
@@ -17,7 +13,7 @@ import {
 } from '../lib/backup-file';
 import { BackupCard } from './backup-card';
 
-const summary = (id: number, name: string, is_default = false): ProfileSummary => ({
+const summary = (id: number, name: string, is_default = false): CVSummary => ({
   id: cvId(id),
   name,
   is_default,
@@ -30,8 +26,8 @@ const mobile = summary(2, 'Mobile');
 const preview = (
   index: number,
   name: string,
-  fields: Partial<BackupProfilePreview> = {}
-): BackupProfilePreview => ({
+  fields: Partial<BackupCVPreview> = {}
+): BackupCVPreview => ({
   index,
   name,
   headline: null,
@@ -41,10 +37,10 @@ const preview = (
   languages: 0,
   certifications: 0,
   projects: 0,
-  same_name_profile_id: null,
+  same_name_cv_id: null,
   suggested_action: 'add',
   suggested_name: name,
-  suggested_profile_id: null,
+  suggested_cv_id: null,
   missing_degrees: [],
   skill_matches: [],
   ...fields
@@ -57,17 +53,17 @@ const file = (content: unknown) =>
   });
 
 function stub(
-  previews: BackupProfilePreview[] = [],
+  previews: BackupCVPreview[] = [],
   user: CurrentUserRead = adminFixture,
   routes: Parameters<typeof stubFetch>[0] = {}
 ) {
   return stubFetch({
     'GET /api/proxy/users/me': () => json(user),
-    'GET /api/proxy/profiles': () => json([main, mobile]),
-    'GET /api/proxy/profile/me': () => json(profileFixture),
+    'GET /api/proxy/cvs': () => json([main, mobile]),
+    'GET /api/proxy/cvs/current': () => json(cvFixture),
     'GET /api/proxy/commons/degrees': () =>
       json([{ heading: 'Undergraduate', options: [{ id: 9, name: 'Bachelor' }] }]),
-    'POST /api/proxy/backup/preview': () => json({ profiles: previews }),
+    'POST /api/proxy/backup/preview': () => json({ cvs: previews }),
     'POST /api/proxy/backup/restore': () => json([main]),
     ...routes
   });
@@ -93,10 +89,10 @@ async function restoreFile(content: unknown = backup) {
 const item = async (name: string) => within(await screen.findByRole('listitem', { name }));
 const restoreButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Restore' });
 
-beforeEach(() => vi.mocked(reloadForProfileChange).mockClear());
+beforeEach(() => vi.mocked(reloadForCvChange).mockClear());
 
 describe('Download backup', () => {
-  it('downloads only the chosen profiles', async () => {
+  it('downloads only the chosen CVs', async () => {
     const downloads: string[] = [];
     URL.createObjectURL = vi.fn(() => 'blob:test/1');
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
@@ -113,10 +109,10 @@ describe('Download backup', () => {
 
     await waitFor(() => expect(downloads).toHaveLength(1));
     expect(downloads[0]).toMatch(/^Aptum-backup-\d{4}-\d{2}-\d{2}\.json$/);
-    expect(bodyOf(fetchMock, 'export')).toEqual({ profile_ids: [cvId(1)] });
+    expect(bodyOf(fetchMock, 'export')).toEqual({ cv_ids: [cvId(1)] });
   });
 
-  it('needs at least one profile', async () => {
+  it('needs at least one CV', async () => {
     stub();
     await openDialog('Download backup');
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Main' }));
@@ -171,7 +167,7 @@ describe('Restore backup', () => {
 
   it('adds with the suggested name and leaves out what the user skips', async () => {
     const fetchMock = stub([
-      preview(0, 'Main', { same_name_profile_id: cvId(1), suggested_name: 'Main (2)' }),
+      preview(0, 'Main', { same_name_cv_id: cvId(1), suggested_name: 'Main (2)' }),
       preview(1, 'Data')
     ]);
     await restoreFile();
@@ -183,13 +179,13 @@ describe('Restore backup', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(bodyOf(fetchMock, 'restore')).toEqual({
       backup,
-      profiles: [{ index: 0, action: 'add', name: 'Main (2)' }],
+      cvs: [{ index: 0, action: 'add', name: 'Main (2)' }],
       degrees: {}
     });
-    expect(reloadForProfileChange).not.toHaveBeenCalled();
+    expect(reloadForCvChange).not.toHaveBeenCalled();
   });
 
-  it('names what is deleted before replacing, and reloads the open profile', async () => {
+  it('names what is deleted before replacing, and reloads the open CV', async () => {
     const fetchMock = stub([preview(0, 'Main', { suggested_name: 'Main (2)' })]);
     await restoreFile();
     await userEvent.selectOptions(
@@ -204,10 +200,10 @@ describe('Restore backup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Replace and restore' }));
 
     await waitFor(() =>
-      expect(reloadForProfileChange).toHaveBeenCalledWith(cvId(1), 'Backup restored.')
+      expect(reloadForCvChange).toHaveBeenCalledWith(cvId(1), 'Backup restored.')
     );
-    expect(bodyOf(fetchMock, 'restore').profiles).toEqual([
-      { index: 0, action: 'replace', name: 'Main', replace_profile_id: cvId(1) }
+    expect(bodyOf(fetchMock, 'restore').cvs).toEqual([
+      { index: 0, action: 'replace', name: 'Main', replace_cv_id: cvId(1) }
     ]);
   });
 
@@ -223,7 +219,7 @@ describe('Restore backup', () => {
     await waitFor(() => expect(bodyOf(fetchMock, 'restore')?.degrees).toEqual({ Bachiller: 9 }));
   });
 
-  it('stops repeated names and more than 5 profiles', async () => {
+  it('stops repeated names and more than 5 CVs', async () => {
     stub(['A', 'B', 'C', 'D'].map((name, index) => preview(index, name)));
     await restoreFile();
     const first = await item('A');

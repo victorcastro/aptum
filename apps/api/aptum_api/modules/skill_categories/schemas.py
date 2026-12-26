@@ -6,7 +6,7 @@ CategoryName = Annotated[str, Field(min_length=1, max_length=40)]
 
 
 class SkillCategoryRef(BaseModel):
-    """What a profile skill shows of its category."""
+    """What a CV skill shows of its category."""
 
     model_config = ConfigDict(from_attributes=True)
 

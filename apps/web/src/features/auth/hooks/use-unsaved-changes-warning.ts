@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { findUnsavedChanges, unsavedChangesWarning } from '../lib/session-client';
+import { findUnsavedChanges, unsavedChangesWarning } from '@/lib/auth/session-client';
 
 export function useUnsavedChangesWarning(open: boolean): string | null {
   const [warning, setWarning] = useState<string | null>(null);

@@ -32,12 +32,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { deleteSkill } from '@/lib/api/generated/endpoints/profile/profile';
-import type {
-  ProfileSkillGroup,
-  ProfileSkillItem,
-  SkillCategoryRef
-} from '@/lib/api/generated/models';
+import { deleteSkill } from '@/lib/api/generated/endpoints/cvs/cvs';
+import type { CVSkillGroup, CVSkillItem, SkillCategoryRef } from '@/lib/api/generated/models';
 import { cn } from '@/lib/utils';
 import { useReorderSkills } from '../hooks/use-reorder-skills';
 import {
@@ -49,13 +45,7 @@ import {
 import { CategoryNameForm } from './category-name-form';
 import { AddSkillButton, SkillFormDialog } from './skill-form-dialog';
 
-function SkillChip({
-  profileSkill,
-  group
-}: {
-  profileSkill: ProfileSkillItem;
-  group: ProfileSkillGroup;
-}) {
+function SkillChip({ cvSkill, group }: { cvSkill: CVSkillItem; group: CVSkillGroup }) {
   const {
     setNodeRef,
     setActivatorNodeRef,
@@ -64,7 +54,7 @@ function SkillChip({
     transform,
     transition,
     isDragging
-  } = useSortable({ id: profileSkill.id });
+  } = useSortable({ id: cvSkill.id });
   return (
     <li
       ref={setNodeRef}
@@ -79,21 +69,21 @@ function SkillChip({
         variant='ghost'
         size='icon-xs'
         className='text-muted-foreground cursor-grab touch-none'
-        aria-label={`Reorder ${profileSkill.name}`}
+        aria-label={`Reorder ${cvSkill.name}`}
         {...attributes}
         {...listeners}
       >
         <Icons.gripVertical />
       </Button>
-      <span className='px-1 font-medium'>{profileSkill.name}</span>
+      <span className='px-1 font-medium'>{cvSkill.name}</span>
       <RowActions
         compact
         noun='skill'
-        label={profileSkill.name}
-        onDelete={() => deleteSkill(profileSkill.id)}
+        label={cvSkill.name}
+        onDelete={() => deleteSkill(cvSkill.id)}
         renderEdit={(onOpenChange) => (
           <SkillFormDialog
-            profileSkill={profileSkill}
+            cvSkill={cvSkill}
             category={group.category}
             onOpenChange={onOpenChange}
           />
@@ -154,7 +144,7 @@ function CategoryActions({
   );
 }
 
-export function SkillGroupCard({ group }: { group: ProfileSkillGroup }) {
+export function SkillGroupCard({ group }: { group: CVSkillGroup }) {
   const { category } = group;
   const headingId = `skill-group-${category?.id ?? 'other'}`;
   const [renaming, setRenaming] = useState(false);
@@ -246,8 +236,8 @@ export function SkillGroupCard({ group }: { group: ProfileSkillGroup }) {
                 data-skill-group={category?.id ?? 'other'}
                 className='flex flex-wrap gap-2 p-4'
               >
-                {group.skills.map((profileSkill) => (
-                  <SkillChip key={profileSkill.id} profileSkill={profileSkill} group={group} />
+                {group.skills.map((cvSkill) => (
+                  <SkillChip key={cvSkill.id} cvSkill={cvSkill} group={group} />
                 ))}
               </ul>
             </SortableContext>

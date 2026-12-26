@@ -3,7 +3,7 @@ import * as z from 'zod';
 import {
   CreateMySkillCategoryBody,
   createMySkillCategoryBodyNameMax
-} from '@/lib/api/generated/zod/profile/profile.zod';
+} from '@/lib/api/generated/zod/cvs/cvs.zod';
 import { requiredText } from '@/lib/schemas';
 
 export const skillCategorySchema = CreateMySkillCategoryBody.extend({

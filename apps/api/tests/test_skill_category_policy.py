@@ -4,7 +4,7 @@ from aptum_api.core.exceptions import AptumError
 from aptum_api.modules.skill_categories.policy import check_order
 
 
-def test_order_must_be_a_permutation_of_the_profiles_ids():
+def test_order_must_be_a_permutation_of_the_cvs_ids():
     check_order([3, 1, 2], [1, 2, 3])
 
 

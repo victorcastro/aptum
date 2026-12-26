@@ -2,27 +2,27 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { useListSkillsGrouped } from '@/lib/api/generated/endpoints/profile/profile';
-import type { ProfileSkillItem, ProfileSkillsGrouped } from '@/lib/api/generated/models';
+import { useListSkillsGrouped } from '@/lib/api/generated/endpoints/cvs/cvs';
+import type { CVSkillItem, CVSkillsGrouped } from '@/lib/api/generated/models';
 import { categoryRef } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { useReorderSkills } from './use-reorder-skills';
 
-const GROUPED = 'GET /api/proxy/profile/me/skills/grouped';
-const ORDER = 'PUT /api/proxy/profile/me/skills/order';
+const GROUPED = 'GET /api/proxy/cvs/current/skills/grouped';
+const ORDER = 'PUT /api/proxy/cvs/current/skills/order';
 
-const item = (id: number, name: string): ProfileSkillItem => ({
+const item = (id: number, name: string): CVSkillItem => ({
   id,
   skill_id: 500 + id,
   name
 });
 
-const initial: ProfileSkillsGrouped = {
+const initial: CVSkillsGrouped = {
   total: 3,
   groups: [{ category: categoryRef(2), skills: [item(1, 'Zig'), item(2, 'Elixir'), item(3, 'Go')] }]
 };
 
-const saved: ProfileSkillsGrouped = {
+const saved: CVSkillsGrouped = {
   total: 3,
   groups: [{ category: categoryRef(2), skills: [item(3, 'Go'), item(1, 'Zig'), item(2, 'Elixir')] }]
 };
@@ -53,8 +53,8 @@ describe('useReorderSkills', () => {
         current = saved;
         return json(saved);
       },
-      'GET /api/proxy/profile/me': () => json({}),
-      'GET /api/proxy/profile/me/languages': () => json([])
+      'GET /api/proxy/cvs/current': () => json({}),
+      'GET /api/proxy/cvs/current/languages': () => json([])
     });
     renderWithQuery(<Harness />);
     await screen.findByText('Zig');

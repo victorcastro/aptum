@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 
-import { CvAddressGuard } from '@/features/profiles/components/cv-address-guard';
-import { parseCvId } from '@/lib/profile/paths';
+import { CvAddressGuard } from '@/features/cvs/components/cv-address-guard';
+import { parseCvId } from '@/lib/cvs/paths';
 
 export default async function CvLayout({
   children,

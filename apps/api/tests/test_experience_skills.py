@@ -1,16 +1,16 @@
 from types import SimpleNamespace
 
 import pytest
-from factories import FakeSession, base_profile
+from factories import FakeSession, base_cv
 from pydantic import ValidationError
 
 from aptum_api.core.exceptions import NotFoundError
-from aptum_api.modules.profile.schemas import (
+from aptum_api.modules.cvs.schemas import (
     ExperienceCreate,
     ExperienceRead,
     ExperienceUpdate,
 )
-from aptum_api.modules.profile.service import ProfileService
+from aptum_api.modules.cvs.service import CVService
 
 CATALOG = {1: "Python", 2: "FastAPI", 3: "Docker"}
 
@@ -20,10 +20,10 @@ class _FakeRepo:
         self.added: dict = {}
         self.updated: dict = {}
 
-    def find_selected(self, user_id, profile_id):
+    def find_selected(self, user_id, cv_id):
         return SimpleNamespace(id=1)
 
-    def add_experience(self, profile, functions, skills, **fields):
+    def add_experience(self, cv, functions, skills, **fields):
         self.added = {"functions": functions, "skills": skills, **fields}
         return self.added
 
@@ -31,16 +31,16 @@ class _FakeRepo:
         self.updated = {"functions": functions, "skills": skills, **fields}
         return self.updated
 
-    def get_row(self, model, profile, row_id):
+    def get_row(self, model, cv, row_id):
         return SimpleNamespace(
             start_date="2020-01", end_date=None, employer_id=1, client_id=None
         )
 
 
-def _service() -> ProfileService:
-    service = ProfileService.__new__(ProfileService)
+def _service() -> CVService:
+    service = CVService.__new__(CVService)
     service.db = FakeSession()
-    service.profile_id = None
+    service.cv_id = None
     service.repository = _FakeRepo()
     service.companies = SimpleNamespace(get=lambda company_id: SimpleNamespace(id=company_id))
     service.skills = SimpleNamespace(
@@ -87,7 +87,7 @@ def test_update_rejects_null_skill_ids():
 
 
 def test_read_lists_the_skills_of_the_experience():
-    experience = next(exp for exp in base_profile().experiences if exp.skills)
+    experience = next(exp for exp in base_cv().experiences if exp.skills)
     for index, row in enumerate([*experience.functions, *experience.skills, experience, experience.employer], start=1):
         row.id = index
     read = ExperienceRead.model_validate(experience)

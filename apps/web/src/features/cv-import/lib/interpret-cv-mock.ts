@@ -1,4 +1,4 @@
-import type { ProfileRead } from '@/lib/api/generated/models';
+import type { CVRead } from '@/lib/api/generated/models';
 import type { CvDraft } from './cv-draft';
 
 export const READING_MS = 2000;
@@ -20,7 +20,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 
 export async function interpretCvMock(
   _file: File,
-  profile: ProfileRead,
+  cv: CVRead,
   signal: AbortSignal
 ): Promise<CvDraft> {
   await wait(READING_MS, signal);
@@ -28,18 +28,18 @@ export async function interpretCvMock(
     items: [
       {
         id: 'headline',
-        section: 'profile',
+        section: 'header',
         title: 'Headline',
         detail: 'Commercial Analyst',
-        replaces: profile.headline || undefined
+        replaces: cv.headline || undefined
       },
       {
         id: 'summary',
-        section: 'profile',
+        section: 'header',
         title: 'About',
         detail:
           'Commercial analyst with six years of experience in retail. Turns sales data into clear decisions for stores and suppliers.',
-        replaces: profile.summary || undefined
+        replaces: cv.summary || undefined
       },
       {
         id: 'analyst',

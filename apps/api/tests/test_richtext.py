@@ -4,7 +4,7 @@ from io import BytesIO
 import pytest
 from conftest import pdf_text
 from docx import Document
-from factories import base_profile, experience
+from factories import base_cv, experience
 from pypdf import PdfReader
 
 from aptum_api.common.richtext import (
@@ -15,15 +15,15 @@ from aptum_api.common.richtext import (
     to_plain,
     to_reportlab,
 )
-from aptum_api.modules.cv.ats import rules
-from aptum_api.modules.cv.ats.builder import build_ats_document
-from aptum_api.modules.cv.ats.fidelity import enforce_fidelity, profile_facts
-from aptum_api.modules.cv.ats.pipeline import generate_ats_cv
-from aptum_api.modules.cv.ats.years import years_of_experience
-from aptum_api.modules.cv.document import build_cv_data
-from aptum_api.modules.cv.docx_render import render_cv_docx
-from aptum_api.modules.cv.templates.modern import ModernTemplate
-from aptum_api.modules.profile.schemas import ExperienceCreate, ExperienceUpdate
+from aptum_api.modules.cv_export.ats import rules
+from aptum_api.modules.cv_export.ats.builder import build_ats_document
+from aptum_api.modules.cv_export.ats.fidelity import cv_facts, enforce_fidelity
+from aptum_api.modules.cv_export.ats.pipeline import generate_ats_cv
+from aptum_api.modules.cv_export.ats.years import years_of_experience
+from aptum_api.modules.cv_export.document import build_cv_data
+from aptum_api.modules.cv_export.docx_render import render_cv_docx
+from aptum_api.modules.cv_export.templates.modern import ModernTemplate
+from aptum_api.modules.cvs.schemas import ExperienceCreate, ExperienceUpdate
 
 TODAY = date(2026, 10, 1)
 BULLET = "Cut **p95 latency** by *40%* with ***Redis*** caching."
@@ -98,12 +98,12 @@ def test_bullets_are_single_line_and_keep_markers():
     assert ExperienceUpdate(functions=["a\r\nb"]).functions == ["a b"]
 
 
-def _profile():
-    profile = base_profile(summary="Engineer with **backend** focus.\nBuilds *LLM* features.")
-    profile.experiences[0].description = "Payments **platform**."
-    profile.experiences[0].functions[0].description = BULLET
-    profile.projects[0].description = "Open **CLI** for *cloud* costs."
-    return profile
+def _cv():
+    cv = base_cv(summary="Engineer with **backend** focus.\nBuilds *LLM* features.")
+    cv.experiences[0].description = "Payments **platform**."
+    cv.experiences[0].functions[0].description = BULLET
+    cv.projects[0].description = "Open **CLI** for *cloud* costs."
+    return cv
 
 
 def _fonts(pdf: bytes) -> set[str]:
@@ -117,13 +117,13 @@ def _fonts(pdf: bytes) -> set[str]:
 @pytest.mark.parametrize(
     "render",
     [
-        lambda profile: generate_ats_cv(profile, today=TODAY).pdf,
-        lambda profile: ModernTemplate().render(build_cv_data(profile)),
+        lambda cv: generate_ats_cv(cv, today=TODAY).pdf,
+        lambda cv: ModernTemplate().render(build_cv_data(cv)),
     ],
     ids=["basic", "modern"],
 )
 def test_pdf_prints_formatting_not_markers(render):
-    pdf = render(_profile())
+    pdf = render(_cv())
     text = " ".join(pdf_text(pdf).split())
     assert "*" not in text
     assert BULLET_PLAIN in text
@@ -132,7 +132,7 @@ def test_pdf_prints_formatting_not_markers(render):
 
 
 def test_docx_bullet_runs_carry_bold_and_italic():
-    document = Document(BytesIO(render_cv_docx(build_cv_data(_profile()))))
+    document = Document(BytesIO(render_cv_docx(build_cv_data(_cv()))))
     bullet = next(p for p in document.paragraphs if p.text == BULLET_PLAIN)
     styled = {(run.text, bool(run.bold), bool(run.italic)) for run in bullet.runs}
     assert {("p95 latency", True, False), ("40%", False, True), ("Redis", True, True)} <= styled
@@ -142,18 +142,18 @@ def test_docx_bullet_runs_carry_bold_and_italic():
 
 
 def test_ats_text_blocks_have_no_markers():
-    document = build_ats_document(_profile())
+    document = build_ats_document(_cv())
     assert "*" not in document.plain_text()
     assert BULLET_PLAIN in document.plain_text()
 
 
 def test_duplicate_detection_ignores_markers():
-    profile = base_profile()
-    profile.experiences = [
+    cv = base_cv()
+    cv.experiences = [
         experience("Engineer", "Acme", date(2024, 1, 1), None, ["Built the **billing API** for 5 countries."]),
         experience("Engineer", "Globex", date(2022, 1, 1), date(2023, 12, 1), ["Built the billing API for 5 countries."]),
     ]
-    document = build_ats_document(profile)
+    document = build_ats_document(cv)
     warnings = []
     rules.remove_duplicates(document, warnings)
     assert [w.code for w in warnings] == ["duplicate_removed"]
@@ -161,9 +161,9 @@ def test_duplicate_detection_ignores_markers():
 
 
 def test_fidelity_repair_leaves_no_dangling_markers():
-    profile = base_profile()
-    years = years_of_experience(profile.experiences, TODAY)
-    document = build_ats_document(profile)
+    cv = base_cv()
+    years = years_of_experience(cv.experiences, TODAY)
+    document = build_ats_document(cv)
     document.summary = "Engineer with **backend focus. Served 987 banks.** Builds tools."
-    enforce_fidelity(document, profile, profile_facts(profile, years), [])
+    enforce_fidelity(document, cv, cv_facts(cv, years), [])
     assert document.summary == "Engineer with **backend focus.** Builds tools."

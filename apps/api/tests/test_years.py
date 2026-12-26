@@ -1,9 +1,8 @@
 from datetime import date
 
-from factories import base_profile, experience
+from factories import base_cv, experience
 
-from aptum_api.modules.cv.ats.years import (
-    locked_facts_prompt,
+from aptum_api.modules.cv_export.ats.years import (
     merged_months,
     years_of_experience,
 )
@@ -30,11 +29,11 @@ def test_nested_and_adjacent_periods():
     assert merged_months(periods) == 36 + 6 + 1
 
 
-def test_profile_total_and_per_area_with_current_role():
-    profile = base_profile()
-    for exp, area in zip(profile.experiences, ["ai", "backend", "frontend_mobile", None], strict=True):
+def test_cv_total_and_per_area_with_current_role():
+    cv = base_cv()
+    for exp, area in zip(cv.experiences, ["ai", "backend", "frontend_mobile", None], strict=True):
         exp.area = area
-    years = years_of_experience(profile.experiences, TODAY)
+    years = years_of_experience(cv.experiences, TODAY)
     assert years.total_months == 177 and years.total == 14
     assert years.by_area == {"backend": 3, "frontend_mobile": 3, "ai": 3}
 
@@ -50,12 +49,3 @@ def test_inactive_experiences_are_ignored():
     active = experience("Dev", "A", date(2020, 1, 1), date(2021, 12, 1), [])
     hidden = experience("Dev", "B", date(2010, 1, 1), date(2019, 12, 1), [], is_active=False)
     assert years_of_experience([active, hidden], TODAY).total == 2
-
-
-def test_locked_facts_prompt_carries_computed_numbers():
-    profile = base_profile()
-    profile.experiences[0].area = "ai"
-    prompt = locked_facts_prompt(years_of_experience(profile.experiences, TODAY))
-    assert "Total professional experience: 14 years" in prompt
-    assert "ai experience: 3 years" in prompt
-    assert "Never state a number of years" in prompt

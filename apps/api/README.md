@@ -1,6 +1,6 @@
 # Aptum API
 
-Backend for Aptum: CV data, ATS-friendly export and job matching.
+Backend for Aptum: CV data and ATS-friendly export.
 
 **Stack:** Python 3.12, uv, FastAPI, SQLAlchemy 2.0, Alembic, Postgres with pgvector.
 
@@ -25,9 +25,29 @@ uv run python -m aptum_api.db.seed_demo
 
 ```bash
 uv run ruff check aptum_api tests                       # lint
+uv run lint-imports                                     # dependency rules between modules
 uv run pytest                                           # tests
 uv run alembic check                                    # models match migrations
 ```
+
+## Modules
+
+Each folder of `aptum_api/modules` is one area. `aptum_api/ai` is the client of the AI providers.
+
+| Module | Purpose |
+| --- | --- |
+| `cvs` | The user's CVs and everything in them. `X-Aptum-CV` names the CV that `/cvs/current` uses; without it, it is the default one. |
+| `cv_export` | Renders a CV as PDF, Word or Markdown, with the ATS report. |
+| `backup` | Saves CVs to a file and restores them. |
+| `ai_settings` | Each user's AI provider, model and encrypted key. |
+
+`uv run lint-imports` checks these rules, also through indirect imports. The contracts are in `pyproject.toml`.
+
+- `common` and `ai` import nothing from `modules`.
+- `cvs` never imports `cv_export`, `backup`, `setup`, `ai_settings` or `ai`.
+- `cv_export` never imports `backup`, `setup` or `ai_settings`.
+
+The backup file keeps its own format: its `profiles` key is the list of CVs, so files saved with older versions still restore.
 
 ## Version and migrations
 

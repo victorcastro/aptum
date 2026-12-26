@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 
-import { bindProfile } from '@/lib/profile/profile-binding';
-import { cvId, profileFixture } from '@/test/fixtures';
+import { bindCv } from '@/lib/cvs/cv-binding';
+import { cvId, cvFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { useAccountName } from './use-account-name';
 
@@ -14,12 +14,12 @@ function Name() {
 
 function stub(defaultId: number) {
   return stubFetch({
-    'GET /api/proxy/profiles': () =>
+    'GET /api/proxy/cvs': () =>
       json([1, 2, 3].map((id) => ({ id, name: `P${id}`, is_default: id === defaultId }))),
-    'GET /api/proxy/profile/me': (init) => {
-      const id = new Headers(init?.headers).get('X-Aptum-Profile') ?? '';
+    'GET /api/proxy/cvs/current': (init) => {
+      const id = new Headers(init?.headers).get('X-Aptum-CV') ?? '';
       return json({
-        ...profileFixture,
+        ...cvFixture,
         id: Number(id),
         is_default: Number(id) === defaultId,
         first_name: NAMES[id],
@@ -30,16 +30,16 @@ function stub(defaultId: number) {
 }
 
 beforeEach(() => {
-  bindProfile(cvId(2));
+  bindCv(cvId(2));
 });
 
-it('uses the open profile when it is the default', async () => {
+it('uses the open CV when it is the default', async () => {
   stub(2);
   renderWithQuery(<Name />);
   expect(await screen.findByText('name: Open')).toBeTruthy();
 });
 
-it('reads the name of the default profile, not the open one', async () => {
+it('reads the name of the default CV, not the open one', async () => {
   stub(3);
   renderWithQuery(<Name />);
   expect(await screen.findByText('name: Default')).toBeTruthy();

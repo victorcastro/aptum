@@ -1,0 +1,210 @@
+{
+  "format": "aptum-backup",
+  "format_version": 1,
+  "exported_at": "2026-12-26T15:00:00Z",
+  "api_version": "0.5.0",
+  "profiles": [
+    {
+      "first_name": "Alex",
+      "last_name": "Rivera",
+      "headline": "Senior Backend Engineer",
+      "summary": "Backend engineer with 8 years of experience building APIs and data platforms for banking and e-commerce. Focused on clean architecture, observability and mentoring.\n\nComfortable owning a service end to end, from the data model and the API contract to deployment, monitoring and on-call.",
+      "phone": "+51 900 000 000",
+      "contact_email": "alex.rivera@example.com",
+      "based_in": "PE",
+      "timezone_label": "PET",
+      "preferred_template": "modern",
+      "links": [
+        {
+          "kind": "linkedin",
+          "label": "LinkedIn",
+          "url": "https://linkedin.com/in/alex-rivera-demo",
+          "visible": true
+        },
+        {
+          "kind": "portfolio",
+          "label": "Portfolio",
+          "url": "https://alex-rivera.example.com",
+          "visible": true
+        }
+      ],
+      "work_authorization": "authorized",
+      "work_authorization_country": "PE",
+      "available_immediately": false,
+      "work_preferences": [
+        "remote",
+        "hybrid"
+      ],
+      "name": "Developer",
+      "is_default": true,
+      "experiences": [
+        {
+          "position": "Senior Backend Engineer",
+          "employer": {
+            "name": "Example Consulting",
+            "industry": "Information Technology and Services",
+            "city": null,
+            "country_code": null,
+            "website": null,
+            "is_consultancy": false
+          },
+          "client": {
+            "name": "Example Bank",
+            "industry": "Banking",
+            "city": null,
+            "country_code": null,
+            "website": null,
+            "is_consultancy": false
+          },
+          "employment_type": "full_time",
+          "work_mode": "hybrid",
+          "location_city": "Lima",
+          "location_country_code": "PE",
+          "start_date": "2022-03",
+          "end_date": null,
+          "is_active": true,
+          "description": "Payments platform for a Peruvian retail bank.",
+          "area": "backend",
+          "functions": [
+            "Designed FastAPI services that handle 2 million transactions a day.",
+            "Cut p95 latency by 40% with query tuning and caching.",
+            "Mentored 4 engineers and led the design reviews of the team."
+          ],
+          "skills": [
+            "Python",
+            "FastAPI",
+            "PostgreSQL",
+            "Docker"
+          ]
+        },
+        {
+          "position": "Backend Developer",
+          "employer": {
+            "name": "Example Shop",
+            "industry": "Retail",
+            "city": null,
+            "country_code": null,
+            "website": null,
+            "is_consultancy": false
+          },
+          "client": null,
+          "employment_type": "full_time",
+          "work_mode": "remote",
+          "location_city": "Lima",
+          "location_country_code": "PE",
+          "start_date": "2018-06",
+          "end_date": "2022-02",
+          "is_active": false,
+          "description": "Orders and delivery tracking for an online store.",
+          "area": "backend",
+          "functions": [
+            "Built the order tracking API used in 5 countries.",
+            "Moved 12 services to AWS with Docker and automated deployments.",
+            "Added Redis caching that halved the load of the database."
+          ],
+          "skills": [
+            "Python",
+            "Docker",
+            "AWS",
+            "Redis"
+          ]
+        }
+      ],
+      "educations": [
+        {
+          "institution": "Example University",
+          "degree": "Bachelor of Engineering",
+          "field_of_study": "Systems Engineering",
+          "location_city": "Lima",
+          "location_country_code": "PE",
+          "start_year": 2013,
+          "end_year": 2018,
+          "is_active": true
+        }
+      ],
+      "skill_groups": [
+        {
+          "name": "Backend",
+          "skills": [
+            "Python",
+            "FastAPI",
+            "PostgreSQL",
+            "Redis"
+          ]
+        },
+        {
+          "name": "Cloud & DevOps",
+          "skills": [
+            "AWS",
+            "Docker"
+          ]
+        },
+        {
+          "name": "Empty",
+          "skills": []
+        }
+      ],
+      "other_skills": [],
+      "languages": [
+        {
+          "language_code": "es",
+          "proficiency": "Native",
+          "is_active": true
+        },
+        {
+          "language_code": "en",
+          "proficiency": "C1",
+          "is_active": true
+        }
+      ],
+      "certifications": [
+        {
+          "name": "Example Cloud Developer",
+          "issuing_organization": "Example Institute",
+          "issue_date": "2023-05",
+          "expiration_date": null,
+          "credential_id": null,
+          "credential_url": null,
+          "show_credential_url": false,
+          "is_active": true
+        }
+      ],
+      "projects": [
+        {
+          "name": "Payments Client",
+          "description": "Open-source client for Peruvian digital wallets, with retries and webhooks.",
+          "url": "https://example.com/payments-client",
+          "show_url": true,
+          "start_date": "2023-06",
+          "end_date": null,
+          "is_active": true
+        }
+      ]
+    },
+    {
+      "first_name": "Ada",
+      "last_name": null,
+      "headline": "iOS Engineer",
+      "summary": null,
+      "phone": null,
+      "contact_email": null,
+      "based_in": null,
+      "timezone_label": null,
+      "preferred_template": null,
+      "links": [],
+      "work_authorization": null,
+      "work_authorization_country": null,
+      "available_immediately": false,
+      "work_preferences": [],
+      "name": "Mobile",
+      "is_default": false,
+      "experiences": [],
+      "educations": [],
+      "skill_groups": [],
+      "other_skills": [],
+      "languages": [],
+      "certifications": [],
+      "projects": []
+    }
+  ]
+}

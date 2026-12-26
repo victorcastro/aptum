@@ -1,5 +1,5 @@
 'use client';
-import { PROFILES_PATH, accountNavItems, cvNavItem, preferenceNavItems } from '@/config/nav-config';
+import { CVS_PATH, accountNavItems, cvNavItem, preferenceNavItems } from '@/config/nav-config';
 import {
   KBarAnimator,
   KBarPortal,
@@ -9,9 +9,9 @@ import {
   useRegisterActions
 } from 'kbar';
 import { useAdminNavItems } from '@/features/admin/hooks/use-admin-nav';
-import { isEmptyCv } from '@/features/cv-profile/lib/empty-cv';
-import { useProfiles } from '@/features/profiles/hooks/use-profiles';
-import { cvExportPath } from '@/lib/profile/paths';
+import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
+import { useCvs } from '@/features/cvs/hooks/use-cvs';
+import { cvExportPath } from '@/lib/cvs/paths';
 import { Kbd } from '@/components/ui/kbd';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
@@ -78,9 +78,9 @@ function useAdminActions() {
   useRegisterActions(actions, [items.map((item) => item.url).join()]);
 }
 
-function useProfileActions() {
+function useCvActions() {
   const router = useRouter();
-  const { visible, current } = useProfiles();
+  const { visible, current } = useCvs();
   const exportId = current && !isEmptyCv(current) ? current.id : undefined;
   const exportAction = exportId && {
     id: 'exportCvAction',
@@ -92,12 +92,12 @@ function useProfileActions() {
     perform: () => router.push(cvExportPath(exportId))
   };
   const manageAction = visible && {
-    id: 'profilesAction',
+    id: 'manageCvsAction',
     name: 'Manage CVs',
     keywords: 'cvs resumes switch manage',
     section: 'Navigation',
     subtitle: 'Go to My CVs',
-    perform: () => router.push(PROFILES_PATH)
+    perform: () => router.push(CVS_PATH)
   };
   useRegisterActions(
     [exportAction, manageAction].filter((action) => !!action),
@@ -108,7 +108,7 @@ function useProfileActions() {
 const KBarComponent = ({ children }: { children: React.ReactNode }) => {
   useThemeSwitching();
   useAdminActions();
-  useProfileActions();
+  useCvActions();
 
   return (
     <>

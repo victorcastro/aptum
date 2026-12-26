@@ -14,7 +14,7 @@ const operationName = (operation: { summary?: string; operationId?: string }) =>
 };
 
 const operations = {
-  list_languages_profile_me_languages_get: { operationName: () => 'listMyLanguages' },
+  list_languages_cvs_current_languages_get: { operationName: () => 'listMyLanguages' },
   update_skill_skills__skill_id__patch: { operationName: () => 'updateCatalogSkill' }
 };
 

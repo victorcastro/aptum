@@ -5,7 +5,7 @@ import {
   leaveForPasswordChange,
   leaveForSetup,
   leaveForUnavailable
-} from '@/features/auth/lib/session-client';
+} from '@/lib/auth/session-client';
 import { json, stubFetch } from '@/test/utils';
 import { ApiError, INACTIVE_USER_MESSAGE, apiFetch } from './fetcher';
 
@@ -13,9 +13,9 @@ describe('apiFetch', () => {
   beforeEach(() => vi.mocked(endSession).mockClear());
 
   it('signs a deactivated user out with a clear message', async () => {
-    stubFetch({ 'GET /api/proxy/profile/me': () => json({ detail: 'Inactive user' }, 403) });
+    stubFetch({ 'GET /api/proxy/cvs/current': () => json({ detail: 'Inactive user' }, 403) });
 
-    const request = apiFetch('/profile/me');
+    const request = apiFetch('/cvs/current');
 
     await expect(request).rejects.toEqual(
       expect.objectContaining({ status: 403, message: INACTIVE_USER_MESSAGE })

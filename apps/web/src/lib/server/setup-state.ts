@@ -1,5 +1,7 @@
-import { setupStatusSchema, type SetupStatus } from '@/features/setup/schemas/setup';
+import type * as z from 'zod';
+
 import { DATABASE_UNAVAILABLE_DETAIL, detailOf } from '@/lib/api/details';
+import { SetupStatusResponse } from '@/lib/api/generated/zod/setup/setup.zod';
 import { apiUrl } from './runtime-config';
 
 const STATUS_TIMEOUT_MS = 5_000;
@@ -12,6 +14,8 @@ let installedUntil = 0;
 export function resetSetupStateCache(): void {
   installedUntil = 0;
 }
+
+type SetupStatus = z.infer<typeof SetupStatusResponse>;
 
 export type SetupStatusResult =
   | { kind: 'ready'; status: SetupStatus }
@@ -33,7 +37,7 @@ export async function readSetupStatus(): Promise<SetupStatusResult> {
       console.error('[setup] the API cannot reach its database');
       return unavailable('database');
     }
-    const parsed = setupStatusSchema.safeParse(body);
+    const parsed = SetupStatusResponse.safeParse(body);
     if (!response.ok || !parsed.success) {
       console.error(`[setup] /setup/status answered ${response.status} with an unexpected body`);
       return unavailable('api');

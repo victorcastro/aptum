@@ -8,7 +8,7 @@ import { LoadingButton } from '@/components/ui/loading-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useReadCurrentUser } from '@/lib/api/generated/endpoints/users/users';
 import { safeNextPath } from '@/lib/auth/constants';
-import { endSession } from '../lib/session-client';
+import { endSession } from '@/lib/auth/session-client';
 import { ChangePasswordForm } from './change-password-form';
 
 export function ForcedPasswordChange() {

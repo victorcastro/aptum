@@ -42,7 +42,7 @@ export const reportFixture: ATSReport = {
     offer_keywords: ['Python', 'Kubernetes', 'Go', 'Terraform'],
     present_in_cv: ['Python', 'Go'],
     missing: ['Kubernetes', 'Terraform'],
-    supported_by_profile: ['Terraform'],
+    supported_by_saved_cv: ['Terraform'],
     coverage: 0.5,
     suggestions: ['Terraform is in your skills: move it up so it gets printed.']
   }

@@ -6,12 +6,12 @@ import { Icons } from '@/components/icons';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useProfiles } from '@/features/profiles/hooks/use-profiles';
+import { useCvs } from '@/features/cvs/hooks/use-cvs';
 import { DownloadBackupDialog } from './download-backup-dialog';
 import { RestoreBackupDialog } from './restore-backup-dialog';
 
 export function BackupCard() {
-  const { userQuery, list, profiles, currentQuery, current, canCreate, isPending } = useProfiles();
+  const { userQuery, list, cvs, currentQuery, current, canCreate, isPending } = useCvs();
   const [dialog, setDialog] = useState<'download' | 'restore' | null>(null);
   const failed = [userQuery, list, currentQuery].find((query) => query.isError && !query.data);
   const isReady = !isPending && !failed;
@@ -40,12 +40,10 @@ export function BackupCard() {
           </div>
         )}
       </CardContent>
-      {dialog === 'download' && (
-        <DownloadBackupDialog profiles={profiles} onClose={() => setDialog(null)} />
-      )}
+      {dialog === 'download' && <DownloadBackupDialog cvs={cvs} onClose={() => setDialog(null)} />}
       {dialog === 'restore' && current && (
         <RestoreBackupDialog
-          profiles={profiles}
+          cvs={cvs}
           currentId={current.id}
           canAdd={canCreate}
           onClose={() => setDialog(null)}

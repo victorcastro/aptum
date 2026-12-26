@@ -74,7 +74,7 @@ def test_first_run_creates_everything(store):
     assert set(store.permissions) == ALL
     assert {name: r.is_system for name, r in store.roles.items()} == {"user": True, "moderator": True, "admin": True}
     assert store.roles["admin"].permission_codes == ALL
-    assert store.roles["user"].permission_codes == {"profile:manage_multiple"}
+    assert store.roles["user"].permission_codes == {"cv:manage_multiple"}
     assert "role:read" in store.roles["moderator"].permission_codes
     assert {entry.action for entry in store.audit} == {"role.create"}
     assert all(entry.actor_user_id is None and entry.changes["via"] == "sync" for entry in store.audit)
@@ -110,7 +110,7 @@ def test_new_privileged_permission_goes_to_admin_only_and_edited_roles_are_kept(
 
 def test_new_default_permission_is_granted_once_to_every_role(store):
     sync(store.session)
-    code = "profile:manage_multiple"
+    code = "cv:manage_multiple"
     store.roles["editor"] = role("editor", {"skill:update_any"}, is_system=False)
     store.permissions.pop(code)
     for r in store.roles.values():

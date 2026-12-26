@@ -29,13 +29,13 @@ import { CompanyEditDialog } from '@/features/companies/components/company-edit-
 import { useInvalidateCompanies } from '@/features/companies/hooks/use-invalidate-companies';
 import { canEditCompany } from '@/features/companies/lib/company';
 import { useCountryName } from '@/features/countries/hooks/use-countries';
-import { locationLabel } from '@/features/profile/lib/profile';
 import { errorMessage } from '@/lib/api/errors';
 import {
   deleteCompany,
   useSearchCompanies
 } from '@/lib/api/generated/endpoints/companies/companies';
 import type { CompanyRead } from '@/lib/api/generated/models';
+import { locationLabel } from '@/lib/format';
 import { CatalogResults } from './catalog-search';
 import { CompanyMergeDialog } from './company-merge-dialog';
 

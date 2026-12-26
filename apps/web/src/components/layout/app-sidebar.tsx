@@ -31,8 +31,8 @@ import {
   useUnsavedChangesWarning,
   withWarning
 } from '@/features/auth/hooks/use-unsaved-changes-warning';
-import { endSession } from '@/features/auth/lib/session-client';
-import { ProfileNavGroup } from '@/features/profiles/components/profile-nav-group';
+import { endSession } from '@/lib/auth/session-client';
+import { CvNavGroup } from '@/features/cvs/components/cv-nav-group';
 import { CheckUpdatesItem } from '@/features/updates/components/check-updates-item';
 import { UpdateNotice } from '@/features/updates/components/update-notice';
 import { useCheckForUpdates } from '@/features/updates/hooks/use-check-for-updates';
@@ -123,7 +123,7 @@ export default function AppSidebar({ installationName }: { installationName: str
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent className='overflow-x-hidden'>
-        <ProfileNavGroup />
+        <CvNavGroup />
         <NavGroupMenu
           group={{ label: 'Preferences', items: preferenceNavItems }}
           pathname={pathname}

@@ -1,9 +1,5 @@
-import type {
-  BackupProfilePreview,
-  ProfileSummary,
-  RestoreChoice
-} from '@/lib/api/generated/models';
-import { MAX_PROFILES } from '@/lib/profile/constants';
+import type { BackupCVPreview, CVSummary, RestoreChoice } from '@/lib/api/generated/models';
+import { MAX_CVS } from '@/lib/cvs/constants';
 
 export type Target = string;
 
@@ -16,34 +12,31 @@ export interface Choice {
   name: string;
 }
 
-export function suggestedChoice(preview: BackupProfilePreview): Choice {
+export function suggestedChoice(preview: BackupCVPreview): Choice {
   const target =
-    preview.suggested_action === 'replace' && preview.suggested_profile_id !== null
-      ? preview.suggested_profile_id
+    preview.suggested_action === 'replace' && preview.suggested_cv_id !== null
+      ? preview.suggested_cv_id
       : preview.suggested_action === 'add'
         ? 'add'
         : 'skip';
   return { target, name: preview.suggested_name };
 }
 
-export function retarget(preview: BackupProfilePreview, target: Target): Choice {
+export function retarget(preview: BackupCVPreview, target: Target): Choice {
   return { target, name: replacesCv(target) ? preview.name : preview.suggested_name };
 }
 
-export function finalCount(choices: Choice[], profiles: ProfileSummary[]): number {
-  return profiles.length + choices.filter((choice) => choice.target === 'add').length;
+export function finalCount(choices: Choice[], cvs: CVSummary[]): number {
+  return cvs.length + choices.filter((choice) => choice.target === 'add').length;
 }
 
 function comparable(name: string): string {
   return name.normalize('NFKD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-export function choiceErrors(
-  choices: Choice[],
-  profiles: ProfileSummary[]
-): Array<string | undefined> {
+export function choiceErrors(choices: Choice[], cvs: CVSummary[]): Array<string | undefined> {
   const targets = choices.map((choice) => choice.target);
-  const kept = profiles.filter((profile) => !targets.includes(profile.id));
+  const kept = cvs.filter((cv) => !targets.includes(cv.id));
   return choices.map((choice, index) => {
     if (choice.target === 'skip') return undefined;
     if (replacesCv(choice.target) && targets.indexOf(choice.target) !== index) {
@@ -52,7 +45,7 @@ export function choiceErrors(
     const name = comparable(choice.name);
     if (!name) return 'Enter a name';
     const repeated =
-      kept.some((profile) => comparable(profile.name) === name) ||
+      kept.some((cv) => comparable(cv.name) === name) ||
       choices.some(
         (other, position) =>
           position < index && other.target !== 'skip' && comparable(other.name) === name
@@ -61,14 +54,14 @@ export function choiceErrors(
   });
 }
 
-export function isOverLimit(choices: Choice[], profiles: ProfileSummary[]): boolean {
-  return finalCount(choices, profiles) > MAX_PROFILES;
+export function isOverLimit(choices: Choice[], cvs: CVSummary[]): boolean {
+  return finalCount(choices, cvs) > MAX_CVS;
 }
 
 export function toRestoreChoices(choices: Choice[]): RestoreChoice[] {
   return choices.flatMap(({ target, name }, index): RestoreChoice[] => {
     if (target === 'skip') return [];
     if (target === 'add') return [{ index, action: 'add', name: name.trim() }];
-    return [{ index, action: 'replace', name: name.trim(), replace_profile_id: target }];
+    return [{ index, action: 'replace', name: name.trim(), replace_cv_id: target }];
   });
 }

@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { cvExportPath, cvPath } from '@/lib/profile/paths';
-import { cvId, profileFixture, userFixture } from '@/test/fixtures';
+import { cvExportPath, cvPath } from '@/lib/cvs/paths';
+import { cvId, cvFixture, userFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { Breadcrumbs } from './breadcrumbs';
 
@@ -21,9 +21,9 @@ function setup(pathname: string, cvs = 2) {
   page.pathname = pathname;
   stubFetch({
     'GET /api/proxy/users/me': () => json(userFixture),
-    'GET /api/proxy/profiles': () =>
+    'GET /api/proxy/cvs': () =>
       json([backend, { ...backend, id: cvId(2), name: 'Data', is_default: false }].slice(0, cvs)),
-    'GET /api/proxy/profile/me': () => json({ ...profileFixture, name: 'Backend' })
+    'GET /api/proxy/cvs/current': () => json({ ...cvFixture, name: 'Backend' })
   });
   renderWithQuery(<Breadcrumbs />);
 }

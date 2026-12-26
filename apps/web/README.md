@@ -27,8 +27,9 @@ The server reads them at runtime, so one build works with any values.
 
 | Script | What it does |
 | --- | --- |
-| `npm run verify` | API client, lint, typecheck, tests and build. Run it before pushing. |
+| `npm run verify` | API client, lint, module boundaries, typecheck, tests and build. Run it before pushing. |
 | `npm run lint` | oxlint; warnings fail. |
+| `npm run lint:boundaries` | dependency-cruiser; checks which folders import which. |
 | `npm run typecheck` | TypeScript, without output files. |
 | `npm test` | Vitest, once. `npm run test:watch` watches. |
 | `npm run format` | oxfmt. |
@@ -57,7 +58,7 @@ CI and the Docker image generate their own. If a change in the API breaks the we
 
 ## CV addresses
 
-A CV lives at `/dashboard/cv/<id>` and its export page at `/dashboard/cv/<id>/export?format=word`. The ID in the address decides which CV the tab works on, and every request sends it as `X-Aptum-Profile`. `/dashboard/cv` opens the current CV, or the default one.
+A CV lives at `/dashboard/cv/<id>` and its export page at `/dashboard/cv/<id>/export?format=word`. The ID in the address decides which CV the tab works on, and every request to `/cvs/current` and the paths under it sends it as `X-Aptum-CV`. `/dashboard/cv` opens the current CV, or the default one.
 
 ## Project structure
 
@@ -67,9 +68,32 @@ src/
   features/        components, hooks, schemas and lib of each feature
   components/      shared components; ui/ holds shadcn/ui
   lib/api/         fetcher and generated client
+  lib/auth/        session of the tab and addresses of the app
+  lib/cvs/         CV that the tab works on, and its addresses
   lib/server/      runtime configuration and installation state
   proxy.ts         redirects and Content-Security-Policy
 ```
+
+Features about the CV:
+
+| Feature | What it holds |
+| --- | --- |
+| `cvs` | The list of CVs, switching between them, and the hooks and forms of the current CV. |
+| `cv-editor` | The page that shows and edits one CV. |
+| `cv-start` | The first steps of an empty CV. |
+| `cv-import` | Import from a file. Turned off in `src/config/features.ts`. |
+| `cv-export` | The export page. |
+
+## Module boundaries
+
+`npm run lint:boundaries` fails when:
+
+- a feature imports from one in its own layer or in a later one. The layers are in `FEATURE_LAYERS`, in `.dependency-cruiser.mjs`; add each new feature there. Tests may import any feature.
+- a chain of imports leaves a feature and comes back to the same file.
+- code outside `src/app` imports from `src/app`.
+- `src/lib` or `src/components/ui` import a feature.
+
+When two features need the same code, move it to an earlier feature or to `src/lib`.
 
 ## Credits
 

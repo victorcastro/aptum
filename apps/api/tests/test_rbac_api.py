@@ -30,7 +30,7 @@ def client_as():
 
 def test_me_for_a_plain_user(client_as):
     body = client_as(make_user()).get("/users/me").json()
-    assert body == {"id": 1, "email": "u1@example.com", "is_active": True, "role": "user", "permissions": ["profile:manage_multiple"], "must_change_password": False}
+    assert body == {"id": 1, "email": "u1@example.com", "is_active": True, "role": "user", "permissions": ["cv:manage_multiple"], "must_change_password": False}
 
 
 def test_me_accepts_a_reserved_email_domain(client_as):
@@ -46,9 +46,9 @@ def test_me_for_a_moderator_lists_permissions_sorted(client_as):
     assert body["permissions"] == [
         "company:delete",
         "company:update_any",
+        "cv:manage_multiple",
         "degree:manage",
         "industry:manage",
-        "profile:manage_multiple",
         "role:read",
         "skill:update_any",
         "user:list_read",

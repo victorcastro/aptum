@@ -4,7 +4,7 @@ from sqlalchemy import select, union, update
 from sqlalchemy.orm import Session
 
 from aptum_api.modules.companies.models import Company, Industry
-from aptum_api.modules.profile.models import Experience
+from aptum_api.modules.cvs.models import Experience
 
 
 class CompanyRepository:

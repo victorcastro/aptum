@@ -113,8 +113,8 @@ function Chips({
 }
 
 function KeywordCoverage({ coverage }: { coverage: KeywordCoverageOut }) {
-  const inProfile = new Set(coverage.supported_by_profile);
-  const missing = coverage.missing.filter((word) => !inProfile.has(word));
+  const inCv = new Set(coverage.supported_by_saved_cv);
+  const missing = coverage.missing.filter((word) => !inCv.has(word));
 
   return (
     <Card>
@@ -129,7 +129,7 @@ function KeywordCoverage({ coverage }: { coverage: KeywordCoverageOut }) {
         <Chips title='In this CV' words={coverage.present_in_cv} variant='secondary' />
         <Chips
           title='In your saved CV but not in this one'
-          words={coverage.supported_by_profile}
+          words={coverage.supported_by_saved_cv}
           variant='outline'
           description='Mention them in an experience, or move the skill up in your list so it gets printed.'
         />

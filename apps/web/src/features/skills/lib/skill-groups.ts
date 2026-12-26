@@ -1,13 +1,9 @@
-import type {
-  ProfileSkillGroup,
-  ProfileSkillsGrouped,
-  SkillCategoryRead
-} from '@/lib/api/generated/models';
+import type { CVSkillGroup, CVSkillsGrouped, SkillCategoryRead } from '@/lib/api/generated/models';
 
 export function withEmptyCategories(
-  groups: ProfileSkillGroup[],
+  groups: CVSkillGroup[],
   categories: SkillCategoryRead[]
-): ProfileSkillGroup[] {
+): CVSkillGroup[] {
   const byId = new Map(groups.map((group) => [group.category?.id, group]));
   const known = new Set<number | undefined>(categories.map((category) => category.id));
   return [
@@ -19,14 +15,14 @@ export function withEmptyCategories(
   ];
 }
 
-export function ownedSkillIds(grouped: ProfileSkillsGrouped): ReadonlySet<number> {
+export function ownedSkillIds(grouped: CVSkillsGrouped): ReadonlySet<number> {
   return new Set(grouped.groups.flatMap((group) => group.skills.map((item) => item.skill_id)));
 }
 
 export function applySkillOrder(
-  grouped: ProfileSkillsGrouped,
+  grouped: CVSkillsGrouped,
   { categoryId, ids }: { categoryId: number | null; ids: number[] }
-): ProfileSkillsGrouped {
+): CVSkillsGrouped {
   return {
     ...grouped,
     groups: grouped.groups.map((group) => {

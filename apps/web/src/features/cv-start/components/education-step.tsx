@@ -6,9 +6,9 @@ import { useEducationForm } from '@/features/educations/hooks/use-education-form
 import { MAX_YEAR, MIN_YEAR } from '@/features/educations/schemas/education';
 import { GuideStepForm, type GuideStepProps } from './guide-step';
 
-export function EducationStep({ profile, navigation }: GuideStepProps) {
+export function EducationStep({ cv, navigation }: GuideStepProps) {
   const { form, onSubmit } = useEducationForm({
-    education: profile.educations?.[0],
+    education: cv.educations?.[0],
     onDone: navigation.onNext,
     confirm: false
   });

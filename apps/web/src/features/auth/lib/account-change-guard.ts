@@ -29,7 +29,7 @@ function ask(description: string, confirmLabel: string, run: () => void): void {
   emit();
 }
 
-export function guardProfileChange(run: () => void, confirmLabel = 'Continue anyway'): void {
+export function guardCvChange(run: () => void, confirmLabel = 'Continue anyway'): void {
   if (hasUnsavedChanges()) {
     ask('This tab has unsaved changes. They will be lost.', confirmLabel, run);
   } else run();

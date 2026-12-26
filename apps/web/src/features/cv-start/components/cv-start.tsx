@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 import { Icons, type Icon } from '@/components/icons';
 import { features } from '@/config/features';
 import { ImportCvDialog } from '@/features/cv-import/components/import-cv-dialog';
-import type { ProfileRead } from '@/lib/api/generated/models';
+import type { CVRead } from '@/lib/api/generated/models';
 
 function StartOption({
   icon: OptionIcon,
@@ -42,7 +42,7 @@ function StartOption({
   );
 }
 
-export function CvStart({ profile, onManual }: { profile: ProfileRead; onManual: () => void }) {
+export function CvStart({ cv, onManual }: { cv: CVRead; onManual: () => void }) {
   const [importing, setImporting] = useState(false);
 
   return (
@@ -67,7 +67,7 @@ export function CvStart({ profile, onManual }: { profile: ProfileRead; onManual:
           onSelect={onManual}
         />
       </div>
-      {importing && <ImportCvDialog profile={profile} onClose={() => setImporting(false)} />}
+      {importing && <ImportCvDialog cv={cv} onClose={() => setImporting(false)} />}
     </div>
   );
 }

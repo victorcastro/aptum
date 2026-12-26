@@ -2,15 +2,15 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { useInvalidateProfile } from '@/features/profile/hooks/use-profile';
+import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { getSearchCompaniesQueryKey } from '@/lib/api/generated/endpoints/companies/companies';
 
 export function useInvalidateCompanies() {
   const queryClient = useQueryClient();
-  const invalidateProfile = useInvalidateProfile();
+  const invalidateCurrentCv = useInvalidateCurrentCv();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: getSearchCompaniesQueryKey() }),
-      invalidateProfile()
+      invalidateCurrentCv()
     ]);
 }

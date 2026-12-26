@@ -9,8 +9,8 @@ import { Icons } from '@/components/icons';
 import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
-import { useSectionSave } from '@/features/profile/hooks/use-profile';
-import { addLanguage, updateLanguage } from '@/lib/api/generated/endpoints/profile/profile';
+import { useSectionSave } from '@/features/cvs/hooks/use-current-cv';
+import { addLanguage, updateLanguage } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { LanguageRead } from '@/lib/api/generated/models';
 import { languageLevelLabel, useLanguageLevels, useLanguages } from '../hooks/use-language-catalog';
 import {

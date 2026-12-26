@@ -130,9 +130,9 @@ def test_admin_edits_a_system_role_and_the_diff_is_audited(world):
             "removed": [
                 "company:delete",
                 "company:update_any",
+                "cv:manage_multiple",
                 "degree:manage",
                 "industry:manage",
-                "profile:manage_multiple",
                 "role:read",
                 "user:list_read",
             ],

@@ -19,9 +19,9 @@ from aptum_api.modules.users.models import User
 
 P = Permission
 EXPECTED = {
-    UserRole.user: {P.profile_manage_multiple},
+    UserRole.user: {P.cv_manage_multiple},
     UserRole.moderator: {
-        P.profile_manage_multiple,
+        P.cv_manage_multiple,
         P.company_update_any,
         P.company_delete,
         P.skill_update_any,

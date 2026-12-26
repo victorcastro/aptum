@@ -1,7 +1,7 @@
 [project]
 name = "aptum-api"
-version = "0.5.0"
-description = "Aptum backend: CV profiles, ATS-friendly CV generation and job matching, with role-based access control."
+version = "0.6.0"
+description = "Aptum backend: CV data and ATS-friendly CV generation, with role-based access control."
 readme = "README.md"
 authors = [
     { name = "Victor Castro" }
@@ -36,6 +36,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.18",
     "pypdf>=6.19.0",
     "pytest>=9.1.1",
     "ruff>=0.16.10",
@@ -52,6 +53,40 @@ extend-immutable-calls = [
     "fastapi.Form",
     "fastapi.Security",
     "aptum_api.core.permissions.require",
+]
+
+[tool.importlinter]
+root_package = "aptum_api"
+
+[[tool.importlinter.contracts]]
+id = "base"
+name = "common and ai do not depend on the modules"
+type = "forbidden"
+source_modules = ["aptum_api.common", "aptum_api.ai"]
+forbidden_modules = ["aptum_api.modules"]
+
+[[tool.importlinter.contracts]]
+id = "cvs"
+name = "cvs does not depend on what is built on top of it"
+type = "forbidden"
+source_modules = ["aptum_api.modules.cvs"]
+forbidden_modules = [
+    "aptum_api.ai",
+    "aptum_api.modules.ai_settings",
+    "aptum_api.modules.backup",
+    "aptum_api.modules.cv_export",
+    "aptum_api.modules.setup",
+]
+
+[[tool.importlinter.contracts]]
+id = "cv-export"
+name = "cv_export does not depend on backup, setup or ai_settings"
+type = "forbidden"
+source_modules = ["aptum_api.modules.cv_export"]
+forbidden_modules = [
+    "aptum_api.modules.ai_settings",
+    "aptum_api.modules.backup",
+    "aptum_api.modules.setup",
 ]
 
 [tool.pytest.ini_options]

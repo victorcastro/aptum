@@ -86,7 +86,7 @@ def test_login_returns_a_token_that_is_stored_only_as_a_hash(world):
         "email": "u7@example.com",
         "is_active": True,
         "role": "user",
-        "permissions": ["profile:manage_multiple"],
+        "permissions": ["cv:manage_multiple"],
         "must_change_password": False,
     }
     lifetime = datetime.fromisoformat(body["expires_at"]) - datetime.now(UTC)
@@ -262,7 +262,7 @@ def test_a_pending_password_change_closes_everything_else(world):
     headers = bearer(world)
     world.user.must_change_password = True
     assert world.client.get("/users/me", headers=headers).json()["must_change_password"] is True
-    for path in ("/version", "/profiles", "/admin/users"):
+    for path in ("/version", "/cvs", "/admin/users"):
         response = world.client.get(path, headers=headers)
         assert response.status_code == 403 and response.json() == {"detail": "Password change required"}
     assert world.client.post("/auth/logout", headers=headers).status_code == 204
