@@ -2,7 +2,7 @@
   {
     "id": "aptum",
     "name": "Aptum",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "description": "Aptum is a CV builder you host yourself: keep your CVs in one place and export them in formats that applicant tracking systems can read.",
     "logo": "aptum.svg",
     "links": {

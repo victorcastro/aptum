@@ -186,7 +186,15 @@ To go back to the version that made the backup, set `APTUM_VERSION` before the l
 | [`apps/web`](apps/web/README.md) | Next.js web client and installer |
 | `dokploy` | Dokploy template |
 
-Follow the README of each app. To build and test the image:
+With Docker, [uv](https://docs.astral.sh/uv/) and Node.js 22 or newer installed, one command starts everything on macOS or Linux:
+
+```bash
+./scripts/run-develop.sh
+```
+
+It creates a temporary database with demo users and starts the API and the web, which reload when you save. Sign in at `http://localhost:3000` as `admin@aptum.test` with the password `aptum-local-demo`. `Ctrl+C` stops everything and deletes the database.
+
+To run each app separately, follow its README. To build and test the image:
 
 ```bash
 docker build -t victorcastro/aptum:dev .

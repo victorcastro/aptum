@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.1] - 2026-12-26
+
+- **Development:** `scripts/run-develop.sh` starts the API, the web and a temporary database with demo users.
+
 ## [0.5.0] - 2026-12-26
 
 - **System info:** new page for administrators with the versions, hostname, disk space, server and database of the installation. **Copy details** puts them all in one text, ready to send for support.

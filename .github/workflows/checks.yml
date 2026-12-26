@@ -54,7 +54,7 @@ jobs:
       - name: Lint the workflows
         run: '"$RUNNER_TEMP/actionlint" -color'
       - name: Lint the scripts
-        run: shellcheck .github/scripts/*.sh docker/*.sh
+        run: shellcheck .github/scripts/*.sh docker/*.sh scripts/*.sh
 
   security:
     name: Security
