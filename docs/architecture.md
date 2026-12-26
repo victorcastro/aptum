@@ -100,7 +100,7 @@ CI checks them and fails if one is broken: [import-linter](https://import-linter
 In the API:
 
 - `common` and `ai` import nothing from `modules`.
-- `cvs` never imports `cv_export`, `backup`, `setup`, `ai_settings` or `ai`. Writing a CV by hand never depends on AI.
+- `cvs` never imports `cv_export`, `cv_import`, `text_improvement`, `backup`, `setup`, `ai_settings` or `ai`. Writing a CV by hand never depends on AI.
 - `cv_export` never imports `backup`, `setup`, `ai_settings`, `cv_import` or `text_improvement`.
 - `cv_import` never imports `backup`, `setup` or `text_improvement`, and nothing in `ai`, `cvs` or `cv_export` imports it.
 - `text_improvement` never imports `backup`, `setup`, `cv_import` or `cv_export`.

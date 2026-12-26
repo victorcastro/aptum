@@ -158,6 +158,7 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
   };
 
   const show = (result: TextImprovementRead, cvId: string | null) => {
+    setIsLeaving(false);
     if (result.status === 'questions' && result.id) {
       pendingDraft.current = { id: result.id, cvId };
       setAnswers({});

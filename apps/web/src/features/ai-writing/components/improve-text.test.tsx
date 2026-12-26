@@ -435,6 +435,21 @@ describe('Improve with AI', () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it('stops asking whether to stop when the text arrives', async () => {
+    const reply = Promise.withResolvers<Response>();
+    const { user } = setup(about(null), { start: () => reply.promise });
+    await openDescribe(user, 'About', 'I served customers.');
+    await click(user, 'Continue');
+    await click(user, 'Cancel');
+    await dialog('Stop writing your text?');
+
+    reply.resolve(json(proposal));
+
+    await dialog('Review the new text');
+    await dialogGone('Stop writing your text?');
+    expect(screen.queryByText('Discard the new text?')).toBeNull();
+  });
+
   it('aborts and discards the draft when it is closed while the answers are sent', async () => {
     let signal: AbortSignal | undefined;
     const { user, requests } = setup(about(null), {
