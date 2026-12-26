@@ -12,6 +12,7 @@ export const cvFixture: CVRead = {
   first_name: 'Jane',
   last_name: 'Example',
   headline: 'Backend Engineer',
+  target_role: null,
   summary: null,
   phone: null,
   contact_email: 'jane@example.com',

@@ -40,7 +40,8 @@ export type CvDetailsInput = z.input<typeof cvDetailsSchema>;
 export type CvDetailsValues = z.output<typeof cvDetailsSchema>;
 
 export const aboutFormSchema = cvDetailsSchema.pick({
-  summary: true
+  summary: true,
+  target_role: true
 });
 
 export const linksFormSchema = cvDetailsSchema.pick({

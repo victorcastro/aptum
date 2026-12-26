@@ -198,6 +198,7 @@ export function TextareaField<TValues extends FieldValues>({
 }
 
 interface RichTextFieldProps<TValues extends FieldValues> extends BaseFieldProps<TValues> {
+  action?: React.ReactNode;
   placeholder?: string;
   className?: string;
   emptyAsNull?: boolean;
@@ -212,17 +213,21 @@ export function RichTextField<TValues extends FieldValues>({
   disabled,
   emptyAsNull = false,
   className,
-  placeholder
+  placeholder,
+  action
 }: RichTextFieldProps<TValues>) {
   const labelId = useId();
   const { field, fieldState } = useController({ control, name });
 
   return (
     <Field data-invalid={fieldState.invalid}>
-      <FieldLabel id={labelId}>
-        {label}
-        <RequiredMark required={required} />
-      </FieldLabel>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <FieldLabel id={labelId}>
+          {label}
+          <RequiredMark required={required} />
+        </FieldLabel>
+        {action}
+      </div>
       <RichTextEditor
         multiline
         aria-labelledby={labelId}

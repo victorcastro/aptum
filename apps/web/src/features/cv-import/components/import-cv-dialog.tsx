@@ -25,7 +25,7 @@ import { settingsNavItem } from '@/config/nav-config';
 import { AI_PROVIDERS } from '@/features/ai-settings/schemas/ai-settings';
 import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
-import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { useLeaveWarning } from '@/hooks/use-leave-warning';
 import { errorMessage } from '@/lib/api/errors';
 import { ApiError } from '@/lib/api/fetcher';
 import {
@@ -80,10 +80,6 @@ async function savedCv(): Promise<CVRead | null> {
     console.error('[cv-import] could not check whether the import was saved', error);
     return null;
   }
-}
-
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-  event.preventDefault();
 }
 
 type Step = 'file' | 'questions' | 'review';
@@ -190,13 +186,7 @@ export function ImportCvDialog({ cvId, onClose }: ImportCvDialogProps) {
   );
 
   const hasWorkToLose = isReading || draft !== null;
-  useUnsavedChanges(hasWorkToLose);
-
-  useEffect(() => {
-    if (!hasWorkToLose) return;
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, [hasWorkToLose]);
+  useLeaveWarning(hasWorkToLose);
 
   const goTo = (next: Step, questionId?: string) => {
     setStep(next);

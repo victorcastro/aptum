@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { AlertModal } from '@/components/modal/alert-modal';
 import { Button } from '@/components/ui/button';
+import { useLeaveWarning } from '@/hooks/use-leave-warning';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { LoadingButton } from '@/components/ui/loading-button';
 import {
@@ -25,6 +27,7 @@ interface FormSheetProps {
   submitLabel: string;
   isSubmitting: boolean;
   dirty?: boolean;
+  hasNewText?: boolean;
   footerStart?: React.ReactNode;
   sections?: readonly FormSectionTab[];
   defaultSection?: string;
@@ -44,13 +47,17 @@ export function FormSheet({
   submitLabel,
   isSubmitting,
   dirty = false,
+  hasNewText = false,
   footerStart,
   sections = NO_SECTIONS,
   defaultSection,
   onSubmit,
   children
 }: FormSheetProps) {
+  const protectsNewText = open && dirty && hasNewText;
   useUnsavedChanges(open && dirty);
+  useLeaveWarning(protectsNewText);
+  const [isLeaving, setIsLeaving] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const hasTabs = sections.length > 0;
   const [section, setSection] = useState(defaultSection ?? sections[0]?.id);
@@ -79,22 +86,32 @@ export function FormSheet({
     }
   };
 
+  const changeOpen = (next: boolean) => {
+    if (!next && protectsNewText) setIsLeaving(true);
+    else onOpenChange(next);
+  };
+
   const form = (
     <form
       onSubmit={(event) => void submit(event)}
       noValidate
       className='flex min-h-0 flex-1 flex-col'
     >
-      <div ref={bodyRef} className='flex-1 overflow-y-auto px-4 pb-4'>
+      <div ref={bodyRef} className='-mt-1 flex-1 overflow-y-auto px-4 pt-1 pb-4'>
         {children}
       </div>
+      {protectsNewText && (
+        <p role='status' className='bg-muted/50 border-t px-4 py-2'>
+          Your new text is not saved yet. Choose “{submitLabel}” to keep it.
+        </p>
+      )}
       <SheetFooter className='flex-row items-center justify-between border-t'>
         <div>{footerStart}</div>
         <div className='flex gap-2'>
           <Button
             type='button'
             variant='outline'
-            onClick={() => onOpenChange(false)}
+            onClick={() => changeOpen(false)}
             disabled={isSubmitting}
           >
             Cancel
@@ -108,7 +125,7 @@ export function FormSheet({
   );
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={changeOpen}>
       <SheetContent
         initialFocus={(openType) =>
           (hasTabs && openType !== 'touch' && findInSection(TEXT_INPUT)) || true
@@ -134,6 +151,15 @@ export function FormSheet({
         ) : (
           form
         )}
+        <AlertModal
+          isOpen={isLeaving}
+          loading={false}
+          title='Close without saving?'
+          description='Your new text and your other changes in this form will be lost.'
+          confirmLabel='Close without saving'
+          onClose={() => setIsLeaving(false)}
+          onConfirm={() => onOpenChange(false)}
+        />
       </SheetContent>
     </Sheet>
   );

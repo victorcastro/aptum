@@ -106,6 +106,28 @@ describe('ResponsibilitiesEditor', () => {
     await waitFor(() => expect(values()).toEqual(['first', 'second', '2 * 3']));
   });
 
+  it('shows a list that is replaced from outside', async () => {
+    const { rerender } = render(<ResponsibilitiesEditor value={['one']} onChange={() => {}} />);
+    await ready();
+    rerender(<ResponsibilitiesEditor value={['new', '**list**']} onChange={() => {}} />);
+    await waitFor(() => expect(values()).toEqual(['new', 'list']));
+    rerender(<ResponsibilitiesEditor value={[]} onChange={() => {}} />);
+    await waitFor(() => expect(values()).toEqual(['']));
+  });
+
+  it('keeps the rows and the focus while the user types', async () => {
+    render(<Harness initial={['one', 'two']} />);
+    await ready();
+    const [, second] = inputs();
+    const row = second.closest('[data-row-key]')?.getAttribute('data-row-key');
+    await userEvent.click(second);
+    await userEvent.keyboard('yz');
+    await waitFor(() => expect(values()[1]).toHaveLength(5));
+    expect(document.activeElement).toBe(second);
+    expect(inputs()[1]).toBe(second);
+    expect(second.closest('[data-row-key]')?.getAttribute('data-row-key')).toBe(row);
+  });
+
   it('shows no controls for order, bullets, counter or CV preview', async () => {
     render(<Harness initial={['a', 'b']} />);
     await ready();

@@ -16,6 +16,7 @@ import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { ImproveTextButton } from '@/features/ai-writing/components/improve-text-button';
 import { CompanyCombobox } from '@/features/companies/components/company-combobox';
 import type { ExperienceRead } from '@/lib/api/generated/models';
 import {
@@ -86,6 +87,12 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
     setSkills
   } = useExperienceForm({ experience, onDone: () => onOpenChange(false) });
 
+  const [hasNewText, setHasNewText] = useState(false);
+  const writingContext = () => ({
+    role: form.getValues('position'),
+    organization: employer && companyLine(employer, client)
+  });
+
   const { errors } = form.formState;
   const sections = SECTIONS.map(({ id, title, fields }) => ({
     id,
@@ -103,6 +110,7 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
       submitLabel={experience ? 'Save changes' : 'Add experience'}
       isSubmitting={form.formState.isSubmitting}
       dirty={form.formState.isDirty}
+      hasNewText={hasNewText}
       onSubmit={onSubmit}
       footerStart={<ActiveField control={form.control} name='is_active' />}
     >
@@ -218,6 +226,20 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
             placeholder='What the role was about.'
             className='min-h-36'
             emptyAsNull
+            action={
+              <ImproveTextButton
+                kind='experience_description'
+                label='Description'
+                getSource={() => ({
+                  ...writingContext(),
+                  current: [form.getValues('description') ?? '']
+                })}
+                onUse={([text]) => {
+                  form.setValue('description', text, { shouldDirty: true });
+                  setHasNewText(true);
+                }}
+              />
+            }
           />
 
           <Controller
@@ -229,6 +251,21 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
                 onChange={field.onChange}
                 onBlur={field.onBlur}
                 error={fieldState.error}
+                action={
+                  <ImproveTextButton
+                    kind='responsibilities'
+                    label='Responsibilities'
+                    getSource={() => ({
+                      ...writingContext(),
+                      current: form.getValues('functions') ?? []
+                    })}
+                    onUse={(items) => {
+                      form.setValue('functions', items, { shouldDirty: true });
+                      form.clearErrors('functions');
+                      setHasNewText(true);
+                    }}
+                  />
+                }
               />
             )}
           />

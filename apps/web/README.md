@@ -83,6 +83,9 @@ Features about the CV:
 | `cv-start` | The first steps of an empty CV. |
 | `cv-import` | Fills an empty CV from a PDF or Word file, with the user’s AI provider. |
 | `cv-export` | The export page. |
+| `ai-writing` | The **Improve with AI** button and its dialog, for the summary, the experiences and the projects. |
+
+`ai-writing` knows nothing about the CV: each form passes its current text and receives the new one. The dialog never saves. The form does, with its own button, and `FormSheet` asks before it closes with a new text that is not saved (`hasNewText`).
 
 ## Module boundaries
 

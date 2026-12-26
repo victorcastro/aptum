@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 
 const FEATURE_LAYERS = [
   ['auth', 'countries', 'ai-settings', 'ats', 'cv-export', 'system', 'unavailable'],
+  ['ai-writing'],
   ['cvs', 'roles', 'settings', 'setup', 'updates'],
   [
     'admin',

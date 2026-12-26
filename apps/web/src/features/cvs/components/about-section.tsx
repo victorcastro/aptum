@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type * as z from 'zod';
 
@@ -8,6 +9,7 @@ import { RichTextField, TextField } from '@/components/forms/form-fields';
 import { FormSection } from '@/components/section/form-sections';
 import { FormSheet } from '@/components/section/form-sheet';
 import { FieldGroup } from '@/components/ui/field';
+import { ImproveTextButton } from '@/features/ai-writing/components/improve-text-button';
 import type { CVRead } from '@/lib/api/generated/models';
 import { useSaveCurrentCv } from '../hooks/use-current-cv';
 import { linkFormDefaults, toCvUpdate } from '../lib/links';
@@ -56,9 +58,10 @@ export function AboutSheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const save = useSaveCurrentCv('About', () => onOpenChange(false));
+  const [hasNewText, setHasNewText] = useState(false);
   const form = useForm<AboutInput, unknown, AboutValues>({
     resolver: zodResolver(aboutFormSchema),
-    defaultValues: { summary: cv.summary }
+    defaultValues: { summary: cv.summary, target_role: cv.target_role }
   });
 
   return (
@@ -70,6 +73,7 @@ export function AboutSheet({
       submitLabel='Save changes'
       isSubmitting={form.formState.isSubmitting}
       dirty={form.formState.isDirty}
+      hasNewText={hasNewText}
       onSubmit={form.handleSubmit(save)}
     >
       <FieldGroup>
@@ -79,6 +83,26 @@ export function AboutSheet({
           label='About'
           className='min-h-40'
           placeholder='A short paragraph about your experience and what you are looking for.'
+          emptyAsNull
+          action={
+            <ImproveTextButton
+              kind='summary'
+              label='About'
+              getSource={() => ({ current: [form.getValues('summary') ?? ''] })}
+              onUse={([text]) => {
+                form.setValue('summary', text, { shouldDirty: true });
+                setHasNewText(true);
+              }}
+            />
+          }
+        />
+        <TextField
+          control={form.control}
+          name='target_role'
+          label='Target role'
+          placeholder='Store manager'
+          maxLength={255}
+          description='The job you want. It is private and never printed on your CV. Once saved, AI uses it to choose what to highlight.'
           emptyAsNull
         />
       </FieldGroup>
