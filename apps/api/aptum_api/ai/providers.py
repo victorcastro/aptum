@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 GENERATION_SECONDS = 130.0
-GENERATION_TIMEOUT = httpx.Timeout(30.0, connect=10.0, read=GENERATION_SECONDS)
 STRUCTURED_OUTPUT_TERMS = (
     "schema",
     "json mode",
@@ -65,6 +64,10 @@ class ProviderError(AptumError):
 
 def transport() -> httpx.BaseTransport | None:
     return None
+
+
+def _generation_timeout(seconds: float) -> httpx.Timeout:
+    return httpx.Timeout(min(30.0, seconds), connect=min(10.0, seconds), read=seconds)
 
 
 def _auth_headers(provider: AiProvider, api_key: str) -> dict[str, str]:
@@ -161,10 +164,11 @@ class ProviderClient:
         *,
         testing_model: bool = False,
         generating: bool = False,
+        seconds: float = GENERATION_SECONDS,
         **options,
     ) -> dict:
-        timeout = GENERATION_TIMEOUT if generating else TIMEOUT
-        deadline = time.monotonic() + GENERATION_SECONDS if generating else None
+        timeout = _generation_timeout(seconds) if generating else TIMEOUT
+        deadline = time.monotonic() + seconds if generating else None
         try:
             with (
                 httpx.Client(
@@ -201,8 +205,9 @@ class ProviderClient:
             raise unexpected_response(self.provider)
         return body
 
-    def generate(self, path: str, payload: dict) -> dict:
-        return self._request("POST", path, generating=True, json=payload)
+    def generate(self, path: str, payload: dict, max_seconds: float | None = None) -> dict:
+        seconds = GENERATION_SECONDS if max_seconds is None else min(GENERATION_SECONDS, max_seconds)
+        return self._request("POST", path, generating=True, seconds=seconds, json=payload)
 
     def _pages(
         self, params: dict, next_params: Callable[[dict], dict | None]

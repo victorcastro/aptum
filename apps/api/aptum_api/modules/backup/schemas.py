@@ -30,6 +30,7 @@ from aptum_api.modules.cvs.schemas import (
     CVName,
     HttpUrlStr,
     LanguageLevelCode,
+    TargetRole,
     TimezoneLabel,
     WorkPreferences,
     Year,
@@ -169,6 +170,7 @@ class BackupCVFields(_Strict):
     work_authorization_country: CountryCode | None
     available_immediately: bool
     work_preferences: WorkPreferences
+    target_role: TargetRole = None
 
 
 class BackupCV(BackupCVFields):

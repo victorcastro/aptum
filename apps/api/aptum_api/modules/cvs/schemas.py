@@ -135,6 +135,17 @@ TimezoneLabel = Annotated[
 ]
 
 
+TargetRole = Annotated[
+    str | None,
+    Field(
+        max_length=255,
+        description="The job the user wants. Private: the CV never prints it. Blank clears it.",
+        examples=["Data analyst"],
+    ),
+    AfterValidator(_blank_to_none),
+]
+
+
 class ExperienceCreate(BaseModel):
     position: str
     employer_id: int
@@ -420,6 +431,7 @@ class CVUpdate(PartialUpdate):
     first_name: str | None = None
     last_name: str | None = None
     headline: str | None = None
+    target_role: TargetRole = None
     summary: RichText | None = None
     phone: str | None = None
     contact_email: str | None = None
@@ -474,6 +486,7 @@ class CVRead(BaseModel):
     first_name: str | None
     last_name: str | None
     headline: str | None
+    target_role: str | None = Field(description="The job the user wants. Private: the CV never prints it.")
     summary: str | None
     phone: str | None
     contact_email: str | None

@@ -187,6 +187,15 @@ def test_each_provider_gets_its_native_format(world, provider, url, payload):
     assert request.extensions["timeout"]["read"] == 130
 
 
+@pytest.mark.parametrize(("seconds", "read", "connect"), [(4.0, 4, 4), (60.0, 60, 10), (500.0, 130, 10)])
+def test_a_call_can_have_less_time(world, seconds, read, connect):
+    world.reply(answer("openai", json.dumps(VALID)))
+    model = ProviderModel(AiProvider.openai, "example-model", API_KEY)
+    model.generate(system="Rules", prompt=PROMPT, schema=Example, max_seconds=seconds)
+    timeout = world.requests[0].extensions["timeout"]
+    assert (timeout["read"], timeout["connect"]) == (read, connect)
+
+
 def test_the_other_calls_keep_their_timeout(world):
     world.reply({"data": []})
     providers.ProviderClient(AiProvider.deepseek, API_KEY).list_models()

@@ -1,6 +1,6 @@
 [project]
 name = "aptum-api"
-version = "0.7.0"
+version = "0.8.0"
 description = "Aptum backend: CV data and ATS-friendly CV generation, with role-based access control."
 readme = "README.md"
 authors = [
@@ -78,11 +78,12 @@ forbidden_modules = [
     "aptum_api.modules.cv_export",
     "aptum_api.modules.cv_import",
     "aptum_api.modules.setup",
+    "aptum_api.modules.text_improvement",
 ]
 
 [[tool.importlinter.contracts]]
 id = "cv-export"
-name = "cv_export does not depend on backup, setup, ai_settings or cv_import"
+name = "cv_export does not depend on backup, setup, ai_settings, cv_import or text_improvement"
 type = "forbidden"
 source_modules = ["aptum_api.modules.cv_export"]
 forbidden_modules = [
@@ -90,15 +91,29 @@ forbidden_modules = [
     "aptum_api.modules.backup",
     "aptum_api.modules.cv_import",
     "aptum_api.modules.setup",
+    "aptum_api.modules.text_improvement",
 ]
 
 [[tool.importlinter.contracts]]
 id = "cv-import"
-name = "cv_import does not depend on backup or setup"
+name = "cv_import does not depend on backup, setup or text_improvement"
 type = "forbidden"
 source_modules = ["aptum_api.modules.cv_import"]
 forbidden_modules = [
     "aptum_api.modules.backup",
+    "aptum_api.modules.setup",
+    "aptum_api.modules.text_improvement",
+]
+
+[[tool.importlinter.contracts]]
+id = "text-improvement"
+name = "text_improvement does not depend on backup, setup, cv_import or cv_export"
+type = "forbidden"
+source_modules = ["aptum_api.modules.text_improvement"]
+forbidden_modules = [
+    "aptum_api.modules.backup",
+    "aptum_api.modules.cv_export",
+    "aptum_api.modules.cv_import",
     "aptum_api.modules.setup",
 ]
 

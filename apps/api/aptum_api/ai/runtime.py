@@ -29,13 +29,13 @@ class PausableRun:
     def start(self, state: dict[str, Any], context: Any) -> dict[str, Any]:
         return self._invoke(state, context)
 
-    def resume(self, answer: Any) -> dict[str, Any]:
-        return self._invoke(Command(resume=answer))
+    def resume(self, answer: Any, context: Any = None) -> dict[str, Any]:
+        return self._invoke(Command(resume=answer), context)
 
     def erase(self) -> None:
         self._saver.delete_thread(self._thread_id)
 
-    def _invoke(self, value: Any, context: Any = None) -> dict[str, Any]:
+    def _invoke(self, value: Any, context: Any) -> dict[str, Any]:
         config = {"configurable": {"thread_id": self._thread_id}}
         with without_tracing():
             return self._graph.invoke(value, config, context=context, version="v2").value

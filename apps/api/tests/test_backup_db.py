@@ -121,9 +121,22 @@ def test_a_file_saved_with_0_6_0_still_restores(api):
     ]
     restored = api.post("restore", {"backup": backup, "cvs": _accept(preview)})
     assert [cv["name"] for cv in restored] == ["Developer", "Mobile"]
+    assert "target_role" not in backup["profiles"][0]
     exported = api.export()
-    assert exported["profiles"] == backup["profiles"]
+    assert exported["profiles"] == [{**cv, "target_role": None} for cv in backup["profiles"]]
     assert set(exported) == set(backup)
+
+
+def test_the_target_role_is_in_the_backup_and_does_not_fill_an_empty_cv(api):
+    assert api.http.patch("/cvs/current", json={"target_role": "Data analyst"}).status_code == 200
+    backup = api.export()
+    assert (backup["format_version"], backup["profiles"][0]["target_role"]) == (1, "Data analyst")
+    api.sign_in("bruno")
+    assert api.http.patch("/cvs/current", json={"target_role": "Designer"}).status_code == 200
+    preview = api.post("preview", backup)
+    assert preview["cvs"][0]["suggested_action"] == "replace"
+    api.post("restore", {"backup": backup, "cvs": _accept(preview)})
+    assert api.export()["profiles"] == backup["profiles"]
 
 
 def test_replacing_keeps_the_cv_and_drops_its_content(api):

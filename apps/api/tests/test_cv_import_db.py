@@ -4,8 +4,9 @@ from threading import Barrier
 
 import pytest
 import sqlalchemy as sa
-from cv_import_samples import ANSWERS, SOURCE, FakeModel, extracted, invalid
+from cv_import_samples import ANSWERS, SOURCE, extracted
 from factories import actor
+from fake_model import FakeModel, invalid
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session

@@ -1,5 +1,4 @@
 import re
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -9,7 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from aptum_api.common.countries import COUNTRIES
 from aptum_api.common.types import Email
-from aptum_api.common.utils import normalize_name, slugify
+from aptum_api.common.utils import clean_line, clean_text, normalize_name, slugify
 from aptum_api.modules.cv_import.extraction import (
     ExtractedCertification,
     ExtractedCV,
@@ -48,18 +47,6 @@ class CleanResult:
     cv: ExtractedCV
     problems: list[str]
     notices: list[str]
-
-
-def clean_text(value: str | None, limit: int | None = None) -> str | None:
-    lines = [" ".join(line.split()) for line in (value or "").splitlines()]
-    text = "\n".join(lines).strip()
-    text = "".join(char for char in text if char == "\n" or unicodedata.category(char)[0] != "C")
-    return text[:limit].strip() or None
-
-
-def clean_line(value: str | None, limit: int | None = None) -> str | None:
-    text = clean_text(value)
-    return clean_text(" ".join(text.split()), limit) if text else None
 
 
 def clean_url(value: str | None) -> str | None:

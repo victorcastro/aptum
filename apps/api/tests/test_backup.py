@@ -119,6 +119,12 @@ def test_the_file_has_hidden_entries_and_empty_groups_but_no_ids():
     assert '"id"' not in text and "_id\"" not in text.replace("credential_id", "")
 
 
+def test_a_file_without_a_target_role_is_valid():
+    data = _file("Main")
+    del data["profiles"][0]["target_role"]
+    assert BackupFile.model_validate(data).profiles[0].target_role is None
+
+
 def _with(path: list, value) -> dict:
     data = _file("Main")
     target = data

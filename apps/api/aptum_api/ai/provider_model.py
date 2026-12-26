@@ -112,7 +112,9 @@ class ProviderModel:
     model: str
     api_key: str = field(repr=False)
 
-    def generate[T: BaseModel](self, *, system: str, prompt: str, schema: type[T]) -> T:
+    def generate[T: BaseModel](
+        self, *, system: str, prompt: str, schema: type[T], max_seconds: float | None = None
+    ) -> T:
         original = portable_schema(schema)
         sent = original
         if (
@@ -122,7 +124,9 @@ class ProviderModel:
             sent = without_nullable_texts(original)
             system = f"{system}\n\n{BLANK_TEXT_RULE}"
         path, payload = self._request(system, prompt, sent)
-        body = ProviderClient(self.provider, self.api_key).generate(path, payload)
+        body = ProviderClient(self.provider, self.api_key).generate(
+            path, payload, max_seconds
+        )
         text = self._text(body)
         if not text.strip():
             raise self._invalid(EMPTY)

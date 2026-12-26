@@ -71,6 +71,7 @@ class CV(TimestampMixin, Base):
     first_name: Mapped[str | None] = mapped_column(String(120), default=None)
     last_name: Mapped[str | None] = mapped_column(String(120), default=None)
     headline: Mapped[str | None] = mapped_column(String(255), default=None)
+    target_role: Mapped[str | None] = mapped_column(String(255), default=None)
     summary: Mapped[str | None] = mapped_column(Text, default=None)
     phone: Mapped[str | None] = mapped_column(String(40), default=None)
     contact_email: Mapped[str | None] = mapped_column(String(255), default=None)

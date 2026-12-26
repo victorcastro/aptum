@@ -144,8 +144,9 @@ def test_every_cv_route_honours_the_header():
     from aptum_api.modules.cv_export.router import router as export
     from aptum_api.modules.cvs.router import router as current
     from aptum_api.modules.skill_categories.router import router as categories
+    from aptum_api.modules.text_improvement.router import router as improvements
 
-    for router in (current, export, categories):
+    for router in (current, export, categories, improvements):
         for route in router.routes:
             assert get_selected_cv_id in {d.call for d in route.dependant.dependencies}, route.path
 
@@ -246,7 +247,7 @@ def test_the_path_only_takes_a_uuid(world):
 
 
 def test_the_copy_is_complete_and_independent():
-    source = base_cv(preferred_template="modern")
+    source = base_cv(preferred_template="modern", target_role="Data analyst")
     for row in source.experiences:
         for index, function in enumerate(row.functions):
             function.id = index
@@ -256,6 +257,7 @@ def test_the_copy_is_complete_and_independent():
 
     assert (target.name, target.is_default, target.user_id) == ("Copy", False, source.user_id)
     assert (target.headline, target.preferred_template) == (source.headline, "modern")
+    assert target.target_role == "Data analyst"
     assert sorted(e.position for e in target.experiences) == sorted(e.position for e in source.experiences)
     current = next(e for e in target.experiences if e.start_date == date(2023, 1, 1))
     assert [f.description for f in current.functions] == [f.description for f in source.experiences[0].functions]

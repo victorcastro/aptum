@@ -7,22 +7,23 @@ from cv_import_samples import (
     CERTIFICATION,
     EDUCATION,
     SOURCE,
-    FakeModel,
     experience,
     extracted,
-    invalid,
+    import_model,
 )
+from fake_model import invalid
 from langchain_core.tracers.langchain import LangChainTracer
 from langsmith.utils import get_env_var, tracing_is_enabled
 
 from aptum_api.ai.generation import InvalidGenerationError
+from aptum_api.ai.pending import PendingStore
 from aptum_api.ai.providers import ProviderError
 from aptum_api.ai.runtime import PausableRun
 from aptum_api.core.exceptions import AptumError, ConflictError, NotFoundError
 from aptum_api.modules.cv_import.draft import check_selection
 from aptum_api.modules.cv_import.graph import ImportContext, import_graph
 from aptum_api.modules.cv_import.grounding import SourceText
-from aptum_api.modules.cv_import.store import ImportStore
+from aptum_api.modules.cv_import.store import IMPORT_MESSAGES
 from aptum_api.modules.cvs.checks import is_empty_cv
 from aptum_api.modules.cvs.models import CV, Project
 
@@ -38,7 +39,7 @@ STATE = {
 
 
 def start(*results, source=SOURCE):
-    model = FakeModel(*results)
+    model = import_model(*results)
     run = PausableRun(import_graph())
     return run, model, run.start({**STATE, "source": source}, ImportContext(model))
 
@@ -203,7 +204,7 @@ def test_the_first_answer_is_used_when_the_second_attempt_fails(failure):
 
 
 def test_a_provider_failure_is_not_retried():
-    model = FakeModel(ProviderError("No credit left"), extracted())
+    model = import_model(ProviderError("No credit left"), extracted())
     with pytest.raises(ProviderError):
         PausableRun(import_graph()).start({**STATE, "source": SOURCE}, ImportContext(model))
     assert len(model.prompts) == 1
@@ -289,7 +290,7 @@ def test_grounding_ignores_case_accents_spaces_and_separators():
 
 
 def test_the_key_and_the_model_are_never_in_the_state():
-    model = FakeModel()
+    model = import_model()
     model.api_key = "sk-synthetic-secret"
     run = PausableRun(import_graph())
     run.start(STATE, ImportContext(model))
@@ -310,7 +311,7 @@ def test_tracing_is_off_even_with_its_variables(monkeypatch, name):
     get_env_var.cache_clear()
     assert tracing_is_enabled()
     enabled = []
-    model = FakeModel()
+    model = import_model()
     model.on_call = lambda: enabled.append(tracing_is_enabled())
     run = PausableRun(import_graph())
     run.start(STATE, ImportContext(model))
@@ -329,7 +330,7 @@ class Clock:
 @pytest.fixture
 def store():
     clock = Clock()
-    store = ImportStore(max_imports=2, clock=clock)
+    store = PendingStore(IMPORT_MESSAGES, max_runs=2, clock=clock)
     store.advance = lambda seconds: setattr(clock, "now", clock.now + seconds)
     yield store
     store.clear()
@@ -337,7 +338,7 @@ def store():
 
 def add(store, user_id):
     pending = store.open(user_id, uuid4(), PausableRun(import_graph()))
-    store.wait_for_review(pending, [])
+    store.wait_for_user(pending, [])
     return pending
 
 
@@ -367,7 +368,7 @@ def test_imports_expire_but_not_while_they_are_saved(store):
 
 
 def test_a_timer_erases_expired_imports_without_requests():
-    store = ImportStore(lifetime=timedelta(milliseconds=20))
+    store = PendingStore(IMPORT_MESSAGES, lifetime=timedelta(milliseconds=20))
     pending = add(store, 1)
     pending.timer.join(2)
     assert len(store) == 0
@@ -375,13 +376,13 @@ def test_a_timer_erases_expired_imports_without_requests():
 
 def test_only_the_owner_reaches_an_import(store):
     pending = add(store, 1)
-    for user_id, cv_id in ((2, pending.cv_id), (1, uuid4())):
+    for user_id, cv_id in ((2, pending.subject_id), (1, uuid4())):
         with pytest.raises(NotFoundError):
             store.claim(pending.id, user_id, cv_id)
-    assert store.claim(pending.id, 1, pending.cv_id) is pending
+    assert store.claim(pending.id, 1, pending.subject_id) is pending
 
 
-def test_an_empty_cv_may_have_a_name():
-    assert is_empty_cv(CV(first_name="Rosa", headline="  ", links=[]))
+def test_an_empty_cv_may_have_a_name_and_a_target_role():
+    assert is_empty_cv(CV(first_name="Rosa", target_role="Data analyst", headline="  ", links=[]))
     assert not is_empty_cv(CV(based_in="PE"))
     assert not is_empty_cv(CV(projects=[Project(name="Tablero")]))

@@ -258,6 +258,24 @@ def test_profiles_become_cvs_and_keep_every_row_and_grant():
     engine.dispose()
 
 
+def test_the_target_role_is_added_and_removed_without_touching_the_cvs():
+    wipe()
+    alembic("upgrade", "0004")
+    engine = sa.create_engine(URL)
+    with engine.begin() as conn:
+        _seed(conn)
+        before = _rows(conn, "cvs", {})
+    alembic("upgrade", "0005")
+    with engine.begin() as conn:
+        assert _rows(conn, "cvs", {}) == [{**before[0], "target_role": None}]
+        conn.execute(sa.text("UPDATE cvs SET target_role = repeat('x', 255)"))
+    alembic("downgrade", "0004")
+    with engine.connect() as conn:
+        assert _rows(conn, "cvs", {}) == before
+    alembic("upgrade", "head")
+    engine.dispose()
+
+
 def test_every_name_is_the_one_the_models_produce(engine):
     with engine.connect() as conn:
         migrated = _names(conn)
