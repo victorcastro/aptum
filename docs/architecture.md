@@ -28,7 +28,7 @@ flowchart LR
 - Only the web has a published port. The browser never calls the API: it calls `/api/proxy/*`, and the web adds the session token, which it keeps in an httpOnly cookie. Sign-in and the installer have their own routes, `/api/auth/session` and `/api/setup/*`.
 - Before the API starts, the container runs the pending migrations and brings the permissions and system roles up to date.
 - The database is the one in `compose.yml` or in the Dokploy template, or an external one.
-- The API calls the AI providers to list the models of a user's key, to test it and to import a CV.
+- The API calls the AI providers to list the models of a user's key, to test it, to import a CV and to improve a text.
 - `UPDATE_CHECK=false` turns off the call to Docker Hub.
 
 ## A request in the API
@@ -82,6 +82,7 @@ The modules of the API:
 | --- | --- |
 | `cvs` | The CVs of each user and everything written in them |
 | `cv_import` | Reads a PDF or Word file with AI and proposes the content of an empty CV |
+| `text_improvement` | Proposes a better version of a text of the CV with AI; it saves nothing |
 | `cv_export` | PDF, Word and Markdown, the templates and the ATS checks |
 | `backup` | The backup file: download and restore |
 | `companies`, `skills`, `skill_categories`, `commons` | Catalogs: companies and industries, skills and their categories, degrees and languages |
@@ -100,8 +101,9 @@ In the API:
 
 - `common` and `ai` import nothing from `modules`.
 - `cvs` never imports `cv_export`, `backup`, `setup`, `ai_settings` or `ai`. Writing a CV by hand never depends on AI.
-- `cv_export` never imports `backup`, `setup`, `ai_settings` or `cv_import`.
-- `cv_import` never imports `backup` or `setup`, and nothing in `ai`, `cvs` or `cv_export` imports it.
+- `cv_export` never imports `backup`, `setup`, `ai_settings`, `cv_import` or `text_improvement`.
+- `cv_import` never imports `backup`, `setup` or `text_improvement`, and nothing in `ai`, `cvs` or `cv_export` imports it.
+- `text_improvement` never imports `backup`, `setup`, `cv_import` or `cv_export`.
 
 In the web:
 
@@ -151,11 +153,11 @@ To run several API processes, Aptum would have to:
 4. Separate the API from the web in different containers, or accept that they grow together.
 5. Run the migrations as a step before the start, because earlier versions may not work with an updated database.
 
-The import of a CV adds one more: a draft waits for the user in memory, for 30 minutes at most, in the process that created it. A restart loses it.
+The AI flows add one more: an import waits for the review, and an improved text for the answers, in the memory of the process that created them, for 30 minutes at most. A restart loses it.
 
 ## AI flows
 
-The flows are written with [LangGraph](decisions/0004-langgraph-for-ai-flows.md), in the API, with the key of each user. A flow gets the key from `ai_settings`, calls the provider through `ai` and saves through `cvs`, which knows nothing about AI.
+The flows are written with [LangGraph](decisions/0004-langgraph-for-ai-flows.md), in the API, with the key of each user. A flow gets the key from `ai_settings` and calls the provider through `ai`. Only the import saves, through `cvs`, which knows nothing about AI.
 
 ### Import a CV
 
@@ -179,11 +181,30 @@ flowchart LR
 - `prepare` turns the details that the database needs and the file lacks into questions.
 - The steps know nothing about HTTP or the database: `service.py` checks who asks, runs the graph and saves.
 
+### Improve a text
+
+It proposes a new version of the summary, the description of a job, its responsibilities or the description of a project.
+
+```mermaid
+flowchart LR
+    analyze["analyze<br>AI provider"] -->|"figures are missing"| ask["ask<br>waits for the user"]
+    analyze -->|"nothing to ask"| write
+    ask --> write["write<br>AI provider"]
+    write --> evaluate["evaluate<br>code, then AI provider"]
+    evaluate -->|"problems, one retry"| write
+    evaluate --> proposal["Proposal"]
+```
+
+- The API saves nothing. The web puts the accepted text in the form, and the user saves it with the rest.
+- `evaluate` checks the figures, the length and the format with plain code. Only a text that passes goes to the AI provider, which looks for unclear parts and for claims the user never made.
+- A text with a figure that is not in what the user wrote is never delivered. The code compares values and units, not what each figure refers to: "3 years" also supports "3 projects". That is why the user reviews the text.
+- There are two versions of the text at most, so five requests to the provider, and 240 seconds for each request of the web. If the provider fails after the user answers, the answers can be sent again without a new analysis.
+- The target role of the CV guides the words of the text. It is private and no export includes it.
+
 ### Planned
 
-**These flows do not exist yet.**
+**This flow does not exist yet.**
 
 | Flow | What it would do |
 | --- | --- |
-| Improve texts | Suggest a better version of a text the user wrote |
 | Review a CV | Point out what to improve in a whole CV |
