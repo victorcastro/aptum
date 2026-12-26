@@ -10,12 +10,16 @@ export function AuthShell({
   description,
   brand = DEFAULT_BRAND,
   wide = false,
+  notice,
+  aside,
   children
 }: {
   title: string;
   description: string;
   brand?: string;
   wide?: boolean;
+  notice?: React.ReactNode;
+  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -40,6 +44,8 @@ export function AuthShell({
         </CardHeader>
         <CardContent className='flex flex-col gap-4'>{children}</CardContent>
       </Card>
+      {notice}
+      {aside}
     </main>
   );
 }

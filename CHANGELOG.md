@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.0] - 2026-12-26
+
+- **AI API key:** each user can save their own OpenAI, Anthropic, Google or DeepSeek key in **Settings** and choose a model from the provider's current list, ready for the AI features. Saving sends one tiny test request, billed by the provider. The key is stored encrypted and is not part of the backup file.
+- **Development:** `scripts/run-develop.sh` starts the API, the web and a temporary database with demo users. In development, the sign-in page shows a panel with those accounts, ready to copy.
+- **Settings:** now in the sidebar, under **Preferences**, for every user: AI key and privacy, next to **Backups**. The account menu opens **Account**, with your sessions and password.
+- **Sign-in:** an eye button in the password field shows and hides the password. The **Session expired** notice is now under the form and can be closed.
+- **My CVs:** switching CVs no longer shows a notice or a check mark; the sidebar only highlights the CV on screen.
+- **New CV:** two clear choices, copy a CV you have or start empty, and a note under the name saying it is not printed.
+- **Theme:** the light and dark mode button moved from the account menu to the header, next to the search bar. Dark is now the default.
+
 ## [0.5.0] - 2026-12-26
 
 - **System info:** new page for administrators with the versions, hostname, disk space, server and database of the installation. **Copy details** puts them all in one text, ready to send for support.

@@ -9,6 +9,7 @@ import { OptionCombobox } from './option-combobox';
 import { CountryCombobox } from '@/features/countries/components/country-combobox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import {
   Select,
   SelectContent,
@@ -47,8 +48,11 @@ interface TextFieldProps<TValues extends FieldValues> extends BaseFieldProps<TVa
   autoComplete?: string;
   maxLength?: number;
   spellCheck?: boolean;
+  autoCapitalize?: string;
+  autoFocus?: boolean;
   emptyAsNull?: boolean;
   transform?: (value: string) => string;
+  endAddon?: React.ReactNode;
 }
 
 export function TextField<TValues extends FieldValues>({
@@ -61,10 +65,25 @@ export function TextField<TValues extends FieldValues>({
   type = 'text',
   emptyAsNull = false,
   transform,
+  endAddon,
   ...inputProps
 }: TextFieldProps<TValues>) {
   const id = useId();
   const { field, fieldState } = useController({ control, name });
+  const controlProps = {
+    id,
+    type,
+    ...field,
+    value: asString(field.value),
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const next = transform ? transform(event.target.value) : event.target.value;
+      field.onChange(emptyAsNull && next === '' ? null : next);
+    },
+    disabled,
+    'aria-invalid': fieldState.invalid,
+    'aria-required': required,
+    ...inputProps
+  };
 
   return (
     <Field data-invalid={fieldState.invalid}>
@@ -72,20 +91,14 @@ export function TextField<TValues extends FieldValues>({
         {label}
         <RequiredMark required={required} />
       </FieldLabel>
-      <Input
-        id={id}
-        type={type}
-        {...field}
-        value={asString(field.value)}
-        onChange={(event) => {
-          const next = transform ? transform(event.target.value) : event.target.value;
-          field.onChange(emptyAsNull && next === '' ? null : next);
-        }}
-        disabled={disabled}
-        aria-invalid={fieldState.invalid}
-        aria-required={required}
-        {...inputProps}
-      />
+      {endAddon ? (
+        <InputGroup>
+          <InputGroupInput {...controlProps} />
+          <InputGroupAddon align='inline-end'>{endAddon}</InputGroupAddon>
+        </InputGroup>
+      ) : (
+        <Input {...controlProps} />
+      )}
       {description && <FieldDescription>{description}</FieldDescription>}
       <FieldError errors={[fieldState.error]} />
     </Field>

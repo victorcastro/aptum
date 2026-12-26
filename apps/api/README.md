@@ -75,6 +75,17 @@ docker compose exec aptum python -m aptum_api.modules.users.cli set-password --e
 docker compose exec aptum python -m aptum_api.modules.users.cli set-role --email you@example.com --role admin
 ```
 
+## AI API keys
+
+Each user saves a provider (`openai`, `anthropic`, `google` or `deepseek`), a model and a key; the key is never returned.
+
+- `POST /users/me/ai-settings/models` lists the provider's models, read live, and the one to preselect. Without `api_key` it uses the saved one, only for the saved provider.
+- `PUT /users/me/ai-settings` sends one tiny request to the model, billed by the provider, and saves only if it succeeds. Without `api_key` the saved one is kept, so the model can change alone.
+
+The API calls only the fixed addresses of these providers, so the server needs outbound HTTPS to them. A provider failure answers `400` with a short message; `401` and `403` stay reserved for the session.
+
+The key is encrypted with `secrets.key`, which the API creates in `APTUM_DATA_DIR`: keep that directory along with the database, or users have to save their keys again. In code, `AiSettingsService(db).credentials(user_id)` returns the provider, the model and the key, or `None`.
+
 ## Roles and permissions
 
 Every user has one role: `user`, `moderator`, `admin` or a custom one. Roles and their grants live in the database and are edited from the web. `admin` always has every permission, and nobody can grant a permission they lack.

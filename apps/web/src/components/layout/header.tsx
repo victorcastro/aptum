@@ -3,6 +3,7 @@ import { SidebarTrigger } from '../ui/sidebar';
 import { Separator } from '../ui/separator';
 import { Breadcrumbs } from '../breadcrumbs';
 import SearchInput from '../search-input';
+import { ThemeModeToggle } from '../themes/theme-mode-toggle';
 
 export default function Header() {
   return (
@@ -13,8 +14,11 @@ export default function Header() {
         <Breadcrumbs />
       </div>
 
-      <div className='hidden px-4 md:flex'>
-        <SearchInput />
+      <div className='flex items-center gap-2 px-4'>
+        <div className='hidden md:flex'>
+          <SearchInput />
+        </div>
+        <ThemeModeToggle variant='outline' className='size-9' />
       </div>
     </header>
   );

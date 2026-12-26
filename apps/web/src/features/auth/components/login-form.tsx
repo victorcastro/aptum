@@ -10,6 +10,7 @@ import { TextField } from '@/components/forms/form-fields';
 import { Icons } from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FieldGroup } from '@/components/ui/field';
+import { InputGroupButton } from '@/components/ui/input-group';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { INACTIVE_USER_MESSAGE } from '@/lib/api/fetcher';
 import { FORGOT_PASSWORD_PATH, changePasswordPath, safeNextPath } from '@/lib/auth/constants';
@@ -23,6 +24,8 @@ export function LoginForm() {
   const reason = searchParams.get('reason');
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const PasswordIcon = showPassword ? Icons.eyeOff : Icons.eye;
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -47,13 +50,6 @@ export function LoginForm() {
       noValidate
       className='flex flex-col gap-4'
     >
-      {reason === 'expired' && !error && (
-        <Alert>
-          <Icons.info />
-          <AlertTitle>Session expired</AlertTitle>
-          <AlertDescription>Sign in again to continue.</AlertDescription>
-        </Alert>
-      )}
       {reason === 'inactive' && !error && (
         <Alert variant='destructive'>
           <Icons.lock />
@@ -83,9 +79,20 @@ export function LoginForm() {
           control={form.control}
           name='password'
           label='Password'
-          type='password'
+          type={showPassword ? 'text' : 'password'}
           autoComplete='current-password'
+          autoCapitalize='none'
+          spellCheck={false}
           required
+          endAddon={
+            <InputGroupButton
+              size='icon-xs'
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPassword((shown) => !shown)}
+            >
+              <PasswordIcon />
+            </InputGroupButton>
+          }
         />
         <Link
           href={FORGOT_PASSWORD_PATH}

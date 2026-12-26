@@ -5,6 +5,7 @@ from sqlalchemy import create_engine, pool
 
 from aptum_api.db.base import Base
 from aptum_api.db.connection import current_database_url
+from aptum_api.modules.ai_settings import models as _ai_settings  # noqa: F401
 from aptum_api.modules.audit import models as _audit  # noqa: F401
 from aptum_api.modules.auth import models as _auth  # noqa: F401
 from aptum_api.modules.commons import models as _commons  # noqa: F401

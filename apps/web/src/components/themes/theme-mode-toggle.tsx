@@ -8,8 +8,15 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Kbd } from '@/components/ui/kbd';
 import { startThemeTransition } from '@/lib/theme-transition';
+import { cn } from '@/lib/utils';
 
-export function ThemeModeToggle() {
+export function ThemeModeToggle({
+  className,
+  variant = 'secondary'
+}: {
+  className?: string;
+  variant?: 'secondary' | 'outline';
+}) {
   const { setTheme, resolvedTheme } = useTheme();
 
   const handleThemeToggle = React.useCallback(
@@ -44,9 +51,9 @@ export function ThemeModeToggle() {
       <TooltipTrigger
         render={
           <Button
-            variant='secondary'
+            variant={variant}
             size='icon'
-            className='group/toggle size-8'
+            className={cn('group/toggle size-8', className)}
             onClick={handleThemeToggle}
           />
         }

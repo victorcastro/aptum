@@ -2,7 +2,13 @@
 
 import { usePathname } from 'next/navigation';
 
-import { PROFILES_PATH, accountNavItems, adminNavGroups, cvNavItem } from '@/config/nav-config';
+import {
+  PROFILES_PATH,
+  accountNavItems,
+  adminNavGroups,
+  cvNavItem,
+  preferenceNavItems
+} from '@/config/nav-config';
 import { useProfiles } from '@/features/profiles/hooks/use-profiles';
 import { DASHBOARD_PATH } from '@/lib/auth/constants';
 import { cvExportPath, cvIdFromPath, cvPath } from '@/lib/profile/paths';
@@ -14,9 +20,12 @@ type BreadcrumbItem = {
 
 const titlesByUrl = new Map([
   [PROFILES_PATH, 'My CVs'] as const,
-  ...[cvNavItem, ...adminNavGroups.flatMap((group) => group.items), ...accountNavItems].map(
-    (item) => [item.url, item.title] as const
-  )
+  ...[
+    cvNavItem,
+    ...adminNavGroups.flatMap((group) => group.items),
+    ...accountNavItems,
+    ...preferenceNavItems
+  ].map((item) => [item.url, item.title] as const)
 ]);
 
 export function useBreadcrumbs(): BreadcrumbItem[] {
