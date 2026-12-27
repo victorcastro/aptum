@@ -130,6 +130,7 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
   const [passages, setPassages] = useState<Passage[]>([]);
   const [isWorking, setIsWorking] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
+  const [interrupted, setInterrupted] = useState<Step | 'working'>('describe');
   const [showsMissing, setShowsMissing] = useState(false);
   const [error, setError] = useState<string>();
   const settings = useReadMyAiSettings({
@@ -218,8 +219,12 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
     void run((options) => answerTextImprovement(id, answersRequest(questions, answers), options));
 
   const askToLeave = () => {
-    if (hasWorkToLose) setIsLeaving(true);
-    else onClose();
+    if (!hasWorkToLose) {
+      onClose();
+      return;
+    }
+    setInterrupted(isWorking ? 'working' : step);
+    setIsLeaving(true);
   };
 
   const chosen = passages.map(({ text }) => text.trim()).filter(Boolean);
@@ -350,11 +355,11 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
           )}
         </DialogFooter>
         <AlertModal
-          {...DISCARD_TEXT[isWorking ? 'working' : step]}
+          {...DISCARD_TEXT[interrupted]}
           isOpen={isLeaving}
           loading={false}
           onClose={() => setIsLeaving(false)}
-          onConfirm={onClose}
+          onConfirm={() => isLeaving && onClose()}
         />
       </DialogContent>
     </Dialog>

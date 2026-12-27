@@ -446,8 +446,9 @@ describe('Improve with AI', () => {
     reply.resolve(json(proposal));
 
     await dialog('Review the new text');
-    await dialogGone('Stop writing your text?');
     expect(screen.queryByText('Discard the new text?')).toBeNull();
+    await dialogGone('Stop writing your text?');
+    expect(await screen.findByRole('dialog', { name: 'Review the new text' })).toBeTruthy();
   });
 
   it('aborts and discards the draft when it is closed while the answers are sent', async () => {
