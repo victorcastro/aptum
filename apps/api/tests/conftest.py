@@ -1,17 +1,14 @@
 import os
-import sys
-from io import BytesIO
-from pathlib import Path
 
 os.environ["ENVIRONMENT"] = "test"
 os.environ["DATABASE_URL"] = "postgresql+psycopg://test:test@localhost:1/test"
 os.environ["APTUM_DATA_DIR"] = "/nonexistent/aptum-tests"
 for name in ("APTUM_BUNDLED_DATABASE_URL", "APTUM_BUNDLED_DATABASE_URL_FILE", "APTUM_SETUP_CODE"):
     os.environ[name] = ""
-sys.path.insert(0, str(Path(__file__).parent))
 
 import pytest
-from pypdf import PdfReader
+import sqlalchemy as sa
+from support.postgres import URL, alembic, roles_sync, wipe
 
 from aptum_api.core.config import get_settings
 from aptum_api.db.session import reset_engine
@@ -19,6 +16,21 @@ from aptum_api.modules.auth.service import login_attempts, password_change_attem
 from aptum_api.modules.setup import code
 from aptum_api.modules.setup.code import setup_attempts
 from aptum_api.modules.setup.state import installation_status
+
+
+def pytest_configure() -> None:
+    if os.environ.get("CI") and not URL:
+        raise pytest.UsageError(
+            "MIGRATION_TEST_DATABASE_URL is not set: in CI, the tests that need Postgres cannot be skipped"
+        )
+
+
+def pytest_collection_modifyitems(items) -> None:
+    if URL:
+        return
+    for item in items:
+        if item.get_closest_marker("postgres"):
+            item.add_marker(pytest.mark.skip(reason="MIGRATION_TEST_DATABASE_URL not set"))
 
 
 @pytest.fixture(autouse=True)
@@ -54,5 +66,12 @@ def not_installed(monkeypatch, tmp_path):
     forget()
 
 
-def pdf_text(pdf: bytes) -> str:
-    return "\n".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+@pytest.fixture(scope="module")
+def engine():
+    """An empty, migrated database with the system roles, shared by the tests of a file."""
+    wipe()
+    alembic("upgrade", "head")
+    roles_sync()
+    engine = sa.create_engine(URL, hide_parameters=True)
+    yield engine
+    engine.dispose()

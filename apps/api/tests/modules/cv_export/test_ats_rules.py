@@ -1,0 +1,160 @@
+import random
+from datetime import date
+
+from support.factories import base_cv, experience
+from support.pdf import pdf_text
+
+from aptum_api.modules.cv_export.ats import rules
+from aptum_api.modules.cv_export.ats.builder import build_ats_document
+from aptum_api.modules.cv_export.ats.pipeline import generate_ats_cv
+from aptum_api.modules.cv_export.ats.years import years_of_experience
+
+TODAY = date(2026, 10, 1)
+
+
+def _codes(result) -> list[str]:
+    return [w.code for w in result.warnings]
+
+
+def test_summary_years_claim_is_corrected_to_computed_total():
+    cv = base_cv(summary="Engineer with 20+ years of experience.")
+    result = generate_ats_cv(cv, today=TODAY)
+    assert result.document.summary == "Engineer with 14+ years of experience."
+    assert "years_corrected" in _codes(result)
+
+
+def test_true_years_claim_is_left_alone():
+    cv = base_cv(summary="Engineer with 10+ years of experience.")
+    result = generate_ats_cv(cv, today=TODAY)
+    assert result.document.summary == "Engineer with 10+ years of experience."
+    assert "years_corrected" not in _codes(result)
+
+
+def test_area_claim_uses_per_area_figure():
+    cv = base_cv(summary="5+ years in mobile development and 2 years in AI.")
+    cv.experiences[0].area = "ai"
+    cv.experiences[2].area = "frontend_mobile"
+    result = generate_ats_cv(cv, today=TODAY)
+    assert result.document.summary == "3+ years in mobile development and 2 years in AI."
+
+
+def test_missing_summary_is_built_from_headline_and_computed_years_only():
+    cv = base_cv(summary=None)
+    cv.experiences[0].area = "ai"
+    result = generate_ats_cv(cv, today=TODAY)
+    assert result.document.summary == (
+        "Senior Software Engineer with 14+ years of professional experience, including 3+ years in AI."
+    )
+
+
+def test_missing_summary_without_headline_is_a_warning():
+    result = generate_ats_cv(base_cv(summary=None, headline=None), today=TODAY)
+    assert result.document.summary is None
+    assert "missing_summary" in _codes(result)
+
+
+def test_roles_older_than_seven_years_are_compressed_recent_ones_untouched():
+    cv = base_cv()
+    cv.experiences[3].description = "Long description of an old job."
+    doc = build_ats_document(cv)
+    warnings = []
+    rules.compress_old_roles(doc, TODAY, frozenset(), warnings)
+    recent, old = doc.experiences[0], doc.experiences[3]
+    assert not recent.compressed and len(recent.bullets) == 3
+    assert old.compressed and len(old.bullets) <= 2 and old.description is None
+    assert doc.experiences[2].compressed
+
+
+_WORDS = ["ledger", "kiosk", "sensor", "pipeline", "cache", "tenant", "invoice", "webhook", "quota", "parser", "shard", "replica", "cohort", "beacon", "voucher", "gateway", "ticket", "audit", "locale", "badge", "cron", "metric", "router", "widget", "batch", "stream", "schema", "token", "vault", "lambda", "portal", "queue", "mapper", "digest", "crawler", "ranker", "bundle", "canary", "rollout", "payroll", "catalog", "checkout"]
+
+
+def _long_cv():
+    """13 roles x 8 distinct bullets (deterministic pseudo-random words), far beyond 2 pages."""
+    cv = base_cv()
+    rng = random.Random(7)
+    cv.experiences = [
+        experience(
+            f"Engineer {i}",
+            f"Company {i}",
+            date(2000 + 2 * i, 1, 1),
+            date(2001 + 2 * i, 12, 1) if i < 12 else None,
+            [" ".join(rng.sample(_WORDS, 12)).capitalize() + f" for {i * 10 + j} teams." for j in range(8)],
+        )
+        for i in range(13)
+    ]
+    return cv
+
+
+def test_two_page_limit_trims_bullets_but_never_drops_a_role():
+    cv = _long_cv()
+    result = generate_ats_cv(cv, today=TODAY)
+    assert result.pages <= 2
+    assert [e.position for e in result.document.experiences] == [f"Engineer {i}" for i in reversed(range(13))]
+    text = pdf_text(result.pdf)
+    assert all(f"Engineer {i} - Company {i}" in text for i in range(13))
+    assert "trimmed_for_length" in _codes(result)
+    newest = result.document.experiences[0]
+    assert len(newest.bullets) == 8
+
+
+def test_oldest_bullets_are_trimmed_first():
+    result = generate_ats_cv(_long_cv(), today=TODAY)
+    trimmed_items = [w.item for w in result.warnings if w.code == "trimmed_for_length"]
+    assert trimmed_items[0] == "Engineer 0 - Company 0"
+
+
+def test_near_duplicate_bullets_across_roles_are_kept_once():
+    result = generate_ats_cv(base_cv(), today=TODAY)
+    bullets = [b for e in result.document.experiences for b in e.bullets]
+    assert sum("FastAPI microservices handling 2 million" in b for b in bullets) == 1
+    assert result.document.experiences[1].bullets[0].startswith("Designed FastAPI")
+    assert "duplicate_removed" in _codes(result)
+
+
+def test_different_bullets_are_not_duplicates():
+    assert rules.DUPLICATE_THRESHOLD > 0.5
+    different = [("a", ["Built a RAG assistant for support"]), ("b", ["Migrated batch jobs to Docker on AWS"])]
+    assert rules.duplicate_bullets(different, 0.5) == []
+    same = [("a", ["Designed FastAPI services."]), ("b", ["Other work", "designed **fastapi** services!"])]
+    assert rules.duplicate_bullets(same, 1.0) == [rules.DuplicateBullet("b", 1, "a", 0)]
+
+
+def test_filler_only_bullets_removed_and_filler_with_content_warned():
+    cv = base_cv()
+    cv.experiences[0].functions[2].description = "Responsible for migrating 40 services to Kubernetes clusters."
+    result = generate_ats_cv(cv, today=TODAY)
+    bullets = [b for e in result.document.experiences for b in e.bullets]
+    assert "Collaborated with product, design and QA." not in bullets
+    assert "Responsible for migrating 40 services to Kubernetes clusters." in bullets
+    assert "filler_removed" in _codes(result) and "filler_phrase" in _codes(result)
+
+
+def test_filler_list_is_read_from_config_file():
+    phrases = rules.filler_phrases()
+    assert "responsible for" in phrases
+    assert "collaborated with product design and qa" in phrases
+
+
+def test_bullets_without_metrics_are_warned_not_invented():
+    cv = base_cv()
+    original = {f.description for e in cv.experiences for f in e.functions}
+    result = generate_ats_cv(cv, today=TODAY)
+    missing = [w for w in result.warnings if w.code == "missing_metric"]
+    assert any(w.text == "Migrated batch jobs to Docker on AWS." for w in missing)
+    assert all(w.suggestion and "metric" in w.suggestion for w in missing)
+    bullets = {b for e in result.document.experiences for b in e.bullets}
+    assert bullets <= original
+
+
+def test_years_helper_matches_pipeline():
+    cv = base_cv()
+    assert generate_ats_cv(cv, today=TODAY).years == years_of_experience(cv.experiences, TODAY)
+
+
+def test_area_claim_fails_when_area_experience_is_under_a_year():
+    cv = base_cv(summary="Engineer with 5+ years in AI.")
+    cv.experiences[0].start_date = date(2026, 4, 1)
+    cv.experiences[0].area = "ai"
+    result = generate_ats_cv(cv, today=TODAY)
+    assert result.document.summary == "Engineer with 5+ years in AI."
+    assert "years_unsupported" in _codes(result)

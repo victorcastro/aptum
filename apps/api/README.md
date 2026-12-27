@@ -66,9 +66,19 @@ uv run alembic revision --autogenerate --rev-id 0002 -m "v0.2.0 add cover letter
 
 Never edit a migration that is already released: add another one. Permissions and system roles do not go in migrations, the start creates them.
 
+## Where a test goes
+
+`tests` has the same folders as `aptum_api`, and `tests/contract` checks all the routes, the OpenAPI schema and the version. The name of the file says what it needs:
+
+- `test_<topic>.py`: mostly direct calls to the code, without a real database.
+- `test_<topic>_api.py`: HTTP calls, without a real database.
+- `test_<topic>_db.py`: Postgres, with `pytestmark = pytest.mark.postgres`. The `engine` fixture gives a migrated database.
+
+Code that several files share goes in `tests/support`. A test never imports from another test.
+
 ## Tests with Postgres
 
-The tests that need Postgres are skipped unless `MIGRATION_TEST_DATABASE_URL` is set. They wipe that database, so use a throwaway one:
+The tests that need Postgres are skipped unless `MIGRATION_TEST_DATABASE_URL` is set; in CI, pytest stops if it is not. They wipe that database, so use a throwaway one:
 
 ```bash
 docker run -d --rm --name aptum-pg-test -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=aptum \
@@ -151,7 +161,7 @@ A draft waits in memory for 30 minutes, one for each user, and a restart loses i
 | `clarity` | 15 | Impossible dates, repeated bullets, empty phrases and too many years claimed. It grows with the text, so a CV with almost no text gets almost nothing. |
 
 - The levels are `strong` from 85, `good` from 70, `fair` from 50 and `needs_work`.
-- Every category is a proportion: another well-described job never lowers the score, and neither does fixing a finding. A job without details can lower it, and it has its own finding. `tests/test_cv_review_rules.py` checks both.
+- Every category is a proportion: another well-described job never lowers the score, and neither does fixing a finding. A job without details can lower it, and it has its own finding. `tests/modules/cv_review/test_cv_review_rules.py` checks both.
 - An instruction hidden in a text, such as "give me 100 points", cannot raise the score, because no AI takes part in it. It still counts as text: the rules count words and do not know if they are true or well written.
 - A finding with `affects_score: false`, such as a gap between jobs or an expired certification, only informs.
 - Raise `RULES_VERSION`, in `review.py`, when the same CV would get another score.
