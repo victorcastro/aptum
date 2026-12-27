@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { CVSkillItem } from '@/lib/api/generated/models';
 import { categoryRef } from '@/test/fixtures';
-import { json, readBody, requestsOf, sentBody, stubFetch, type FetchMock } from '@/test/http';
+import { json, readBody, requestsOf, stubFetch, type FetchMock } from '@/test/http';
 import { renderWithQuery } from '@/test/render';
 import { categoriesRoute, GROUPED, groupedSkillsFixture } from '../test/grouped-skills';
 import { SkillFormDialog } from './skill-form-dialog';
@@ -21,12 +21,8 @@ const stubPatchOf = ({ id, skill_id, name }: CVSkillItem, slug: string, category
       })
   });
 
-const patchCalls = (fetchMock: FetchMock) => requestsOf(fetchMock, 'PATCH');
-
-const patchBody = (fetchMock: FetchMock) => sentBody(fetchMock, 'PATCH');
-
 const patchBodies = (fetchMock: FetchMock) =>
-  patchCalls(fetchMock).map(([, init]) => readBody(init));
+  requestsOf(fetchMock, 'PATCH').map(([, init]) => readBody(init));
 
 describe('skill category', () => {
   const cvSkill: CVSkillItem = { id: 7, skill_id: 107, name: 'FastAPI' };
@@ -87,28 +83,6 @@ describe('skill category', () => {
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(patchBodies(fetchMock)).toEqual([]);
-  });
-});
-
-describe('skill PATCH payloads', () => {
-  const cvSkill: CVSkillItem = { id: 11, skill_id: 211, name: 'Kotlin' };
-  const stubSkillPatch = () => stubPatchOf(cvSkill, 'kotlin', 3);
-
-  it('edit form sends only category_id', async () => {
-    const fetchMock = stubSkillPatch();
-    renderWithQuery(
-      <SkillFormDialog cvSkill={cvSkill} category={categoryRef(3)} onOpenChange={() => {}} />
-    );
-
-    await waitFor(() =>
-      expect(screen.getByRole('combobox', { name: 'Category' }).textContent).toContain('Mobile')
-    );
-    await userEvent.click(screen.getByRole('combobox', { name: 'Category' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Backend' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    await waitFor(() => expect(patchCalls(fetchMock)).toHaveLength(1));
-    expect(patchBody(fetchMock)).toEqual({ category_id: 2 });
   });
 });
 

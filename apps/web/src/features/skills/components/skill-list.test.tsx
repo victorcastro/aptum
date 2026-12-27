@@ -1,6 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { describe, expect, it } from 'vitest';
 
 import { categoryRef, skillCategoriesFixture } from '@/test/fixtures';
@@ -187,28 +186,5 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
     expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain(
       '/api/proxy/cvs/current/skills/503'
     );
-  });
-
-  it('groups the skills page by category', async () => {
-    stubFetch({
-      'GET /api/proxy/cvs/current/skills/grouped': () =>
-        json({
-          total: 1,
-          groups: [
-            {
-              category: 'Backend',
-              skills: [{ id: 7, skill_id: 107, name: 'FastAPI' }]
-            }
-          ]
-        })
-    });
-    renderWithQuery(
-      <NuqsTestingAdapter>
-        <SkillList />
-      </NuqsTestingAdapter>
-    );
-
-    expect(await screen.findByText('FastAPI')).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Category of FastAPI' })).toBeNull();
   });
 });

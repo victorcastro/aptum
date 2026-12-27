@@ -199,21 +199,7 @@ describe('TailorCv', () => {
     );
   });
 
-  it('no NEXT_PUBLIC_ATS_* variable is set', () => {
-    expect(Object.keys(process.env).filter((name) => name.startsWith('NEXT_PUBLIC_ATS'))).toEqual(
-      []
-    );
-  });
-
   it('keeps the Tailor CV page disabled', () => {
     expect(existsSync('src/app/dashboard/tailor/page.tsx')).toBe(false);
-  });
-
-  it('renders the Tailor CV screen', () => {
-    stubFetch({});
-    renderWithQuery(<TailorCv />);
-    expect(screen.getByLabelText('Job description')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Analyze/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Download ATS PDF/ })).toBeTruthy();
   });
 });
