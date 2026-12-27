@@ -11,6 +11,7 @@ from aptum_api.common.utils import clean_line, normalize_text, strip_accents
 from aptum_api.modules.cv_export.ats.text import TextIndex, are_similar
 from aptum_api.modules.cv_review.content import CVContent, Passage, passages_of
 from aptum_api.modules.cv_review.generation import (
+    FoundRequirement,
     ProblemKind,
     QuotedField,
     QuotedProblem,
@@ -21,7 +22,9 @@ from aptum_api.modules.cv_review.generation import (
 from aptum_api.modules.cv_review.phrases import (
     CLICHES,
     STOPWORDS,
+    is_generic,
     names_a_cliche,
+    same_word_forms,
     without_other_meanings,
 )
 from aptum_api.modules.cv_review.privacy import HIDDEN, HIDDEN_MARK, PersonalData
@@ -52,6 +55,8 @@ MAX_NOT_SHOWN = 4
 MAX_SUGGESTIONS_WITH_HIGH_FIT = 2
 MAX_SPELLING_FINDINGS = 3
 MIN_SUMMARY_WORDS = 3
+MAX_COMPACT_PASSAGE = 500
+MAX_COMPACT_LENGTH = 9000
 MIN_QUOTE_LENGTH = 2
 
 MAX_WRITTEN_LENGTH = 60
@@ -89,12 +94,12 @@ SEVERITIES = list(FindingSeverity)
 SOURCES = list(FindingSource)
 NOT_SHOWN = {
     TextLanguage.es: (
-        "Tu CV no muestra: {}",
-        "Si tienes experiencia con esto, cuéntalo donde lo hiciste o agrégalo a tus habilidades. Si no la tienes, no lo pongas.",
+        "No encontramos «{}» en tu CV",
+        "Si tienes experiencia con esto, cuéntalo donde lo hiciste o agrégalo a tus habilidades.",
     ),
     TextLanguage.en: (
-        "Your CV does not show: {}",
-        "If you have experience with this, say it where you used it or add it to your skills. If you do not, leave it out.",
+        "We did not find “{}” in your CV",
+        "If you have experience with this, say it where you used it or add it to your skills.",
     ),
 }
 SPELLING = {
@@ -147,6 +152,15 @@ _NOT_KNOWN_ABROAD = re.compile(
     r"|(?:fuera del? (?:peru|pais)|otros paises|outside (?:of )?(?:peru|the country)|other countries|abroad).*"
     r"(?:entien|entend|conoc|reconoc|underst|known|familiar)"
 )
+_LEVEL = r"(?:alto|alta|medio|media|bajo|baja|high|medium|low)"
+_FIT_LEVEL = re.compile(
+    rf"(?<!\w)(?:nivel de encaje|(?:encaje|fit|match)(?: \w+){{0,3}} {_LEVEL}|{_LEVEL} (?:encaje|fit|match))(?!\w)"
+)
+_ABSENCE = re.compile(
+    r"(?<!\w)(?:falta\w*|carece\w*|ausent\w*|no (?:se )?(?:muestra|menciona|aparece|encontr|incluye|tiene|cuenta|ve)\w*"
+    r"|missing|lack\w*|absent|(?:not|doesn t|don t|didn t) (?:show|mention|include|find|have|appear))(?!\w)"
+)
+_THIRD_PERSON = re.compile(r"(?:haber\w*|\w+ó)(?!\w)", re.IGNORECASE)
 _ROLE_ABROAD = re.compile(r"(?<!\w)(?:extranjer|exterior|internacional|international|abroad|overseas|remot)\w*")
 _HEADLINE = re.compile(r"(?<!\w)(?:titular|headline|presentate como|introduce yourself as|present yourself as)(?!\w)")
 
@@ -211,6 +225,17 @@ class CVEvidence:
             return None
         return None if unsupported_figures(line, self.known, self.language, names=self.names) else line
 
+    def summary(self, text: str, requirements: list[dict]) -> str | None:
+        covered = [item["text"] for item in requirements if item["status"] != RequirementStatus.missing]
+
+        def is_consistent(sentence: str) -> bool:
+            plain = normalize_text(sentence)
+            is_about_absence = _ABSENCE.search(plain) and any(_names(sentence, text) for text in covered)
+            return not _FIT_LEVEL.search(plain) and not is_about_absence
+
+        sentences = filter(is_consistent, re.split(r"(?<=[.!?])\s+", clean_line(text) or ""))
+        return self.written_sentences(" ".join(sentences), MAX_SUMMARY_LENGTH)
+
     def written_sentences(self, text: str, limit: int) -> str | None:
         kept = ""
         for sentence in re.split(r"(?<=[.!?])\s+", clean_line(text) or ""):
@@ -264,7 +289,9 @@ class CVEvidence:
 
         return min(self.find_quotes(quote, part, entry), key=is_worse, default=None)
 
-    def find_quotes(self, quote: str, part: AnalysisSection, entry: str | None = None) -> list[tuple[Passage, str]]:
+    def find_quotes(
+        self, quote: str, part: AnalysisSection | None, entry: str | None = None
+    ) -> list[tuple[Passage, str]]:
         pieces = [piece.strip() for piece in HIDDEN_MARK.split(normalize("NFC", to_plain(clean_line(quote) or "")))]
         fragment = " ".join(HIDDEN.join(pieces).strip(f" \"'“”«».{HIDDEN}").split())
         if len(fragment) < MIN_QUOTE_LENGTH:
@@ -275,7 +302,7 @@ class CVEvidence:
         return [
             (passage, match.group(0))
             for passage in self.passages
-            if passage.part == part
+            if part in (None, passage.part)
             and (not entry or entry == entry_name(passage.section, passage.entry_id))
             and (match := pattern.search(passage.text))
             and (has_meaning or len(match.group(0)) == len(passage.text))
@@ -283,11 +310,32 @@ class CVEvidence:
         ]
 
     def mentions(self, requirement: str) -> bool:
-        words, terms = _words(requirement), skill_terms(requirement)
+        terms = skill_terms(requirement)
         return any(
-            TextIndex(passage.text).find_any(terms) or bool(words) and _has_all(passage.text, words)
+            TextIndex(passage.text).find_any(terms) or _names(passage.text, requirement)
             for passage in self.passages
+            if passage.field != FindingField.institution
         )
+
+    def shows(self, quote: str) -> bool:
+        return any(passage.field != FindingField.institution for passage, _ in self.find_quotes(quote, None))
+
+    def compact_text(self) -> list[str]:
+        texts = dict.fromkeys(passage.text for passage in self.passages if passage.field != FindingField.institution)
+        kept, left = [], MAX_COMPACT_LENGTH
+        for text in texts:
+            piece = text[: min(MAX_COMPACT_PASSAGE, left)]
+            left -= len(piece)
+            kept += [piece] if piece else []
+        return kept
+
+
+def _names(text: str, requirement: str, *, every: bool = False) -> bool:
+    words = [word for word in _words(requirement) if not word.isdigit()]
+    main = [word for word in words if not is_generic(word)]
+    present = {form for word in normalize_text(text).split() for form in same_word_forms(word)}
+    found = [not present.isdisjoint(same_word_forms(word)) for word in main or words]
+    return bool(found) and (all(found) if every or not main else any(found))
 
 
 def _words(text: str) -> list[str]:
@@ -471,7 +519,10 @@ def _not_shown(text: str, language: TextLanguage) -> ReviewFinding:
 
 
 def _status(
-    requirement: Requirement, matches: list[tuple[AnalysisSection, RequirementMatch]], evidence: CVEvidence
+    requirement: Requirement,
+    matches: list[tuple[AnalysisSection, RequirementMatch]],
+    strengths: list[dict],
+    evidence: CVEvidence,
 ) -> RequirementStatus:
     proved = {
         match.status
@@ -480,7 +531,9 @@ def _status(
     }
     if "shown" in proved:
         return RequirementStatus.shown
-    return RequirementStatus.partial if proved else RequirementStatus.missing
+    text = requirement["text"]
+    is_named = evidence.mentions(text) or any(_names(strength["text"], text, every=True) for strength in strengths)
+    return RequirementStatus.partial if proved or is_named else RequirementStatus.missing
 
 
 def _strengths(
@@ -499,7 +552,8 @@ def _strengths(
 def _is_empty_praise(text: str, passage: Passage, quote: str, evidence: CVEvidence, requirements: list[str]) -> bool:
     if passage.field == FindingField.languages and quote and "Native" in passage.text:
         return not evidence.is_needed(passage.text.removesuffix("Native").strip(), requirements)
-    if names_a_cliche(text):
+    is_third_person = evidence.language == TextLanguage.es and _THIRD_PERSON.match(text)
+    if is_third_person or names_a_cliche(text):
         return True
     rest = without_other_meanings(quote)
     for phrase in CLICHES if names_a_cliche(quote) else ():
@@ -540,14 +594,14 @@ def checked_analysis(
     is_complete: bool,
 ) -> CheckedAnalysis:
     matches = [(part, match) for part, analysis in analyses.items() for match in analysis.matches]
-    strengths = _one_from_each([[(part, item) for item in analysis.strengths] for part, analysis in analyses.items()])
-    statuses = [(item["text"], _status(item, matches, evidence)) for item in requirements]
+    proposed = _one_from_each([[(part, item) for item in analysis.strengths] for part, analysis in analyses.items()])
+    strengths = _strengths(proposed, evidence, [item["text"] for item in requirements])
+    statuses = [(item["text"], _status(item, matches, strengths, evidence)) for item in requirements]
     groups = [
         [found for problem in analysis.problems if (found := _finding_of(problem, part, evidence, rule_findings))]
         for part, analysis in analyses.items()
     ]
     missing = [text for text, status in statuses if status == RequirementStatus.missing] if is_complete else []
-    missing = [text for text in missing if not evidence.mentions(text)]
     not_shown = [_not_shown(text, evidence.language) for text in missing[:MAX_NOT_SHOWN]]
     quoted = list({finding.id: finding for finding in _one_from_each(groups)}.values())
     quoted.sort(key=lambda finding: SEVERITIES.index(finding.severity))
@@ -558,7 +612,31 @@ def checked_analysis(
     findings = quoted[: MAX_AI_FINDINGS - len(not_shown)] + not_shown
     return CheckedAnalysis(
         requirements=checked,
-        strengths=_strengths(strengths, evidence, [text for text, _ in statuses]),
+        strengths=strengths,
+        findings=[finding.model_dump(mode="json") for finding in findings],
+    )
+
+
+def with_found_requirements(
+    checked: CheckedAnalysis, found: Iterable[FoundRequirement], evidence: CVEvidence, *, is_complete: bool
+) -> CheckedAnalysis:
+    names = {item["id"]: item["text"] for item in numbered(item["text"] for item in checked["requirements"])}
+    proved = {names[item.requirement] for item in found if item.requirement in names and evidence.shows(item.quote)}
+    requirements = [
+        {**item, "status": RequirementStatus.partial.value}
+        if item["text"] in proved and item["status"] == RequirementStatus.missing
+        else item
+        for item in checked["requirements"]
+    ]
+    solved = {_not_shown(text, evidence.language).id for text in proved}
+    findings = [ReviewFinding.model_validate(item) for item in checked["findings"] if item["id"] not in solved]
+    if fit_from_requirements(requirements, is_complete=is_complete) == Fit.high:
+        not_shown = [item for item in findings if item.code == FindingCode.requirement_not_shown]
+        quoted, not_shown = _most_useful([item for item in findings if item not in not_shown], not_shown)
+        findings = [*quoted, *not_shown]
+    return CheckedAnalysis(
+        requirements=requirements,
+        strengths=checked["strengths"],
         findings=[finding.model_dump(mode="json") for finding in findings],
     )
 

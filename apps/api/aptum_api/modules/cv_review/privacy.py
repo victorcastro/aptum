@@ -8,17 +8,18 @@ from aptum_api.modules.cv_review.content import CVContent
 HIDDEN = "[…]"
 HIDDEN_MARK = re.compile(r"\[\s*(?:…|\.\s*\.\s*\.)\s*\]")
 LAST_PHONE_DIGITS = 7
+LONGEST_MONEY = 12
 MIN_PHONE_DIGITS, MAX_PHONE_DIGITS = 6, 15
 
 _PARTICLES = frozenset({"a", "al", "da", "das", "de", "del", "di", "do", "dos", "e", "el", "la", "las", "los", "van", "von", "y"})
 _DOMAIN_END = r"(?:com|net|org|edu|gob|info|io|dev|pe|es|me|app)"
 _EMAIL = re.compile(
-    r"[\w.+-]+\s?(?:@|\(at\)|\[at\]|(?<=\s)arroba(?=\s))\s?"
+    r"(?<![\w.+-])[\w.+-]+\s?(?:@|\(at\)|\[at\]|(?<=\s)arroba(?=\s))\s?"
     rf"(?:[\w-]+(?:\s?\.\s?{_DOMAIN_END}(?!\w))+|[\w-]+(?:\.[\w-]+)+)",
     re.IGNORECASE,
 )
 _LINK = re.compile(
-    rf"(?:https?://|www\.)\S+|(?<![\w.])(?:[a-z0-9-]+\.)+{_DOMAIN_END}(?:\.[a-z]{{2}})?/\S+", re.IGNORECASE
+    rf"(?:https?://|www\.)\S+|(?<![\w.-])(?:[a-z0-9-]+\.)+{_DOMAIN_END}(?:\.[a-z]{{2}})?/\S+", re.IGNORECASE
 )
 _USER = re.compile(r"(?<![\w@])@[\w.-]*\w")
 _IDENTITY_NUMBER = re.compile(r"(?<!\w)DNI\W{0,3}(?:n[°º.ro]*\W{0,2})?\d{8}(?!\d)", re.IGNORECASE)
@@ -42,7 +43,7 @@ _NAMED_PHONE = re.compile(
 )
 _MONEY_BEFORE = re.compile(r"(?:S/\.?|\$|€|£|(?<!\w)(?:USD|PEN|EUR|RUC|soles))\s*:?\s*$", re.IGNORECASE)
 _UNIT_AFTER = re.compile(
-    r"\s*(?:%|€|\$|(?:de )?(?:soles|d[oó]lares|euros|USD|PEN|unidades|toneladas|kg|km|personas|clientes|usuarios|users)(?!\w))",
+    r"\s{0,3}(?:%|€|\$|(?:de )?(?:soles|d[oó]lares|euros|USD|PEN|unidades|toneladas|kg|km|personas|clientes|usuarios|users)(?!\w))",
     re.IGNORECASE,
 )
 _YEARS = re.compile(r"(?:19|20)\d{2}(?:\s*-\s*(?:19|20)\d{2})?")
@@ -54,7 +55,7 @@ def _plain_letters(text: str) -> str:
 
 def _hide_phone(match: re.Match[str]) -> str:
     number, text = match.group(0), match.string
-    is_amount = _MONEY_BEFORE.search(text[: match.start()]) or _UNIT_AFTER.match(text, match.end())
+    is_amount = _MONEY_BEFORE.search(text[max(0, match.start() - LONGEST_MONEY) : match.start()]) or _UNIT_AFTER.match(text, match.end())
     return number if is_amount or number.endswith("000 000") else HIDDEN
 
 
@@ -70,7 +71,7 @@ def _own_phone(phone: str | None) -> re.Pattern[str] | None:
     digits = re.findall(r"\d", phone or "")[-LAST_PHONE_DIGITS:]
     if len(digits) < LAST_PHONE_DIGITS:
         return None
-    return re.compile(rf"(?<!\w)(?:[\d+(][\d+() .-]*)?{r'\D{0,3}'.join(digits)}(?!\w)")
+    return re.compile(rf"(?<!\w)(?:[\d+(][\d+() .-]{{0,12}})?{r'\D{0,3}'.join(digits)}(?!\w)")
 
 
 def _own_links(urls: tuple[str, ...]) -> list[re.Pattern[str]]:

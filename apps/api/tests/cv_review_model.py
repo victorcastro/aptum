@@ -11,7 +11,7 @@ from aptum_api.modules.cv_review.prompts import SECTION_NAMES
 
 NOTHING = SectionAnalysis(matches=[], strengths=[], problems=[], misspellings=[])
 REQUIREMENTS = RoleRequirements(requirements=["Atención al cliente", "Manejo de caja", "Manejo de Excel", "Liderazgo de equipos"])
-CONCLUSION = Conclusion(summary="Tu CV va por buen camino. Cuenta mejor tu trabajo.", priorities=[])
+CONCLUSION = Conclusion(found=[], summary="Tu CV va por buen camino. Cuenta mejor tu trabajo.", priorities=[])
 
 
 class ReviewModel:

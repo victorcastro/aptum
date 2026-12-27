@@ -36,6 +36,7 @@ from aptum_api.modules.cv_review.graph import (
     analysis_graph,
     initial_state,
 )
+from aptum_api.modules.cv_review.privacy import PersonalData
 from aptum_api.modules.cv_review.prompts import section_prompts
 from aptum_api.modules.cv_review.review import review_content
 from aptum_api.modules.cv_review.schemas import (
@@ -93,7 +94,7 @@ def test_a_full_analysis():
             strengths=[("Ya tratas con clientes todos los días.", "atiendo a **40** clientes  al día")],
             problems=[problem()],
         ),
-        conclusion=Conclusion(summary="Muestras trato con clientes.", priorities=["f7", "f1", "f7", "f99"]),
+        conclusion=Conclusion(found=[], summary="Muestras trato con clientes.", priorities=["f7", "f1", "f7", "f99"]),
     )
     result = result_of(model)
     assert model.calls[0] == "requirements" and model.calls[-1] == "conclusion"
@@ -112,7 +113,7 @@ def test_the_review_is_the_same_as_the_one_of_the_rules_and_ai_never_changes_it(
     expected = review_content(content("saleswoman"), TODAY).model_dump(mode="json")
     model = ReviewModel(
         experience=analysis(problems=[problem(entry=None, quote="Vendedora")]),
-        conclusion=Conclusion(summary="Todo está muy bien.", priorities=[]),
+        conclusion=Conclusion(found=[], summary="Todo está muy bien.", priorities=[]),
     )
     result = result_of(model)
     assert result["review"] == expected
@@ -227,12 +228,74 @@ def test_only_a_problem_about_the_text_of_a_rule_is_discarded():
 def test_what_the_cv_already_says_is_not_missing():
     requirements = RoleRequirements(requirements=["Excel", "Inventarios", "Atención al cliente", "Contabilidad de costos"])
     result = result_of(ReviewModel(requirements=requirements), "saleswoman")
-    assert {item["status"] for item in result["requirements"]} == {"missing"}
+    assert [item["status"] for item in result["requirements"]] == ["missing", "partial", "partial", "missing"]
     not_shown = [item for item in result["findings"] if item["code"] == "requirement_not_shown"]
     assert [item["title"] for item in not_shown] == [
-        "Tu CV no muestra: Excel", "Tu CV no muestra: Contabilidad de costos",
+        "No encontramos «Excel» en tu CV", "No encontramos «Contabilidad de costos» en tu CV",
     ]  # fmt: skip
     assert all(item["detail"].startswith("Si tienes experiencia") for item in not_shown)
+
+
+def one_job(role, *bullets, **changes):
+    source = content("saleswoman")
+    return replace(source, target_role=role, summary=None, skills=(), jobs=(replace(source.jobs[0], bullets=bullets, skills=()),), **changes)
+
+
+def statuses(result):
+    return [item["status"] for item in result["requirements"]]
+
+
+def test_a_requirement_named_in_the_cv_is_not_missing():
+    requirements = RoleRequirements(requirements=["Uso de electrodos", "Gestión de proyectos", "Trabajo en equipo"])
+    source = one_job("Soldador", "Preparé las piezas y el electrodo.", "Hice la gestión de caja con un equipo.")
+    result = result_of(ReviewModel(requirements=requirements), source)
+    assert statuses(result) == ["partial", "missing", "missing"]
+    assert len([item for item in result["findings"] if item["code"] == "requirement_not_shown"]) == 2
+
+
+def test_a_strength_that_covers_a_requirement_shows_it():
+    source = one_job("Almacenero", "Conté la mercadería cada mes y revisé los faltantes.")
+    made = analysis(strengths=[("Haces gestión de inventarios cada mes.", "Conté la mercadería cada mes")])
+    requirements = RoleRequirements(requirements=["Gestión de inventarios", "Despacho de pedidos"])
+    result = result_of(ReviewModel(requirements=requirements, experience=made), source)
+    assert statuses(result) == ["partial", "missing"] and len(result["strengths"]) == 1
+
+
+def test_the_last_call_finds_requirements_written_in_another_language():
+    safety = replace(content("technician").certificates[0], name="Seguridad en trabajos eléctricos", issuer="Welding Institute")
+    source = one_job("Electrician", "Instalé tableros.", certificates=(safety,))
+    requirements = RoleRequirements(requirements=["Occupational safety protocols", "Welding", "Blueprint reading"])
+    found = [
+        {"requirement": "r1", "quote": "Seguridad en trabajos eléctricos"},
+        {"requirement": "r2", "quote": "Welding Institute"},
+        {"requirement": "r3", "quote": "Leo planos"},
+        {"requirement": "r9", "quote": "Instalé tableros"},
+    ]
+    first = result_of(ReviewModel(requirements=requirements), source, EN)
+    names = [f"f{number}" for number in range(1, 40)]
+    conclusion = Conclusion(
+        found=found, priorities=names[::-1],
+        summary="You install panels. Your CV does not mention safety protocols. The fit is low. Explain your tasks better.",
+    )  # fmt: skip
+    model = ReviewModel(requirements=requirements, conclusion=conclusion)
+    result = result_of(model, source, EN)
+    assert (statuses(first), first["fit"]) == (["missing"] * 3, "low")
+    assert (statuses(result), result["fit"]) == (["partial", "missing", "missing"], "low")
+    assert result["summary"] == "You install panels. Explain your tasks better."
+    solved = next(item["id"] for item in first["findings"] if "safety" in item["title"])
+    assert solved not in [*result["priorities"], *(item["id"] for item in result["findings"])]
+    assert "Seguridad en trabajos" in model.prompts["conclusion"][1] and "Welding Institute" not in model.prompts["conclusion"][1]
+
+
+def test_the_fit_is_calculated_again_with_what_the_last_call_finds():
+    requirements = RoleRequirements(requirements=["Uso de Excel", "Electricidad", "Planos"])
+    made = analysis(matches=[("r1", "shown", QUOTE), ("r2", "shown", QUOTE)])
+    source = one_job("Técnico", QUOTE, "Leí esquemas de cada obra.")
+    assert result_of(ReviewModel(requirements=requirements, experience=made), source)["fit"] == "high"
+    made = analysis(matches=[("r1", "shown", QUOTE)])
+    last = Conclusion(found=[{"requirement": "r3", "quote": "Leí esquemas"}], summary="", priorities=[])
+    assert result_of(ReviewModel(requirements=requirements, experience=made), source)["fit"] == "low"
+    assert result_of(ReviewModel(requirements=requirements, experience=made, conclusion=last), source)["fit"] == "medium"
 
 
 def test_a_match_with_a_false_quote_or_an_unknown_requirement_does_not_count():
@@ -300,13 +363,13 @@ def test_the_fit_comes_from_the_requirements_and_the_first_ones_weigh_more(statu
 
 
 def test_a_summary_with_an_invented_figure_is_replaced():
-    result = result_of(ReviewModel(conclusion=Conclusion(summary="Cumples el 80% del puesto.", priorities=[])))
+    result = result_of(ReviewModel(conclusion=Conclusion(found=[], summary="Cumples el 80% del puesto.", priorities=[])))
     assert "80" not in result["summary"] and result["summary"].startswith("Tu CV")
 
 
 def test_a_summary_loses_only_the_sentence_that_is_not_valid():
     def summary(text):
-        return result_of(ReviewModel(conclusion=Conclusion(summary=text, priorities=[])))["summary"]
+        return result_of(ReviewModel(conclusion=Conclusion(found=[], summary=text, priorities=[])))["summary"]
 
     good = "Muestras trato con clientes. Cuenta mejor tus inventarios."
     assert summary(f"{good} Cumples el 80% del puesto.") == good
@@ -404,6 +467,13 @@ def test_no_call_gets_personal_data():
         assert public in json.loads(model.prompts["presentation"][1].split(">\n", 1)[1].rsplit("\n</", 1)[0])["summary"], public
 
 
+def test_strange_long_texts_are_hidden_without_getting_stuck():
+    personal_data = PersonalData(private_source(""))
+    for piece in ("a", "a-", "a.", "a@", "@a-", "9 ", "tel ", "rosa ", "rosa a ", " ", "S/ ", "912345678 ", "rosaquispe.pe/"):
+        personal_data.hide(piece * (100_000 // len(piece)))
+    assert personal_data.hide(f"{'a' * 100_000} rosa@example.com").endswith("a […]")
+
+
 def test_a_hidden_text_can_be_quoted_and_the_mark_never_reaches_the_person():
     source = private_source("Soy Rosa Quispe y vendo ropa.")
     made = [
@@ -411,7 +481,7 @@ def test_a_hidden_text_can_be_quoted_and_the_mark_never_reaches_the_person():
         problem("Hago reportes", entry=None, detail="Escribe tu nombre en lugar de […]."),
         problem("Uso […] datos", entry=None),
     ]
-    conclusion = Conclusion(summary="Hola, [...]. Muestras buenos reportes de ventas.", priorities=[])
+    conclusion = Conclusion(found=[], summary="Hola, [...]. Muestras buenos reportes de ventas.", priorities=[])
     result = result_of(ReviewModel(presentation=analysis(problems=made), conclusion=conclusion), source)
     quotes = [item["quote"] for item in result["findings"] if item["quote"]]
     assert quotes == ["Soy Rosa Quispe y vendo ropa"]
@@ -526,7 +596,7 @@ def test_words_of_peru_are_not_a_problem():
 def test_strengths_are_real_and_each_one_is_about_another_skill():
     source = content("complete")
     source = replace(source, summary="Persona proactiva. I use Excel every day.")
-    top = analysis(strengths=[("Eres proactiva.", "Persona proactiva"), ("Usas Excel a diario.", "I use Excel every day")])
+    top = analysis(strengths=[("Eres proactiva.", "Persona proactiva"), ("Calculó el IGV.", "every day"), ("Haberte usado Excel.", "Excel every"), ("Usas Excel a diario.", "I use Excel every day")])
     background = analysis(strengths=[("Hablas español.", "Spanish Native"), ("Python te sirve.", "Python")])
     jobs = analysis(strengths=[("Preparas reportes en Excel.", "daily sales file")])
     model = ReviewModel(presentation=top, background=background, experience=jobs)

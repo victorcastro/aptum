@@ -62,6 +62,12 @@ class SectionAnalysis(_Generated):
     misspellings: list[Misspelling]
 
 
+class FoundRequirement(_Generated):
+    requirement: str
+    quote: str
+
+
 class Conclusion(_Generated):
+    found: list[FoundRequirement]
     summary: str
     priorities: list[str]

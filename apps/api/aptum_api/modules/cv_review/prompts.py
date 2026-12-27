@@ -51,7 +51,8 @@ requirement when you have to suppose something, when the task only might include
 - The same task with other words, or in another language, counts.
 - When you hesitate between "partial" and leaving it out, leave it out.
 
-strengths: up to 2 things in this part that help the person to get target_role. text says in one sentence why it helps. \
+strengths: up to 2 things in this part that help the person to get target_role. text says in one sentence why it helps, and always speaks to the person: "Calculas el IGV" or "Usaste comprobantes", never \
+"Calculó el IGV", "Calcula el IGV" or "Haber usado comprobantes". \
 Each one is about a different skill and has a different quote. Choose what the person did or knows, never empty qualities, \
 such as being proactive or working under pressure, and never a native language, except when target_role asks for it. When this part shows none of the requirements, look for one \
 real skill or task that also helps in target_role and say why; return none only when there is none.
@@ -74,7 +75,9 @@ understood in other countries; you can suggest a more professional word.
 - already_found are problems that the person already knows. Do not repeat them.
 - Spelling is not a problem of this list. Do not look for small improvements.
 
-misspellings: the words of the texts with a clear spelling mistake, such as "hise" or "tiemda", up to 6.
+misspellings: the words of the texts with a clear spelling mistake, such as "hise" or "tiemda". Check every entry and every \
+bullet one by one, from the first to the last, and do not stop when you find mistakes in one of them. Up to 6 for each entry.
+- entry is the entry that has the word, or null when the data has no entries.
 - written is the wrong word exactly as it is in the data, and correct is the same word well written.
 - Only mistakes that any dictionary confirms. Never include names of people, companies, places, brands or products, \
 technical terms, words in another language, words of Peru that are correct there, a different style, or capital letters \
@@ -96,12 +99,15 @@ CONCLUSION_PROMPT = """You close the review of a CV. The person wants the job in
 
 {data_rule}
 
-- summary: two or three sentences. Say how the CV fits the role today, what helps most and what to improve first. fit is \
-already decided and the summary must agree with it: "high" means that the CV shows most of what the role asks for, \
-"medium" a part of it and "low" little of it. When it is null, do not talk about it.
-- When fit is "low", start with a real strength of the person that also helps in target_role, if strengths has one, and \
-be encouraging without promising anything.
-- A requirement that is "missing" may be something that the person has but did not write.
+- found: cv has the texts of the CV, and requirements_to_find are the requirements that nobody has found in it yet. Look \
+for each one, also with other words or in another language: a certificate called "Seguridad en trabajos eléctricos" shows \
+"occupational safety protocols". Return only the ones that the CV really shows, with requirement as its id and quote as the \
+exact fragment of 2 to 20 words of cv that proves it, copied without changes or translation. When you have to suppose \
+something, leave it out.
+- summary: two or three sentences. Say what helps the person most for the role today and what to improve first. Never say \
+how high or low the fit is, how much of what the role asks for the CV shows, or which requirements are missing.
+- Start with a real strength of the person that also helps in target_role, if strengths has one, and be encouraging \
+without promising anything.
 - {headline_rule}
 - priorities: up to {max_priorities} ids of findings, the ones that the person should solve first. Put first the errors, \
 then what helps most to get target_role. When two findings are about the same thing, choose only the most useful one. \

@@ -73,6 +73,18 @@ _PERSON_BEFORE = re.compile(
     r"|\w+d[oe]ra?|\w+dor|\w+ista|tecnic[oa]|secretari[oa]|operari[oa]|cajer[oa]|cociner[oa]|enfermer[oa]|obrer[oa]"
     r"|meser[oa]|ingenier[oa]|niner[oa]) $"
 )
+GENERIC_WORDS = frozenset({
+    "ability", "administracion", "advanced", "analisis", "analysis", "area", "atencion", "avanzado", "basic", "basico",
+    "buena", "capacidad", "conocimiento", "control", "coordinacion", "coordination", "desarrollo", "development",
+    "elaboracion", "equipment", "equipo", "experience", "experiencia", "general", "gestion", "good", "habilidad", "handling",
+    "herramienta", "intermedio", "knowledge", "level", "management", "manejo", "metodo", "method", "nivel", "norma",
+    "operacion", "operation", "organizacion", "organization", "persona", "personal", "planificacion", "planning", "practica",
+    "practice", "preparacion", "preparation", "procedimiento", "procedure", "proceso", "process", "professional",
+    "profesional", "program", "programa", "protocol", "protocolo", "registro", "regla", "revision", "rule", "seguimiento",
+    "service", "servicio", "sistema", "skill", "software", "standard", "supervision", "support", "system", "tarea", "task",
+    "team", "technical", "technique", "tecnica", "tecnico", "tool", "trabajo", "usage", "use", "using", "uso", "work",
+    "working",
+})  # fmt: skip
 _YEARS_IN_WORDS = {word: value for word, value in {**ONES, **SMALL}.items() if 0 < value <= 60}
 _NUMBER = rf"\d{{1,2}}|{'|'.join(sorted(_YEARS_IN_WORDS, key=len, reverse=True))}"
 _COMPANY_BEFORE = re.compile(r"(?<!\w)(?:empresa|compania|company|firm|negocio|tienda|business)(?: \w+){0,4} $", re.IGNORECASE)
@@ -125,6 +137,15 @@ def without_other_meanings(text: str) -> str:
 def _only_about_the_person(match: re.Match[str]) -> str:
     before = match.string[: match.start()]
     return match.group(0) if not before or _PERSON_BEFORE.search(before) else "activa"
+
+
+def same_word_forms(word: str) -> set[str]:
+    forms = {word, *(word.removesuffix(ending) for ending in ("s", "es")), re.sub(r"ces$", "z", word)}
+    return {form for form in forms if len(form) > 2 or form == word}
+
+
+def is_generic(word: str) -> bool:
+    return not GENERIC_WORDS.isdisjoint(same_word_forms(word))
 
 
 def names_a_cliche(text: str) -> bool:

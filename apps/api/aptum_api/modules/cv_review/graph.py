@@ -16,7 +16,6 @@ from aptum_api.common.enums import TextLanguage
 from aptum_api.common.utils import normalize_text
 from aptum_api.core.exceptions import AptumError
 from aptum_api.modules.cv_review.checks import (
-    MAX_SUMMARY_LENGTH,
     SUMMARIES,
     CheckedAnalysis,
     CVEvidence,
@@ -28,6 +27,7 @@ from aptum_api.modules.cv_review.checks import (
     fit_from_requirements,
     in_order,
     numbered,
+    with_found_requirements,
 )
 from aptum_api.modules.cv_review.content import CVContent
 from aptum_api.modules.cv_review.generation import (
@@ -45,6 +45,7 @@ from aptum_api.modules.cv_review.review import review_content
 from aptum_api.modules.cv_review.schemas import (
     MAX_PRIORITIES,
     AnalysisSection,
+    RequirementStatus,
     ReviewFinding,
     ReviewRead,
 )
@@ -229,13 +230,19 @@ def _prioritize(state: AnalysisState, runtime: Context) -> AnalysisState:
     notices = [LONG_CV_NOTICE] if has_entries_left_out(context.content) else []
     if failed:
         notices.append(FAILED_SECTIONS_NOTICE)
-    fit = fit_from_requirements(checked["requirements"], is_complete=not failed)
-    if fit is None:
-        notices.append(NO_FIT_NOTICE)
+    evidence = CVEvidence(context.content, context.language)
+    missing = [
+        requirement
+        for requirement, item in zip(state["requirements"], checked["requirements"], strict=True)
+        if item["status"] == RequirementStatus.missing
+    ]
     data = {
         "target_role": context.content.target_role or "",
-        "fit": fit.value if fit else None,
-        "requirements": checked["requirements"],
+        "requirements_in_the_cv": [
+            item["text"] for item in checked["requirements"] if item["status"] != RequirementStatus.missing
+        ],
+        "requirements_to_find": missing,
+        "cv": evidence.compact_text() if missing else [],
         "strengths": [item["text"] for item in checked["strengths"]],
         "findings": [_finding_data(name, finding) for name, finding in names.items()],
         "parts_not_reviewed": [section.value for section in failed],
@@ -246,15 +253,21 @@ def _prioritize(state: AnalysisState, runtime: Context) -> AnalysisState:
         summary, chosen = None, []
         notices.append(NO_CONCLUSION_NOTICE)
     else:
-        summary = CVEvidence(context.content, context.language).written_sentences(answer.summary, MAX_SUMMARY_LENGTH)
+        checked = with_found_requirements(checked, answer.found, evidence, is_complete=not failed)
+        ai_findings = [ReviewFinding.model_validate(item) for item in checked["findings"]]
+        summary = evidence.summary(answer.summary, checked["requirements"])
         chosen = [names[name].id for name in answer.priorities if name in names]
+    fit = fit_from_requirements(checked["requirements"], is_complete=not failed)
+    if fit is None:
+        notices.append(NO_FIT_NOTICE)
     return {
+        "checked": checked,
         "conclusion": {
             "fit": fit.value if fit else None,
             "summary": summary or SUMMARIES[context.language][fit],
             "priorities": final_priorities(chosen, [*rule_findings, *ai_findings]),
             "notices": notices,
-        }
+        },
     }
 
 
