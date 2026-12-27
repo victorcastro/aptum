@@ -39,16 +39,18 @@ Each folder of `aptum_api/modules` is one area. `aptum_api/ai` is the client of 
 | `cvs` | The user's CVs and everything in them. `X-Aptum-CV` names the CV that `/cvs/current` uses; without it, it is the default one. |
 | `cv_export` | Renders a CV as PDF, Word or Markdown, with the ATS report. |
 | `text_improvement` | Proposes a better text for one field of a CV, with AI. It never saves it. |
+| `cv_review` | Scores a CV with fixed rules and, if the user asks, compares it with the target role with AI. It saves nothing. |
 | `backup` | Saves CVs to a file and restores them. |
 | `ai_settings` | Each user's AI provider, model and encrypted key. |
 
 `uv run lint-imports` checks these rules, also through indirect imports. The contracts are in `pyproject.toml`.
 
 - `common` and `ai` import nothing from `modules`.
-- `cvs` never imports `cv_export`, `cv_import`, `text_improvement`, `backup`, `setup`, `ai_settings` or `ai`.
-- `cv_export` never imports `cv_import`, `text_improvement`, `backup`, `setup` or `ai_settings`.
-- `cv_import` never imports `text_improvement`, `backup` or `setup`.
-- `text_improvement` never imports `cv_import`, `cv_export`, `backup` or `setup`.
+- `cvs` never imports `cv_export`, `cv_import`, `cv_review`, `text_improvement`, `backup`, `setup`, `ai_settings` or `ai`.
+- `cv_export` never imports `cv_import`, `cv_review`, `text_improvement`, `backup`, `setup` or `ai_settings`.
+- `cv_import` never imports `cv_review`, `text_improvement`, `backup` or `setup`.
+- `text_improvement` never imports `cv_import`, `cv_export`, `cv_review`, `backup` or `setup`.
+- `cv_review` never imports `cv_import`, `text_improvement`, `backup` or `setup`.
 
 The backup file keeps its own format: its `profiles` key is the list of CVs, so files saved with older versions still restore.
 
@@ -134,6 +136,33 @@ A draft waits in memory for 30 minutes, one for each user, and a restart loses i
 - A draft waits in memory like the one of an import, in its own store (`ai/pending.py`): one for each user, for 30 minutes. Discarding a draft or starting another one also cancels the text that is being written: no more AI calls start, and its request answers `409`. It counts as active until its last call ends.
 
 `target_role` is private: it is in the backup, but never in an exported CV.
+
+## Review a CV
+
+`modules/cv_review` has two parts. Neither saves anything, and the AI never changes the score.
+
+**Rules.** `GET /cvs/current/review` returns a score from 0 to 100, its four categories and the findings. It is plain code: it needs no AI key, and the same CV on the same day always gets the same score. An empty CV has no score.
+
+| Category | Weight | What it looks at |
+| --- | --- | --- |
+| `evidence` | 40 | The share of jobs with enough detail, and a little for having any figure. Without jobs, the projects or the studies count, whichever is better; studies alone reach 85%. |
+| `presentation` | 25 | Name, contact, headline, summary, location and link. |
+| `background` | 20 | Studies or certifications, skills (five for the maximum) and languages. |
+| `clarity` | 15 | Impossible dates, repeated bullets, empty phrases and too many years claimed. It grows with the text, so a CV with almost no text gets almost nothing. |
+
+- The levels are `strong` from 85, `good` from 70, `fair` from 50 and `needs_work`.
+- Every category is a proportion: another well-described job never lowers the score, and neither does fixing a finding. `tests/test_cv_review_rules.py` checks both.
+- A finding with `affects_score: false`, such as a gap between jobs or an expired certification, only informs.
+- Raise `RULES_VERSION`, in `review.py`, when the same CV would get another score.
+
+**AI.** `POST /cvs/current/review/analysis` compares the CV with its `target_role`, with the user's own key. `DELETE` on the same address cancels it: no more AI calls start and the request answers `409`.
+
+- The graph is `rules`, `requirements`, one call for each section with content, `check` and `prioritize`: six AI calls at most, two at a time, and 240 seconds for all of them.
+- The requirements are what the AI knows about the role, not a job offer.
+- Each call receives one section, without the name, the contact details or the links, which are also hidden when they are inside a text.
+- `check` is code. It discards a finding or a strength whose quote is not in the CV, one with a figure that is not in the CV, one about age, photo, marital status or gaps, and one that repeats a rule about the same text. A requirement that the AI did not see but the CV names is `partial`, not `missing`. The advice about a missing requirement is a fixed text that starts with "if you have experience".
+- If a section fails, the answer lists it in `failed_sections`. If the last call fails, code decides the order and the fit; with a failed section too, `fit` is `null`.
+- `priorities` mixes ids of rules and AI findings, ten at most. An error of the rules is always in it, even when there are more than ten.
 
 ## Roles and permissions
 

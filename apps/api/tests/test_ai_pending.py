@@ -71,3 +71,20 @@ def test_a_store_does_not_abandon_unless_it_is_asked_to():
     with pytest.raises(ConflictError, match="busy"):
         runs.discard(pending.id, 1)
     assert not pending.abandoned
+
+
+def test_the_current_run_of_a_user_can_be_cancelled_without_its_id():
+    runs = store(max_active=10)
+    runs.cancel_current(1)
+    waiting = runs.open(1, uuid4(), Run())
+    runs.wait_for_user(waiting, [])
+    other = runs.open(2, uuid4(), Run())
+    runs.cancel_current(1)
+    assert waiting.run.erased and len(runs) == 1 and not other.abandoned
+    busy = [runs.open(1, uuid4(), Run()) for _ in range(3)]
+    runs.cancel_current(1)
+    assert all(pending.abandoned for pending in busy) and not other.abandoned
+    with pytest.raises(ConflictError, match="starting"):
+        runs.open(1, uuid4(), Run())
+    runs.remove(busy[0])
+    runs.open(1, uuid4(), Run())

@@ -1,6 +1,6 @@
 [project]
 name = "aptum-api"
-version = "0.8.0"
+version = "0.9.0"
 description = "Aptum backend: CV data and ATS-friendly CV generation, with role-based access control."
 readme = "README.md"
 authors = [
@@ -77,44 +77,60 @@ forbidden_modules = [
     "aptum_api.modules.backup",
     "aptum_api.modules.cv_export",
     "aptum_api.modules.cv_import",
+    "aptum_api.modules.cv_review",
     "aptum_api.modules.setup",
     "aptum_api.modules.text_improvement",
 ]
 
 [[tool.importlinter.contracts]]
 id = "cv-export"
-name = "cv_export does not depend on backup, setup, ai_settings, cv_import or text_improvement"
+name = "cv_export does not depend on backup, setup, ai_settings, cv_import, cv_review or text_improvement"
 type = "forbidden"
 source_modules = ["aptum_api.modules.cv_export"]
 forbidden_modules = [
     "aptum_api.modules.ai_settings",
     "aptum_api.modules.backup",
     "aptum_api.modules.cv_import",
+    "aptum_api.modules.cv_review",
     "aptum_api.modules.setup",
     "aptum_api.modules.text_improvement",
 ]
 
 [[tool.importlinter.contracts]]
 id = "cv-import"
-name = "cv_import does not depend on backup, setup or text_improvement"
+name = "cv_import does not depend on backup, setup, cv_review or text_improvement"
 type = "forbidden"
 source_modules = ["aptum_api.modules.cv_import"]
 forbidden_modules = [
     "aptum_api.modules.backup",
+    "aptum_api.modules.cv_review",
     "aptum_api.modules.setup",
     "aptum_api.modules.text_improvement",
 ]
 
 [[tool.importlinter.contracts]]
 id = "text-improvement"
-name = "text_improvement does not depend on backup, setup, cv_import or cv_export"
+name = "text_improvement does not depend on backup, setup, cv_import, cv_export or cv_review"
 type = "forbidden"
 source_modules = ["aptum_api.modules.text_improvement"]
 forbidden_modules = [
     "aptum_api.modules.backup",
     "aptum_api.modules.cv_export",
     "aptum_api.modules.cv_import",
+    "aptum_api.modules.cv_review",
     "aptum_api.modules.setup",
+]
+
+[[tool.importlinter.contracts]]
+id = "cv-review"
+name = "cv_review does not depend on backup, setup, cv_import or text_improvement"
+type = "forbidden"
+source_modules = ["aptum_api.modules.cv_review"]
+forbidden_modules = [
+    "aptum_api.modules.backup",
+    "aptum_api.modules.cv_import",
+    "aptum_api.modules.setup",
+    "aptum_api.modules.text_improvement",
 ]
 
 [tool.pytest.ini_options]

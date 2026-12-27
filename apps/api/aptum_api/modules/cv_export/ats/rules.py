@@ -2,7 +2,8 @@
 reorder saved content (and fix a years claim to the computed figure); they never add facts."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Hashable, Iterable, Sequence
+from dataclasses import dataclass
 from datetime import date
 from functools import cache
 from pathlib import Path
@@ -11,7 +12,7 @@ from aptum_api.common.richtext import to_plain
 from aptum_api.common.utils import normalize_text
 from aptum_api.modules.cv_export.ats.document import ATSDocument, ATSExperience
 from aptum_api.modules.cv_export.ats.report import CVWarning
-from aptum_api.modules.cv_export.ats.text import similarity
+from aptum_api.modules.cv_export.ats.text import are_similar
 from aptum_api.modules.cv_export.ats.years import (
     YEARS_CLAIM,
     YearsOfExperience,
@@ -44,8 +45,70 @@ def has_metric(text: str) -> bool:
     return bool(re.search(r"\d", text))
 
 
-def meaningful_words(text: str) -> list[str]:
-    return [word for word in normalize_text(text).split() if len(word) > 1 and word not in _STOPWORDS]
+def meaningful_words(text: str, stopwords: frozenset[str] = _STOPWORDS) -> list[str]:
+    return [word for word in normalize_text(text).split() if len(word) > 1 and word not in stopwords]
+
+
+@dataclass(frozen=True)
+class FillerMatch:
+    phrase: str
+    only_filler: bool
+
+
+def find_filler(text: str, phrases: Sequence[str], stopwords: frozenset[str] = _STOPWORDS) -> FillerMatch | None:
+    normalized = normalize_text(to_plain(text))
+    phrase = next((p for p in phrases if re.search(rf"(?<!\w){re.escape(p)}(?!\w)", normalized)), None)
+    if phrase is None:
+        return None
+    return FillerMatch(phrase, len(meaningful_words(normalized.replace(phrase, " "), stopwords)) < 3)
+
+
+@dataclass(frozen=True)
+class DuplicateBullet[K: Hashable]:
+    role: K
+    index: int
+    original_role: K
+    original_index: int
+
+
+def duplicate_bullets[K: Hashable](
+    roles: Iterable[tuple[K, Sequence[str]]], threshold: float = DUPLICATE_THRESHOLD
+) -> list[DuplicateBullet[K]]:
+    seen: list[tuple[K, int, str]] = []
+    duplicates = []
+    for role, bullets in roles:
+        for index, bullet in enumerate(bullets):
+            text = normalize_text(to_plain(bullet))
+            original = next((item for item in seen if are_similar(item[2], text, threshold)), None)
+            if original is None:
+                seen.append((role, index, text))
+            else:
+                duplicates.append(DuplicateBullet(role, index, original[0], original[1]))
+    return duplicates
+
+
+@dataclass(frozen=True)
+class YearsClaim:
+    start: int
+    text: str
+    claimed: int
+    area: str | None
+    supported: int
+
+
+def overstated_years(
+    text: str,
+    years: YearsOfExperience,
+    pattern: re.Pattern[str] = YEARS_CLAIM,
+    read: Callable[[str], int] = int,
+) -> list[YearsClaim]:
+    claims = []
+    for match in pattern.finditer(text):
+        area = claim_area(text[match.end() :])
+        claim = YearsClaim(match.start(), match.group(0), read(match.group(1)), area, true_figure(years, area))
+        if claim.claimed > claim.supported:
+            claims.append(claim)
+    return claims
 
 
 def _months_ago(value: date, today: date) -> int:
@@ -71,12 +134,13 @@ def apply_summary_rules(doc: ATSDocument, years: YearsOfExperience, warnings: li
             ))
         return
 
+    overstated = {claim.start: claim for claim in overstated_years(doc.summary, years)}
+
     def fix(match: re.Match[str]) -> str:
-        claimed = int(match.group(1))
-        area = claim_area(doc.summary[match.end():])
-        figure = true_figure(years, area)
-        if claimed <= figure:
+        claim = overstated.get(match.start())
+        if claim is None:
             return match.group(0)
+        claimed, area, figure = claim.claimed, claim.area, claim.supported
         if figure < 1:
             warnings.append(CVWarning(
                 "years_unsupported",
@@ -103,13 +167,11 @@ def remove_filler(doc: ATSDocument, warnings: list[CVWarning]) -> None:
     for exp in doc.experiences:
         kept: list[str] = []
         for bullet in exp.bullets:
-            normalized = normalize_text(to_plain(bullet))
-            phrase = next((p for p in phrases if re.search(rf"(?<!\w){re.escape(p)}(?!\w)", normalized)), None)
-            if phrase is None:
+            filler = find_filler(bullet, phrases)
+            if filler is None:
                 kept.append(bullet)
                 continue
-            rest = normalized.replace(phrase, " ")
-            if len(meaningful_words(rest)) < 3:
+            if filler.only_filler:
                 warnings.append(CVWarning(
                     "filler_removed", "Bullet removed: it only contains a filler phrase.",
                     section="experience", item=exp.title, text=bullet,
@@ -118,7 +180,7 @@ def remove_filler(doc: ATSDocument, warnings: list[CVWarning]) -> None:
                 continue
             kept.append(bullet)
             warnings.append(CVWarning(
-                "filler_phrase", f"Bullet uses the filler phrase \"{phrase}\".",
+                "filler_phrase", f"Bullet uses the filler phrase \"{filler.phrase}\".",
                 section="experience", item=exp.title, text=bullet,
                 suggestion="Start with an action verb (built, led, reduced) and the result.",
             ))
@@ -128,20 +190,20 @@ def remove_filler(doc: ATSDocument, warnings: list[CVWarning]) -> None:
 def remove_duplicates(doc: ATSDocument, warnings: list[CVWarning], threshold: float = DUPLICATE_THRESHOLD) -> None:
     """Near-duplicate bullets (normalized similarity >= threshold) are kept once, in the most
     recent role (roles are ordered newest first)."""
-    seen: list[tuple[str, str]] = []
-    for exp in doc.experiences:
+    found = duplicate_bullets(((role, exp.bullets) for role, exp in enumerate(doc.experiences)), threshold)
+    duplicates = {(duplicate.role, duplicate.index): duplicate for duplicate in found}
+    for role, exp in enumerate(doc.experiences):
         kept: list[str] = []
-        for bullet in exp.bullets:
-            plain = to_plain(bullet)
-            original = next(((b, role) for b, role in seen if similarity(to_plain(b), plain) >= threshold), None)
-            if original is not None:
+        for index, bullet in enumerate(exp.bullets):
+            duplicate = duplicates.get((role, index))
+            if duplicate is not None:
+                original = doc.experiences[duplicate.original_role].title
                 warnings.append(CVWarning(
-                    "duplicate_removed", f"Bullet removed: near-duplicate of a bullet in \"{original[1]}\".",
+                    "duplicate_removed", f"Bullet removed: near-duplicate of a bullet in \"{original}\".",
                     section="experience", item=exp.title, text=bullet,
                 ))
                 continue
             kept.append(bullet)
-            seen.append((bullet, exp.title))
         exp.bullets = kept
 
 

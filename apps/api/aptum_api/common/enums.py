@@ -94,3 +94,15 @@ class AuditAction(StrEnum):
     role_create = "role.create"
     role_update = "role.update"
     role_delete = "role.delete"
+
+
+class TextKind(StrEnum):
+    summary = "summary"
+    experience_description = "experience_description"
+    responsibilities = "responsibilities"
+    project_description = "project_description"
+
+
+class TextLanguage(StrEnum):
+    es = "es"
+    en = "en"

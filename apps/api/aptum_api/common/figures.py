@@ -141,6 +141,8 @@ _RANGE = re.compile(r" ?(?:-|–|—|/|,|a|al|y|o|u|e|hasta|to|and|or) ?(?:y |o 
 _STRICT_RANGE = re.compile(r"-|–|—| (?:a|al|hasta|to) ", re.IGNORECASE)
 _VAGUE_LINK = re.compile(r" (?:de|of)(?!\w)", re.IGNORECASE)
 
+_ACRONYM_BEFORE = re.compile(r"(?<![^\W_])(?!(?:USD|PEN|EUR|GBP|BRL|MXN|COP|CLP|ARS)(?!\w))[A-Z]{2,}[ -]?$")
+
 
 @dataclass(frozen=True)
 class Figure:
@@ -569,3 +571,14 @@ def unsupported_figures(
     figures = _figures(plain, OTHER_LANGUAGE_WORDS[language], source=False)
     invented = (figure.written for figure in figures if not (figure.alone and figure.unit is None) and not known.supports(figure, plain))
     return list(dict.fromkeys(invented))
+
+
+def has_figure(text: str) -> bool:
+    plain = _normalized(to_plain(text))
+    return any(
+        not (figure.alone and figure.unit is None)
+        and not (isinstance(figure.value, str) and figure.unit is None)
+        and not (isinstance(figure.value, Decimal) and _is_a_year(figure.value, figure.unit))
+        and not _ACRONYM_BEFORE.search(plain[: figure.start])
+        for figure in _figures(plain, set(), source=True)
+    )

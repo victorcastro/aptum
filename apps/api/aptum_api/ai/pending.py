@@ -71,6 +71,8 @@ class PendingStore[P]:
     def open(self, user_id: int, subject_id: UUID, run: PausableRun) -> PendingRun[P]:
         with self._lock:
             self.remove_expired()
+            if self._abandoned_by(user_id) > self.max_abandoned_per_user:
+                raise ConflictError(self.messages.still_starting)
             self._replace_waiting(user_id)
             active = sum(pending.busy for pending in self._runs.values())
             if len(self._runs) >= self.max_runs or active >= self.max_active:
@@ -121,6 +123,17 @@ class PendingStore[P]:
             elif not self._abandon(pending):
                 raise ConflictError(self.messages.already_answering)
 
+    def cancel_current(self, user_id: int) -> None:
+        with self._lock:
+            self.remove_expired()
+            current = self._current(user_id)
+            if current is None:
+                return
+            if current.busy:
+                current.abandoned = True
+            else:
+                self.remove(current)
+
     def remove(self, pending: PendingRun[P]) -> None:
         with self._lock:
             self._runs.pop(pending.id, None)
@@ -142,15 +155,21 @@ class PendingStore[P]:
                 self.remove(pending)
 
     def _replace_waiting(self, user_id: int) -> None:
-        previous = next(
-            (pending for pending in self._runs.values() if pending.user_id == user_id and not pending.abandoned), None
-        )
+        previous = self._current(user_id)
         if previous is None:
             return
         if not previous.busy:
             self.remove(previous)
         elif not self._abandon(previous):
             raise ConflictError(self.messages.still_starting)
+
+    def _current(self, user_id: int) -> PendingRun[P] | None:
+        return next(
+            (pending for pending in self._runs.values() if pending.user_id == user_id and not pending.abandoned), None
+        )
+
+    def _abandoned_by(self, user_id: int) -> int:
+        return sum(run.abandoned for run in self._runs.values() if run.user_id == user_id)
 
     def _find(self, run_id: UUID, user_id: int) -> PendingRun[P]:
         pending = self._runs.get(run_id)
@@ -159,8 +178,7 @@ class PendingStore[P]:
         return pending
 
     def _abandon(self, pending: PendingRun[P]) -> bool:
-        abandoned = sum(run.abandoned for run in self._runs.values() if run.user_id == pending.user_id)
-        if abandoned >= self.max_abandoned_per_user:
+        if self._abandoned_by(pending.user_id) >= self.max_abandoned_per_user:
             return False
         pending.abandoned = True
         return True

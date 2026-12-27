@@ -21,7 +21,8 @@ def without_tracing() -> Iterator[None]:
 
 
 class PausableRun:
-    def __init__(self, builder: StateGraph) -> None:
+    def __init__(self, builder: StateGraph, *, max_concurrency: int | None = None) -> None:
+        self._max_concurrency = max_concurrency
         self._thread_id = uuid4().hex
         self._saver = InMemorySaver()
         self._graph = builder.compile(checkpointer=self._saver)
@@ -36,6 +37,8 @@ class PausableRun:
         self._saver.delete_thread(self._thread_id)
 
     def _invoke(self, value: Any, context: Any) -> dict[str, Any]:
-        config = {"configurable": {"thread_id": self._thread_id}}
+        config: dict[str, Any] = {"configurable": {"thread_id": self._thread_id}}
+        if self._max_concurrency is not None:
+            config["max_concurrency"] = self._max_concurrency
         with without_tracing():
             return self._graph.invoke(value, config, context=context, version="v2").value

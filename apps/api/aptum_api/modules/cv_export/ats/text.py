@@ -5,7 +5,7 @@ import re
 from difflib import SequenceMatcher
 from functools import cache
 
-from aptum_api.common.utils import normalize_text, strip_accents
+from aptum_api.common.utils import strip_accents
 from aptum_api.modules.skills.categories import skill_key
 
 AMBIGUOUS_TERMS = frozenset({
@@ -42,9 +42,12 @@ class TextIndex:
         return any(self.find(term) for term in terms)
 
 
-def similarity(a: str, b: str) -> float:
-    """0..1 similarity of two sentences after normalization (order-aware, typo tolerant)."""
-    na, nb = normalize_text(a), normalize_text(b)
-    if not na or not nb:
-        return 0.0
-    return SequenceMatcher(None, na, nb).ratio()
+def are_similar(first: str, second: str, threshold: float) -> bool:
+    if not first or not second:
+        return False
+    matcher = SequenceMatcher(None, first, second)
+    return (
+        matcher.real_quick_ratio() >= threshold
+        and matcher.quick_ratio() >= threshold
+        and matcher.ratio() >= threshold
+    )

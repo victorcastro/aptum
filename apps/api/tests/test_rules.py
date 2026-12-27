@@ -116,10 +116,10 @@ def test_near_duplicate_bullets_across_roles_are_kept_once():
 
 def test_different_bullets_are_not_duplicates():
     assert rules.DUPLICATE_THRESHOLD > 0.5
-    from aptum_api.modules.cv_export.ats.text import similarity
-
-    assert similarity("Built a RAG assistant for support", "Migrated batch jobs to Docker on AWS") < 0.5
-    assert similarity("Designed FastAPI services.", "designed fastapi services!") == 1.0
+    different = [("a", ["Built a RAG assistant for support"]), ("b", ["Migrated batch jobs to Docker on AWS"])]
+    assert rules.duplicate_bullets(different, 0.5) == []
+    same = [("a", ["Designed FastAPI services."]), ("b", ["Other work", "designed **fastapi** services!"])]
+    assert rules.duplicate_bullets(same, 1.0) == [rules.DuplicateBullet("b", 1, "a", 0)]
 
 
 def test_filler_only_bullets_removed_and_filler_with_content_warned():
