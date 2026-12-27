@@ -1,8 +1,9 @@
 'use client';
 
-import { ExternalLink } from '@/components/external-link';
+import { Icons } from '@/components/icons';
+import { buttonVariants } from '@/components/ui/button';
 import { LoadingButton } from '@/components/ui/loading-button';
-import { settingsNavItem } from '@/config/nav-config';
+import { AI_KEY_PATH } from '../lib/ai-key-link';
 
 export function AiKeyMissing({
   isChecking,
@@ -13,16 +14,22 @@ export function AiKeyMissing({
 }) {
   return (
     <div className='flex flex-col items-start gap-3'>
-      <p>
-        To use AI, first add your AI key in Settings. This form stays open here, so you lose
-        nothing. Come back to this tab when you finish.
-      </p>
-      <ExternalLink href={new URL(settingsNavItem.url, window.location.origin).href}>
-        Open Settings
-      </ExternalLink>
-      <LoadingButton type='button' variant='outline' loading={isChecking} onClick={onCheck}>
-        I added my key
-      </LoadingButton>
+      <p>You need your own API key to use AI.</p>
+      <div className='flex flex-wrap gap-2'>
+        <a
+          href={AI_KEY_PATH}
+          target='_blank'
+          rel='noopener noreferrer'
+          className={buttonVariants()}
+        >
+          Add API key
+          <Icons.externalLink aria-hidden />
+          <span className='sr-only'>(opens in a new tab)</span>
+        </a>
+        <LoadingButton type='button' variant='ghost' loading={isChecking} onClick={onCheck}>
+          Check again
+        </LoadingButton>
+      </div>
     </div>
   );
 }

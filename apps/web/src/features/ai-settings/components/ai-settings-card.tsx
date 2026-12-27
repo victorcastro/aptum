@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -28,6 +28,7 @@ import {
   useReadMyAiSettings
 } from '@/lib/api/generated/endpoints/users/users';
 import type { AiModel, AiSettingsRead } from '@/lib/api/generated/models';
+import { AI_KEY_ANCHOR } from '../lib/ai-key-link';
 import { AI_PROVIDERS, aiSettingsSchema, type AiSettingsValues } from '../schemas/ai-settings';
 
 const NO_SETTINGS: AiSettingsRead = {
@@ -61,6 +62,10 @@ function AiSettingsForm({ saved }: { saved: AiSettingsRead }) {
     }
   });
   useUnsavedChanges(form.formState.isDirty);
+  const { setFocus } = form;
+  useEffect(() => {
+    if (window.location.hash === `#${AI_KEY_ANCHOR}`) setFocus('api_key');
+  }, [setFocus]);
   const [selected, apiKey] = useWatch({
     control: form.control,
     name: ['provider', 'api_key']
@@ -308,7 +313,7 @@ export function AiSettingsCard() {
   const settings = useReadMyAiSettings();
 
   return (
-    <Card>
+    <Card id={AI_KEY_ANCHOR} className='scroll-mt-20'>
       <CardHeader>
         <CardTitle>AI assistant</CardTitle>
         <CardDescription>

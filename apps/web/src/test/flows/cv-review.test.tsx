@@ -587,7 +587,7 @@ describe('review with AI', () => {
     const { user } = setup({ provider: () => provider });
     expect(await screen.findByText('72')).toBeTruthy();
     await click(user, 'Review with AI');
-    const link = await screen.findByRole('link', { name: /Open Settings/ });
+    const link = await screen.findByRole('link', { name: /Add API key/ });
     expect(link.getAttribute('target')).toBe('_blank');
     expect(screen.queryByRole('button', { name: 'Start review' })).toBeNull();
     provider = 'openai';

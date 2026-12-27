@@ -171,11 +171,11 @@ describe('Import CV', () => {
     expect(screen.queryByText(/sample data/)).toBeNull();
   });
 
-  it('sends people without an AI key to Settings', async () => {
+  it('sends people without an AI key to the place to add it', async () => {
     setup({ provider: null });
     await openDialog();
-    const link = await screen.findByRole('link', { name: 'Go to Settings' });
-    expect(link.getAttribute('href')).toBe('/dashboard/settings');
+    const link = await screen.findByRole('link', { name: 'Add API key' });
+    expect(link.getAttribute('href')).toBe('/dashboard/settings#ai-key');
     expect(screen.queryByLabelText('CV file')).toBeNull();
   });
 
