@@ -40,6 +40,8 @@ ENOUGH_CV_WORDS = 30
 ENOUGH_SKILLS = 5
 FIGURE_SHARE = Fraction(1, 10)
 STUDIES_SHARE = Fraction(17, 20)
+ONE_STUDY_DETAIL = Fraction(1, 3)
+SHARE_WITHOUT_JOB_DETAILS = Fraction(1, 2)
 FIRST_POSSIBLE_YEAR = 1940
 MIN_GAP_MONTHS = 6
 RECENT_JOBS = 3
@@ -68,7 +70,7 @@ def average(values: list[Fraction]) -> Fraction:
 
 def _study_detail(study: Study) -> Fraction:
     has_years = study.start_year is not None or study.end_year is not None
-    return Fraction(1 + bool(study.field_of_study) + has_years, 3)
+    return ONE_STUDY_DETAIL * (1 + bool(study.field_of_study) + has_years)
 
 
 @dataclass(frozen=True)
@@ -112,17 +114,57 @@ class CVFacts:
         return useful_words(self.written, ReviewSection.projects, project.id)
 
     @cached_property
-    def described_share(self) -> Fraction:
-        content = self.content
-        if content.jobs:
-            entries = [share_of_enough(self.job_words(job), ENOUGH_JOB_WORDS) for job in content.jobs]
-        else:
-            entries = [share_of_enough(self.project_words(item), ENOUGH_PROJECT_WORDS) for item in content.projects]
-        return (1 - FIGURE_SHARE) * average(entries) + FIGURE_SHARE * self.has_figure
+    def job_shares(self) -> dict[int, Fraction]:
+        return {job.id: share_of_enough(self.job_words(job), ENOUGH_JOB_WORDS) for job in self.content.jobs}
 
     @cached_property
-    def studies_share(self) -> Fraction:
-        return STUDIES_SHARE * average([_study_detail(study) for study in self.content.studies])
+    def project_shares(self) -> dict[int, Fraction]:
+        return {item.id: share_of_enough(self.project_words(item), ENOUGH_PROJECT_WORDS) for item in self.content.projects}
+
+    @cached_property
+    def study_shares(self) -> dict[int, Fraction]:
+        return {study.id: _study_detail(study) for study in self.content.studies}
+
+    @cached_property
+    def evidence_share(self) -> Fraction:
+        return self._evidence_with()
+
+    def _evidence_with(
+        self,
+        *,
+        jobs: dict[int, Fraction] | None = None,
+        projects: dict[int, Fraction] | None = None,
+        studies: dict[int, Fraction] | None = None,
+        has_figure: bool | None = None,
+    ) -> Fraction:
+        figure = FIGURE_SHARE * (self.has_figure if has_figure is None else has_figure)
+
+        def described(entries: dict[int, Fraction]) -> Fraction:
+            return (1 - FIGURE_SHARE) * average(list(entries.values())) + figure if entries else Fraction(0)
+
+        from_projects = described({**self.project_shares, **(projects or {})})
+        from_studies = STUDIES_SHARE * average(list({**self.study_shares, **(studies or {})}.values()))
+        others = max(from_projects, from_studies)
+        if not self.content.jobs:
+            return others
+        return max(described({**self.job_shares, **(jobs or {})}), SHARE_WITHOUT_JOB_DETAILS * others)
+
+    def _more_text_helps(self) -> bool:
+        return self.words < ENOUGH_CV_WORDS
+
+    def job_details_help(self, job: Job) -> bool:
+        return self._more_text_helps() or self._evidence_with(jobs={job.id: Fraction(1)}) > self.evidence_share
+
+    def project_details_help(self, project: PersonalProject) -> bool:
+        return self._more_text_helps() or self._evidence_with(projects={project.id: Fraction(1)}) > self.evidence_share
+
+    def study_detail_helps(self, study: Study) -> bool:
+        better = self.study_shares[study.id] + ONE_STUDY_DETAIL
+        return self._evidence_with(studies={study.id: better}) > self.evidence_share
+
+    @cached_property
+    def figure_helps(self) -> bool:
+        return self._evidence_with(has_figure=True) > self.evidence_share
 
     def is_possible(self, start: date) -> bool:
         return start.year >= FIRST_POSSIBLE_YEAR and month_index(start) <= month_index(self.today)
@@ -232,9 +274,9 @@ def _evidence(facts: CVFacts) -> Iterator[ReviewFinding]:
         yield _finding(
             FindingCode.missing_experience, SUGGESTION if has_projects else WARNING, EVIDENCE,
             ReviewSection.experience, None, "There is no experience",
-            "If you have had a job, an internship or volunteer work, add it. If not, describe a project of your own or "
-            "of your studies.",
-            affects=not has_projects,
+            "If you have had a job, an internship or volunteer work, add it and say what you did there. If not, describe a "
+            "project of your own or of your studies.",
+            affects=not facts.evidence_share,
         )  # fmt: skip
     for job in content.jobs:
         place = EVIDENCE, ReviewSection.experience, FindingField.functions
@@ -244,13 +286,13 @@ def _evidence(facts: CVFacts) -> Iterator[ReviewFinding]:
             yield _finding(
                 FindingCode.experience_without_details, WARNING, *place,
                 "This job has no details", "Write what you did in this job, one task or achievement in each line.",
-                entry_id=job.id, text_kind=TextKind.responsibilities,
+                entry_id=job.id, text_kind=TextKind.responsibilities, affects=facts.job_details_help(job),
             )  # fmt: skip
         elif words < ENOUGH_JOB_WORDS:
             yield _finding(
                 FindingCode.experience_with_few_details, SUGGESTION, *place,
                 "This job has few details", "Add your main tasks and what you achieved with them.",
-                entry_id=job.id, text_kind=TextKind.responsibilities,
+                entry_id=job.id, text_kind=TextKind.responsibilities, affects=facts.job_details_help(job),
             )  # fmt: skip
     for project in content.projects:
         place = EVIDENCE, ReviewSection.projects, FindingField.description
@@ -258,13 +300,13 @@ def _evidence(facts: CVFacts) -> Iterator[ReviewFinding]:
             yield _finding(
                 FindingCode.project_without_description, WARNING, *place,
                 "This project has no description", "Say what the project is and what you did in it.",
-                entry_id=project.id, text_kind=TextKind.project_description, affects=not content.jobs,
+                entry_id=project.id, text_kind=TextKind.project_description, affects=facts.project_details_help(project),
             )  # fmt: skip
         elif facts.project_words(project) < ENOUGH_PROJECT_WORDS:
             yield _finding(
                 FindingCode.project_with_short_description, SUGGESTION, *place,
                 "This project has a short description", "Add what you did in it and what came out of it.",
-                entry_id=project.id, text_kind=TextKind.project_description, affects=not content.jobs,
+                entry_id=project.id, text_kind=TextKind.project_description, affects=facts.project_details_help(project),
             )  # fmt: skip
     section = ReviewSection.experience if content.jobs else ReviewSection.projects
     has_text = any(item.is_useful for item in facts.written if item.passage.section == section)
@@ -274,20 +316,21 @@ def _evidence(facts: CVFacts) -> Iterator[ReviewFinding]:
             FindingField.functions if content.jobs else FindingField.description,
             "There is no number that shows your work",
             "Add one that you know is true, such as customers served, people in your team or products handled.",
+            affects=facts.figure_helps,
         )  # fmt: skip
 
 
 def _wording(facts: CVFacts) -> Iterator[ReviewFinding]:
     problems = {
         FindingCode.filler_only: (
-            WARNING, "This text says very little", "Say what you did and with what, or remove it.",
+            WARNING, "This text says very little", "Say what you did and with what.",
         ),
         FindingCode.filler_phrase: (
             SUGGESTION, "This text uses an empty phrase",
-            "Remove \"{}\" and start with what you did, such as \"served\" or \"organized\".",
+            "Start with what you did, such as \"served\" or \"organized\", instead of \"{}\".",
         ),
         FindingCode.repeated_bullet: (
-            WARNING, "This line repeats another one", "Remove it, or say what was different here.",
+            WARNING, "This line repeats another one", "Say what was different here, or keep only one of them.",
         ),
     }  # fmt: skip
     for item in facts.written:
@@ -352,9 +395,9 @@ def _education(facts: CVFacts) -> Iterator[ReviewFinding]:
             "There is no education", "Add your studies, also if they are technical, at school or not finished.",
             affects=not content.certificates,
         )  # fmt: skip
-    is_evidence = not content.jobs and facts.described_share < STUDIES_SHARE
-    category = EVIDENCE if is_evidence else BACKGROUND
     for study in content.studies:
+        is_evidence = facts.study_detail_helps(study)
+        category = EVIDENCE if is_evidence else BACKGROUND
         if not study.field_of_study:
             yield _finding(
                 FindingCode.education_without_field, SUGGESTION, category, section, FindingField.field_of_study,
@@ -489,7 +532,7 @@ def _other_dates(facts: CVFacts) -> Iterator[ReviewFinding]:
         if remaining < 0:
             yield _finding(
                 FindingCode.expired_certification, WARNING, *place, FindingField.expiration_date,
-                "This certification has expired", f"It expired in {when}. Renew it, or hide it if it no longer helps you.",
+                "This certification has expired", f"It expired in {when}. Renew it if you still need it.",
                 entry_id=certificate.id, affects=False,
             )  # fmt: skip
         elif remaining <= EXPIRES_SOON_MONTHS:

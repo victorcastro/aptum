@@ -2,6 +2,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
+from unicodedata import normalize
 
 from aptum_api.common.enums import TextKind
 from aptum_api.common.richtext import to_plain
@@ -78,6 +79,7 @@ class CVContent:
     has_location: bool = False
     links: int = 0
     visible_links: int = 0
+    link_urls: tuple[str, ...] = ()
     jobs: tuple[Job, ...] = ()
     studies: tuple[Study, ...] = ()
     certificates: tuple[Certificate, ...] = ()
@@ -124,6 +126,7 @@ def content_of(cv: CV) -> CVContent:
         phone=_text(cv.phone),
         has_location=bool(_text(cv.based_in)),
         links=len(links),
+        link_urls=tuple(link["url"] for link in links),
         visible_links=sum(link.get("visible", True) is not False for link in links),
         jobs=tuple(
             Job(
@@ -216,5 +219,5 @@ def passages_of(content: CVContent) -> list[Passage]:
     return [
         Passage(raw.part, raw.section, raw.entry_id, raw.field, text, raw.text_kind)
         for raw in _raw_passages(content)
-        if re.search(r"\w", text := " ".join(to_plain(raw.text[:MAX_PASSAGE_LENGTH]).split()))
+        if re.search(r"\w", text := " ".join(normalize("NFC", to_plain(raw.text[:MAX_PASSAGE_LENGTH])).split()))
     ]

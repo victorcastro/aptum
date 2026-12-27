@@ -1,7 +1,7 @@
 from copy import deepcopy
 from dataclasses import replace
 from datetime import date
-from itertools import combinations, count
+from itertools import combinations
 
 import pytest
 from cv_review_samples import (
@@ -137,7 +137,8 @@ RULES = [
     ("missing_location", "suggestion", True, {"based_in": None}),
     ("missing_link", "suggestion", True, {"links": []}),
     ("hidden_links", "suggestion", True, {"links": [{**LINKEDIN, "visible": False}]}),
-    ("missing_experience", "warning", True, {"experiences": []}),
+    ("missing_experience", "warning", False, {"experiences": []}),
+    ("missing_experience", "warning", True, {"experiences": [], "educations": []}),
     ("missing_experience", "suggestion", False, {"experiences": [], "projects": [project(1, "Web", GOOD_BULLETS[0])]}),
     ("experience_without_details", "warning", True, jobs()),
     ("experience_with_few_details", "suggestion", True, jobs("Vendí ropa a 40 clientes.")),
@@ -158,7 +159,7 @@ RULES = [
     ("missing_native_language", "suggestion", False, {"languages": [cv_language("en", "English", "B2")]}),
     ("filler_only", "warning", True, jobs(*GOOD_BULLETS, "Atendí a 40 personas.", "Trabajo bajo presión")),
     ("filler_only", "warning", True, jobs(*GOOD_BULLETS, "Atendí a 40 personas.", "Participé en reuniones")),
-    ("filler_phrase", "suggestion", True, jobs(*GOOD_BULLETS, "Responsable de caja y de 3 almacenes")),
+    ("filler_phrase", "suggestion", True, jobs(*GOOD_BULLETS, "Vendí 3 autos.", "Responsable de caja y almacén")),
     ("filler_phrase", "suggestion", True, {"summary": f"{SUMMARY} Soy muy proactiva."}),
     ("repeated_bullet", "warning", True, jobs(*GOOD_BULLETS, "Atendí a 40 personas.", GOOD_BULLETS[0].upper())),
     ("overstated_years", "warning", True, {"summary": f"{SUMMARY} Tengo 20 años de experiencia."}),
@@ -201,7 +202,7 @@ def test_every_rule_has_a_test():
 def test_findings_that_do_not_affect_the_score_do_not_change_it():
     for code, _, affects, changes in RULES:
         only_others = [finding for finding in review(base(**changes)).findings if finding.affects_score]
-        if not affects and not only_others:
+        if not affects and not only_others and code != "missing_experience":
             assert review(base(**changes)).score == 100, code
 
 
@@ -223,6 +224,34 @@ def test_texts_like_the_ones_of_the_ai_are_not_filler():
         assert not found & {"filler_only", "filler_phrase", "short_summary", "overstated_years"}
 
 
+def test_correct_sentences_are_not_filler():
+    for bullet in (
+        "Encargada de tienda en el turno de noche, con un equipo de 3 personas.",
+        "Responsable de una caja de S/ 3,000 diarios y del arqueo al cierre.",
+        "Controlo el trabajo bajo presión de vapor en calderas de 10 bar.",
+        "Preparé una campaña proactiva de ventas.",
+        "Administré Synergy en la oficina central.",
+        "Capacité a 20 personas en trabajo bajo presión.",
+    ):
+        assert "filler_phrase" not in codes(review(base(**jobs(*GOOD_BULLETS, bullet)))), bullet
+    for summary in ("Soy muy proactiva.", "Vendedora proactiva.", "Trabajo bajo presión."):
+        assert codes(review(base(summary=f"{SUMMARY} {summary}"))) == {"filler_phrase"}, summary
+
+
+def test_only_the_same_task_in_the_same_job_is_repeated():
+    tasks = [*GOOD_BULLETS, "Atendí a 40 clientes al día."]
+    row = base(experiences=[job(number, "Cajera", date(2016 + 2 * number, 1, 1), None, tasks) for number in range(1, 5)])
+    assert review(row).score == 100
+    for first, second in (("Vendí ropa de mujer en 2 locales", "Vendí ropa de hombre en 2 locales"), ("Taught 1st grade", "Taught 5th grade")):
+        assert "repeated_bullet" not in codes(review(base(**jobs(*GOOD_BULLETS, first, second))))
+    assert "repeated_bullet" in codes(review(base(**jobs("Vendí la ropa de mujer", "Vendí ropa de mujer."))))
+
+
+def test_the_quote_of_the_years_keeps_its_accents():
+    result = review(base(summary=f"{SUMMARY} Tengo 20 años de experiencia."))
+    assert [finding.quote for finding in result.findings] == ["20 años"]
+
+
 def test_missing_job_details_are_one_finding_for_all_the_jobs():
     rows = [job(number, "Vendedora", date(2020, 1, 1), None, [_spanish_words(number)]) for number in (1, 2)]
     found = [item for item in review(base(experiences=rows)).findings if item.code.startswith("missing_work")]
@@ -239,10 +268,10 @@ def test_the_time_between_jobs_is_not_judged():
 
 
 def test_a_text_finding_says_which_text_can_be_improved():
-    result = review(base(**jobs("Responsable de caja y de 3 almacenes")))
+    result = review(base(**jobs("Responsable de caja y almacén")))
     found = next(finding for finding in result.findings if finding.code == "filler_phrase")
     assert (found.section, found.entry_id, found.field) == ("experience", 1, "functions")
-    assert (found.text_kind, found.quote) == (TextKind.responsibilities, "Responsable de caja y de 3 almacenes")
+    assert (found.text_kind, found.quote) == (TextKind.responsibilities, "Responsable de caja y almacén")
 
 
 @pytest.mark.parametrize(
@@ -254,6 +283,9 @@ def test_a_text_finding_says_which_text_can_be_improved():
         "Tengo 7 años de experiencia.",
         "Tengo casi siete años de experiencia.",
         "I worked for a company with 30 years of experience.",
+        "Me gradué hace 12 años y tengo experiencia en ventas.",
+        "Niñera de niños de 2 a 10 años con experiencia en juegos.",
+        "Garantía de 10 años en cada equipo, con experiencia en motores.",
     ],
 )
 def test_years_that_are_true_or_about_something_else(summary):
@@ -302,12 +334,9 @@ def _spanish_words(number):
     return " ".join(f"palabra{chr(97 + (number * 7 + index) % 26)}{chr(97 + (number + index * 3) % 26)}" for index in range(16))
 
 
-_numbers = count()
-
-
-def _fix(row, finding):
+def _fix(row, finding, number):
     code, entry_id = finding.code.value, finding.entry_id
-    text = _spanish_words(next(_numbers))
+    text = _spanish_words(number)
     if code == "missing_name":
         row.first_name, row.last_name = "Ana", "Ejemplo"
     elif code == "missing_contact":
@@ -343,11 +372,11 @@ def _fix(row, finding):
     elif code == "education_without_years":
         _rows(row, "educations", entry_id).end_year = 2018
     elif code in ("missing_skills", "few_skills"):
-        row.skills = [*row.skills, cv_skill(f"Skill {next(_numbers)}")]
+        row.skills = [*row.skills, cv_skill(f"Skill {number}")]
     elif code == "missing_languages":
         row.languages = [cv_language("es", "Spanish", "Native")]
     elif code == "little_text":
-        row.summary = f"{row.summary or ''} {text} {_spanish_words(next(_numbers))}"
+        row.summary = f"{row.summary or ''} {text} {_spanish_words(number + 1)}"
     elif code in ("filler_only", "repeated_bullet", "filler_phrase") and finding.field == "functions":
         functions = _rows(row, "experiences", entry_id).functions
         found = next(item for item in functions if " ".join(item.description.split()) == finding.quote)
@@ -372,10 +401,6 @@ def _fix(row, finding):
         raise AssertionError(code)
 
 
-def row_text(row):
-    return row.summary, [[item.description for item in entry.functions] for entry in row.experiences]
-
-
 PIECES = [
     {"first_name": None}, {"phone": None}, {"headline": None}, {"summary": None}, {"summary": "Trabajo bajo presión"},
     {"summary": "Vendedora proactiva con 20 años de experiencia."}, {"summary": "Vendo ropa hace 20 años trabajando."},
@@ -394,28 +419,65 @@ PIECES = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize("pieces", [*((piece,) for piece in PIECES), *combinations(PIECES, 2), *combinations(PIECES[3:], 3)][::3])
-def test_fixing_a_finding_never_lowers_the_score(pieces):
-    def build():
-        return base(**deepcopy({key: value for piece in pieces for key, value in piece.items()}))
-
-    before = review(build())
-    for finding in before.findings:
-        if finding.affects_score:
-            fixed = build()
-            _fix(fixed, finding)
+def test_fixing_a_finding_never_lowers_the_score():
+    groups = [*((piece,) for piece in PIECES), *combinations(PIECES, 2), *list(combinations(PIECES[3:], 3))[::6]]
+    number = 0
+    for pieces in groups:
+        changes = {key: value for piece in pieces for key, value in piece.items()}
+        used = [PIECES.index(piece) for piece in pieces]
+        before = review(base(**deepcopy(changes)))
+        for finding in before.findings:
+            if not finding.affects_score:
+                continue
+            number += 1
+            fixed = base(**deepcopy(changes))
+            _fix(fixed, finding, number)
             after = review(fixed)
-            assert after.score >= before.score, (finding.id, before.score, after.score, shares(before), shares(after), row_text(build()), row_text(fixed))
+            assert after.score >= before.score, (used, finding.id, shares(before), shares(after))
+        more = base(**deepcopy(changes))
+        more.experiences = [*more.experiences, job(99, "Vendedora", date(2024, 1, 1), None, [_spanish_words(number)])]
+        assert review(more).score >= before.score, (used, "another job", shares(before), shares(review(more)))
+
+
+def test_jobs_without_text_are_not_hidden_by_studies_or_projects():
+    def without_text(name):
+        return review(name, jobs=tuple(replace(item, description=None, bullets=()) for item in content(name).jobs))
+
+    complete, technician = without_text("complete"), without_text("technician")
+    assert complete.score <= 80 and complete.level == ScoreLevel.good
+    assert technician.score < 70 and technician.level in (ScoreLevel.fair, ScoreLevel.needs_work)
+    student = PROFILES["student"]()
+    student.experiences = [job(1, "Vendedora", date(2025, 1, 1), None, ["Vendí ropa"])]
+    assert review(student).score >= 70
+
+
+def test_the_details_of_a_job_affect_the_score_only_when_they_raise_it():
+    seen = set()
+    for described in range(3):
+        for empty in (1, 2, 5):
+            for short in (0, 2):
+                texts = [[_spanish_words(number)] for number in range(described)] + [[]] * empty + [["Vendí ropa"]] * short
+                for summary in (SUMMARY, f"{SUMMARY} {SUMMARY} {SUMMARY}"):
+                    rows = [job(number, "A", date(2020, 1, 1), None, bullets) for number, bullets in enumerate(texts, 1)]
+                    row = base(summary=summary, experiences=rows)
+                    before = review(row)
+                    for finding in before.findings:
+                        if finding.code in ("experience_without_details", "experience_with_few_details"):
+                            fixed = deepcopy(row)
+                            _fix(fixed, finding, 50)
+                            assert (review(fixed).score > before.score) is finding.affects_score, (texts, finding.id)
+                            seen.add(finding.affects_score)
+    assert seen == {True, False}
 
 
 def test_fixing_everything_step_by_step_reaches_a_strong_score():
     row = cv(based_in="PE", summary="Vendedora proactiva con 20 años de experiencia.", experiences=[job(1, "A", date(2025, 1, 1), None, [])])
     score = review(row).score
-    for _ in range(40):
+    for number in range(40):
         pending = [finding for finding in review(row).findings if finding.affects_score]
         if not pending:
             break
-        _fix(row, pending[0])
+        _fix(row, pending[0], 2 * number)
         assert review(row).score >= score
         score = review(row).score
     assert score == 100

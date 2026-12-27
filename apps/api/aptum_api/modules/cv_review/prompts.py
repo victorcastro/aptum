@@ -14,7 +14,7 @@ SECTION_NAMES = {
 STYLE = """Write in {language}, whatever the language of the data is, for a person who is not an expert in CVs. Speak to \
 them in a direct and friendly way, with short sentences and common words. No praise without a reason, clichés, headings, \
 lists, links, Markdown or emojis. Be always kind: say what to do to improve, never that something is useless, adds \
-nothing or must be removed. {spanish_style}"""
+nothing or must be removed. "[…]" is private data that was hidden on purpose: never write it or talk about it. {spanish_style}"""
 
 HEADLINE_RULE = """The headline says what the person is or knows how to do today, never the job they want. Never tell \
 them to use target_role, or a job that is not in their jobs, as the headline or to introduce themselves with it. A \
@@ -49,24 +49,30 @@ names only a part of it.
 - quote is the fragment that proves it by itself: a person who reads only the quote must agree. Leave out the \
 requirement when you have to suppose something, when the task only might include it, or when it is only a similar field.
 - The same task with other words, or in another language, counts.
+- When you hesitate between "partial" and leaving it out, leave it out.
 
 strengths: up to 2 things in this part that help the person to get target_role. text says in one sentence why it helps. \
-Each one is about a different idea and has a different quote. When this part shows none of the requirements, look for one \
+Each one is about a different skill and has a different quote. Choose what the person did or knows, never empty qualities, \
+such as being proactive or working under pressure, and never a native language, except when target_role asks for it. When this part shows none of the requirements, look for one \
 real skill or task that also helps in target_role and say why; return none only when there is none.
 
-problems: up to 4 parts of the text that the person should improve to get target_role, the most important first.
+problems: up to 4 parts of the text that really make it harder to get target_role, the most important first. Do not look \
+for defects: when the text says clearly what the person did, return an empty list, which is the usual answer for a good CV.
 - kind is "vague" when the text does not let the reader know what the person did, "unclear" when it is hard to \
 understand, and "off_target" when its connection with target_role is real but the text does not show it. Before you \
 choose "off_target", check that the subject of the text has nothing to do with the usual tasks of target_role: accounts, \
-costs and invoices, for example, belong to the same field. Another kind of job is not a problem by itself.
+costs and invoices, for example, belong to the same field. The normal tasks of a trade, such as measuring, preparing a \
+quote, buying material or cleaning the workshop, are never "off_target". Another kind of job is not a problem by itself.
 - severity is "warning" when it clearly hurts the application and "suggestion" when it is only an improvement.
 - entry is the entry of the data that has the text, or null when the data has no entries. field is the name of the \
 data where the quote is, such as headline, summary or bullets.
 - The names of degrees, institutions, companies, skills and languages come from a list, so they are never a problem.
 - Studies with the status "finished" are finished: never call the person a student because of them.
+- The CV is for Peru, except when target_role says something else. Never criticise a word of Peru because it is not \
+understood in other countries; you can suggest a more professional word.
 - title says the problem in at most 8 words. detail says in one or two sentences what to do.
 - already_found are problems that the person already knows. Do not repeat them.
-- Spelling is not a problem of this list. Return none when the text is good. Do not look for small improvements.
+- Spelling is not a problem of this list. Do not look for small improvements.
 
 misspellings: the words of the texts with a clear spelling mistake, such as "hise" or "tiemda", up to 6.
 - written is the wrong word exactly as it is in the data, and correct is the same word well written.
@@ -113,14 +119,14 @@ def _system(template: str, language: TextLanguage, **values: Any) -> str:
     return template.format(data_rule=DATA_RULE, headline_rule=HEADLINE_RULE, style=style, **values)
 
 
-def requirements_prompts(target_role: str, language: TextLanguage) -> tuple[str, str]:
+def requirements_prompts(language: TextLanguage, data: dict[str, Any]) -> tuple[str, str]:
     system = _system(REQUIREMENTS_PROMPT, language, max_requirements=MAX_REQUIREMENTS)
-    return system, tagged_data({"target_role": target_role})
+    return system, tagged_data(data)
 
 
 def section_prompts(section: AnalysisSection, language: TextLanguage, data: dict[str, Any]) -> tuple[str, str]:
     return _system(SECTION_PROMPT, language, section=SECTION_NAMES[section]), tagged_data(data)
 
 
-def conclusion_prompts(language: TextLanguage, max_priorities: int, data: dict[str, Any]) -> tuple[str, str]:
+def conclusion_prompts(max_priorities: int, language: TextLanguage, data: dict[str, Any]) -> tuple[str, str]:
     return _system(CONCLUSION_PROMPT, language, max_priorities=max_priorities), tagged_data(data)

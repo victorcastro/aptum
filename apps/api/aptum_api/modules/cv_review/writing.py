@@ -4,14 +4,16 @@ from dataclasses import dataclass, replace
 from datetime import date
 from types import SimpleNamespace
 
+from aptum_api.common.figures import has_figure
 from aptum_api.common.utils import normalize_text
 from aptum_api.modules.cv_export.ats.rules import (
+    DUPLICATE_THRESHOLD,
     YearsClaim,
-    duplicate_bullets,
     find_filler,
     meaningful_words,
     overstated_years,
 )
+from aptum_api.modules.cv_export.ats.text import are_similar
 from aptum_api.modules.cv_export.ats.years import (
     YearsOfExperience,
     years_of_experience,
@@ -28,15 +30,19 @@ from aptum_api.modules.cv_review.phrases import (
     EMPTY_ALONE,
     EMPTY_NOUNS,
     EMPTY_STARTS,
+    ROLE_STARTS,
     STOPWORDS,
     comparable,
     is_about_something_else,
+    without_other_meanings,
     years_in,
 )
 from aptum_api.modules.cv_review.schemas import FindingCode, FindingField, ReviewSection
 
 MAX_COMPARED_BULLETS = 200
 MONTHS_OF_MARGIN = 6
+ENOUGH_DETAILS = 5
+SAME_WORD = 0.85
 
 
 @dataclass(frozen=True)
@@ -64,22 +70,44 @@ def _without(text: str, phrases: Iterable[str]) -> str:
 def _with_filler(passage: Passage, false_claim: str | None) -> WrittenPassage:
     text, is_summary = passage.text, passage.section == ReviewSection.summary
     if false_claim and is_summary:
-        text = comparable(text).replace(false_claim, " ")
-    normalized = normalize_text(text)
+        text = comparable(text).replace(comparable(false_claim), " ")
+    normalized = without_other_meanings(text)
     alone = find_filler(text, _longest_first(EMPTY_ALONE), STOPWORDS)
     others = meaningful_words(_without(normalized, _longest_first(EMPTY_ALONE)), STOPWORDS)
     if alone and len(others) <= (alone.phrase in EMPTY_NOUNS):
         return WrittenPassage(passage, 0, FindingCode.filler_only, alone.phrase)
     starts = () if is_summary else _longest_first(EMPTY_STARTS)
     start = next((phrase for phrase in starts if re.match(rf"{phrase}(?!\w)", normalized)), None)
+    if start in ROLE_STARTS and _has_details(passage.text, normalized.removeprefix(start)):
+        start = None
     rest = _without(normalized.removeprefix(start or ""), _longest_first(CLICHES))
-    cliche = find_filler(text, _longest_first(CLICHES), STOPWORDS)
+    cliche = find_filler(normalized, _longest_first(CLICHES), STOPWORDS)
     words = len(rest.split())
     if (cliche and cliche.only_filler) or (start and not words):
         return WrittenPassage(passage, 0, FindingCode.filler_only, start or cliche.phrase)
     if start or cliche:
         return WrittenPassage(passage, words, FindingCode.filler_phrase, start or cliche.phrase)
     return WrittenPassage(passage, words)
+
+
+def _has_details(text: str, rest: str) -> bool:
+    return has_figure(text) or len(meaningful_words(rest, STOPWORDS)) >= ENOUGH_DETAILS
+
+
+def _has_other_words(words: set[str], others: set[str]) -> bool:
+    return any(
+        not any(word.isalpha() and are_similar(word, other, SAME_WORD) for other in others - words)
+        for word in words - others - STOPWORDS
+    )
+
+
+def _is_repeated(text: str, other: str) -> bool:
+    words, others = set(text.split()), set(other.split())
+    if 2 * len(words & others) < min(len(words), len(others)):
+        return False
+    if _has_other_words(words, others) and _has_other_words(others, words):
+        return False
+    return are_similar(text, other, DUPLICATE_THRESHOLD)
 
 
 def written_passages(content: CVContent, false_claim: str | None) -> list[WrittenPassage]:
@@ -89,11 +117,15 @@ def written_passages(content: CVContent, false_claim: str | None) -> list[Writte
         for index, item in enumerate(written)
         if item.passage.field == FindingField.functions and item.is_useful
     ][:MAX_COMPARED_BULLETS]
-    roles = [(index, [written[index].passage.text]) for index in bullets]
-    for duplicate in duplicate_bullets(roles):
-        written[duplicate.role] = replace(
-            written[duplicate.role], useful_words=0, problem=FindingCode.repeated_bullet, phrase=None
-        )
+    different: dict[int | None, list[str]] = {}
+    for index in bullets:
+        passage = written[index].passage
+        texts = different.setdefault(passage.entry_id, [])
+        plain = normalize_text(passage.text)
+        if any(_is_repeated(plain, text) for text in texts):
+            written[index] = replace(written[index], useful_words=0, problem=FindingCode.repeated_bullet, phrase=None)
+        else:
+            texts.append(plain)
     return written
 
 
@@ -110,7 +142,8 @@ def _months_supported(years: YearsOfExperience, area: str | None) -> int:
 
 
 def claims_too_many_years(content: CVContent, today: date) -> YearsClaim | None:
-    summary = comparable(" ".join(item.text for item in passages_of(content) if item.section == ReviewSection.summary))
+    original = " ".join(item.text for item in passages_of(content) if item.section == ReviewSection.summary)
+    summary = comparable(original)
     if not summary:
         return None
     periods: Sequence = [
@@ -124,5 +157,5 @@ def claims_too_many_years(content: CVContent, today: date) -> YearsClaim | None:
         for claim in overstated_years(summary, years, pattern, years_in):
             too_many = claim.claimed * 12 > _months_supported(years, claim.area) + MONTHS_OF_MARGIN
             if too_many and not is_about_something_else(summary, claim.start):
-                return claim
+                return replace(claim, text=original[claim.start : claim.start + len(claim.text)])
     return None

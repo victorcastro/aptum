@@ -2,6 +2,7 @@ import operator
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cached_property, partial
 from time import monotonic
 from typing import Annotated, Any, TypedDict
 
@@ -34,6 +35,7 @@ from aptum_api.modules.cv_review.generation import (
     RoleRequirements,
     SectionAnalysis,
 )
+from aptum_api.modules.cv_review.privacy import PersonalData
 from aptum_api.modules.cv_review.prompts import (
     conclusion_prompts,
     requirements_prompts,
@@ -53,7 +55,6 @@ from aptum_api.modules.cv_review.sections import (
     rest_of_cv,
     section_data,
     sections_with_content,
-    without_personal_data,
 )
 from aptum_api.modules.cv_review.store import RequirementsMemory
 
@@ -69,6 +70,8 @@ FAILED_SECTIONS_NOTICE = "Some parts of your CV could not be reviewed, so some r
 NO_CONCLUSION_NOTICE = "The last step of the AI could not be done, so the summary and the order of the priorities were set by simple rules"
 NO_FIT_NOTICE = "There is no fit, because the parts that were not reviewed could change it"
 LONG_CV_NOTICE = "Your CV is long, so the AI reviewed only the first entries of each section"
+
+type WritePrompts = Callable[[TextLanguage, dict[str, Any]], tuple[str, str]]
 
 
 class SectionResult(TypedDict):
@@ -107,12 +110,18 @@ class AnalysisContext:
     def __post_init__(self) -> None:
         object.__setattr__(self, "deadline", self.clock() + self.seconds)
 
-    def generate[T: BaseModel](self, prompts: tuple[str, str], schema: type[T], *, reserved: float = 0.0) -> T:
+    @cached_property
+    def personal_data(self) -> PersonalData:
+        return PersonalData(self.content)
+
+    def generate[T: BaseModel](
+        self, write_prompts: WritePrompts, data: dict[str, Any], schema: type[T], *, reserved: float = 0.0
+    ) -> T:
         self.check_active()
         seconds = self.deadline - self.clock() - reserved
         if seconds < MIN_SECONDS_FOR_A_CALL:
             raise AptumError(NO_TIME)
-        system, prompt = prompts
+        system, prompt = write_prompts(self.language, self.personal_data.hide_all(data))
         return self.model.generate(system=system, prompt=prompt, schema=schema, max_seconds=seconds)
 
 
@@ -127,13 +136,13 @@ def _rules(_: AnalysisState, runtime: Context) -> AnalysisState:
 def _requirements(_: AnalysisState, runtime: Context) -> AnalysisState:
     context = runtime.context
     context.check_active()
-    target_role = without_personal_data(context.content)(context.content.target_role or "")
-    key = (*context.owner, normalize_text(target_role), context.language)
+    target_role = context.content.target_role or ""
+    key = (*context.owner, normalize_text(context.personal_data.hide(target_role)), context.language)
     remembered = context.memory.get(key)
     if remembered:
         return {"requirements": numbered(remembered)}
-    prompts = requirements_prompts(target_role, context.language)
-    answer = context.generate(prompts, RoleRequirements, reserved=SECONDS_FOR_THE_CONCLUSION)
+    data = {"target_role": target_role}
+    answer = context.generate(requirements_prompts, data, RoleRequirements, reserved=SECONDS_FOR_THE_CONCLUSION)
     requirements = cleaned_requirements(answer.requirements, CVEvidence(context.content, context.language))
     if not requirements:
         raise AptumError(UNKNOWN_ROLE)
@@ -167,15 +176,15 @@ def _each_section(state: AnalysisState, runtime: Context) -> list[Send]:
 def _section(task: SectionTask, runtime: Context) -> AnalysisState:
     context, section = runtime.context, AnalysisSection(task["section"])
     data = {
-        "target_role": without_personal_data(context.content)(context.content.target_role or ""),
+        "target_role": context.content.target_role or "",
         "requirements": task["requirements"],
         "already_found": task["already_found"],
         "rest_of_cv": rest_of_cv(context.content, section, context.today),
         **section_data(context.content, section, context.today),
     }
     try:
-        prompts = section_prompts(section, context.language, data)
-        analysis = context.generate(prompts, SectionAnalysis, reserved=SECONDS_FOR_THE_CONCLUSION)
+        write_prompts = partial(section_prompts, section)
+        analysis = context.generate(write_prompts, data, SectionAnalysis, reserved=SECONDS_FOR_THE_CONCLUSION)
     except AptumError as exc:
         return {"sections": [SectionResult(section=section.value, analysis=None, failure=exc.detail)]}
     return {"sections": [SectionResult(section=section.value, analysis=analysis.model_dump(mode="json"), failure=None)]}
@@ -224,7 +233,7 @@ def _prioritize(state: AnalysisState, runtime: Context) -> AnalysisState:
     if fit is None:
         notices.append(NO_FIT_NOTICE)
     data = {
-        "target_role": without_personal_data(context.content)(context.content.target_role or ""),
+        "target_role": context.content.target_role or "",
         "fit": fit.value if fit else None,
         "requirements": checked["requirements"],
         "strengths": [item["text"] for item in checked["strengths"]],
@@ -232,12 +241,12 @@ def _prioritize(state: AnalysisState, runtime: Context) -> AnalysisState:
         "parts_not_reviewed": [section.value for section in failed],
     }
     try:
-        answer = context.generate(conclusion_prompts(context.language, MAX_PRIORITIES, data), Conclusion)
+        answer = context.generate(partial(conclusion_prompts, MAX_PRIORITIES), data, Conclusion)
     except AptumError:
         summary, chosen = None, []
         notices.append(NO_CONCLUSION_NOTICE)
     else:
-        summary = CVEvidence(context.content, context.language).written(answer.summary, MAX_SUMMARY_LENGTH)
+        summary = CVEvidence(context.content, context.language).written_sentences(answer.summary, MAX_SUMMARY_LENGTH)
         chosen = [names[name].id for name in answer.priorities if name in names]
     return {
         "conclusion": {

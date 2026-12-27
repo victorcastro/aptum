@@ -1,5 +1,3 @@
-import re
-from collections.abc import Callable
 from datetime import date
 from typing import Any
 
@@ -10,8 +8,6 @@ from aptum_api.modules.cv_review.schemas import AnalysisSection, ReviewSection
 MAX_ENTRIES = 12
 MAX_BULLETS = 25
 MAX_NAMES = 80
-LAST_PHONE_DIGITS = 7
-HIDDEN = "[…]"
 
 PARTS = {
     ReviewSection.header: AnalysisSection.presentation,
@@ -29,34 +25,13 @@ _ENTRY_NAMES = {
     ReviewSection.education: "studies",
     ReviewSection.certifications: "certification",
 }
-_CONTACT = re.compile(
-    r"[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+"
-    r"|(?:https?://|www\.)\S+"
-    r"|(?<![\w.])(?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|pe|es|me|app)(?:\.[a-z]{2})?/\S+"
-    r"|(?<!\w)\+\d[\d ()-]{6,}\d",
-    re.IGNORECASE,
-)
-
 
 def entry_name(section: ReviewSection, entry_id: int | None) -> str | None:
     return f"{_ENTRY_NAMES[section]}-{entry_id}" if entry_id is not None and section in _ENTRY_NAMES else None
 
 
-def without_personal_data(content: CVContent) -> Callable[[str], str]:
-    known = [r"\s+".join(map(re.escape, f"{content.first_name or ''} {content.last_name or ''}".split()))]
-    if content.first_name and content.last_name:
-        known += [re.escape(name) for name in (content.first_name, content.last_name) if " " in name.strip()]
-    digits = re.findall(r"\d", content.phone or "")[-LAST_PHONE_DIGITS:]
-    known += [rf"[\d+() .-]*{r'\D{0,3}'.join(digits)}"] if len(digits) == LAST_PHONE_DIGITS else []
-    patterns = [re.compile(rf"(?<!\w){pattern}(?!\w)", re.IGNORECASE) for pattern in known if pattern]
-
-    def hidden(text: str) -> str:
-        text = _CONTACT.sub(HIDDEN, to_plain(text[:MAX_PASSAGE_LENGTH]))
-        for pattern in patterns:
-            text = pattern.sub(HIDDEN, text)
-        return text
-
-    return hidden
+def _plain(text: str) -> str:
+    return to_plain(text[:MAX_PASSAGE_LENGTH])
 
 
 def _filled(data: dict[str, Any]) -> dict[str, Any]:
@@ -76,10 +51,9 @@ def _status(study: Study, today: date) -> str | None:
 
 
 def section_data(content: CVContent, part: AnalysisSection, today: date) -> dict[str, Any]:
-    hidden = without_personal_data(content)
 
     def text(value: str | None) -> str | None:
-        return hidden(value) if value else None
+        return _plain(value) if value else None
 
     if part == AnalysisSection.presentation:
         return _filled({"headline": text(content.headline), "summary": text(content.summary)})
@@ -92,8 +66,8 @@ def section_data(content: CVContent, part: AnalysisSection, today: date) -> dict
                 "start": _month(job.start_date),
                 "end": _month(job.end_date) or "present",
                 "description": text(job.description),
-                "bullets": [hidden(bullet) for bullet in job.bullets[:MAX_BULLETS]],
-                "skills": [hidden(skill) for skill in job.skills[:MAX_NAMES]],
+                "bullets": [_plain(bullet) for bullet in job.bullets[:MAX_BULLETS]],
+                "skills": [_plain(skill) for skill in job.skills[:MAX_NAMES]],
             })
             for job in content.jobs[:MAX_ENTRIES]
         ]
@@ -130,23 +104,22 @@ def section_data(content: CVContent, part: AnalysisSection, today: date) -> dict
     return _filled({
         "studies": studies,
         "certifications": certifications,
-        "skills": [hidden(skill) for skill in content.skills[:MAX_NAMES]],
+        "skills": [_plain(skill) for skill in content.skills[:MAX_NAMES]],
         "languages": [f"{language.name} {language.level}" for language in content.languages],
     })
 
 
 def rest_of_cv(content: CVContent, part: AnalysisSection, today: date) -> dict[str, Any]:
-    hidden = without_personal_data(content)
     jobs = [
         {
-            "position": hidden(job.position),
+            "position": _plain(job.position),
             "years": f"{job.start_date.year} - {job.end_date.year if job.end_date else 'present'}",
         }
         for job in content.jobs[:MAX_ENTRIES]
     ]
     studies = [
         _filled({
-            "title": hidden(", ".join(filter(None, (study.degree, study.field_of_study)))),
+            "title": _plain(", ".join(filter(None, (study.degree, study.field_of_study)))),
             "end_year": study.end_year,
             "status": _status(study, today),
         })
@@ -155,7 +128,7 @@ def rest_of_cv(content: CVContent, part: AnalysisSection, today: date) -> dict[s
     return _filled({
         "jobs": jobs if part != AnalysisSection.experience else [],
         "studies": studies if part != AnalysisSection.background else [],
-        "projects": [hidden(project.name) for project in content.projects[:MAX_ENTRIES]]
+        "projects": [_plain(project.name) for project in content.projects[:MAX_ENTRIES]]
         if part != AnalysisSection.projects
         else [],
     })

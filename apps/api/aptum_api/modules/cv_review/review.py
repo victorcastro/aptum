@@ -29,7 +29,7 @@ DATES, WORDING, YEARS = 5, 6, 4
 
 
 def _evidence(facts: CVFacts) -> Fraction:
-    return facts.described_share if facts.content.jobs else max(facts.described_share, facts.studies_share)
+    return facts.evidence_share
 
 
 def _presentation(facts: CVFacts) -> Fraction:

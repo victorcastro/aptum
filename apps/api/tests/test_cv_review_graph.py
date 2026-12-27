@@ -103,7 +103,7 @@ def test_a_full_analysis():
     ]
     assert [item["status"] for item in result["requirements"]] == ["shown", "shown", "missing", "missing"]
     assert (result["fit"], result["summary"], result["notices"]) == ("medium", "Muestras trato con clientes.", [])
-    assert [item["code"] for item in result["findings"]] == ["requirement_not_shown", "requirement_not_shown"]
+    assert [item["code"] for item in result["findings"]] == ["vague_text", "requirement_not_shown", "requirement_not_shown"]
     ids = {item["id"] for item in [*result["findings"], *result["review"]["findings"]]}
     assert len(result["priorities"]) == 2 and set(result["priorities"]) <= ids
 
@@ -215,10 +215,13 @@ def test_a_valid_problem_points_to_its_text():
     assert (finding["title"], finding["detail"], finding["source"]) == ("Say more", "Explain it.", "ai")
 
 
-def test_a_problem_that_repeats_a_rule_is_discarded():
-    result = result_of(ReviewModel(experience=analysis(problems=[problem()])))
-    assert any(item["code"] == "filler_phrase" and item["entry_id"] == 1 for item in result["review"]["findings"])
-    assert "vague_text" not in [item["code"] for item in result["findings"]]
+def test_only_a_problem_about_the_text_of_a_rule_is_discarded():
+    made = [problem("inventarios del almacén"), problem()]
+    result = result_of(ReviewModel(experience=analysis(problems=made)))
+    assert [item["quote"] for item in result["review"]["findings"] if item["code"] == "filler_phrase"] == [
+        "Responsable de los inventarios del almacén."
+    ]
+    assert [item["quote"] for item in result["findings"] if item["code"] == "vague_text"] == [QUOTE.rstrip(".")]
 
 
 def test_what_the_cv_already_says_is_not_missing():
@@ -233,7 +236,7 @@ def test_what_the_cv_already_says_is_not_missing():
 
 
 def test_a_match_with_a_false_quote_or_an_unknown_requirement_does_not_count():
-    matches = [("r3", "shown", "Uso Excel todos los días"), ("r9", "shown", QUOTE)]
+    matches = [("r3", "shown", "Uso Excel todos los días"), ("r3", "shown", "de"), ("r9", "shown", QUOTE)]
     result = result_of(ReviewModel(experience=analysis(matches=matches)))
     assert result["requirements"][2]["status"] == "missing"
 
@@ -301,6 +304,16 @@ def test_a_summary_with_an_invented_figure_is_replaced():
     assert "80" not in result["summary"] and result["summary"].startswith("Tu CV")
 
 
+def test_a_summary_loses_only_the_sentence_that_is_not_valid():
+    def summary(text):
+        return result_of(ReviewModel(conclusion=Conclusion(summary=text, priorities=[])))["summary"]
+
+    good = "Muestras trato con clientes. Cuenta mejor tus inventarios."
+    assert summary(f"{good} Cumples el 80% del puesto.") == good
+    assert summary(f"{good} Cambia tu titular. Escribe «Supervisora de tienda».") == f"{good} Cambia tu titular."
+    assert summary("Muy bien. Cumples el 80%.").startswith("Tu CV todavía muestra poco")
+
+
 def test_a_cancelled_run_makes_no_more_calls():
     model = ReviewModel()
     cancelled = []
@@ -350,19 +363,70 @@ def test_the_key_the_model_and_the_contact_data_are_never_in_the_checkpoint():
     assert "ReviewModel" not in repr(context) and source.phone not in repr(context)
 
 
-def test_each_call_gets_only_its_part_and_no_personal_data():
-    summary = "Soy Rosa Ejemplo. Escríbeme a rosa@example.com, al 900 000 000 o en https://example.com/rosa. Vendo ropa."
-    source = replace(content("saleswoman"), summary=summary, email="rosa@example.com")
+PRIVATE = [
+    "Rosa Quispe", "Sra. Quispe", "ROSA MARIA QUISPE HUAMAN", "rosa maría quispe", "Huamán", "rosaquispe", "912 345 678",
+    "+51 912-345-678", "01 445 5566", "(01) 445-5566", "Tel: 445 5566", "900 000 000", "rosa.quispe @ example.com",
+    "rosa@example.com", "rosaquispe.pe", "https://www.rosaquispe.pe/cv", "linkedin.com/in/rosaq", "@usuario", "DNI 12345678",
+]  # fmt: skip
+PUBLIC = [
+    "S/ 912 345 678", "912 345 678 soles", "2019 - 2021", "2019-2021", "RUC 20123456789", "20123456789", "S/ 3,000", "40 000",
+    "una rosa de la tienda", "ISO 9001:2015", "10 500 000", "del 01/02/2020", "Node.js", "12 345 clientes",
+]  # fmt: skip
+
+
+def private_source(text):
+    source = content("complete")
+    return replace(
+        source, first_name="Rosa María", last_name="Quispe Huamán de la Cruz", phone="+51 900 000 000", target_role=f"Analista {text}",
+        headline=f"Analista {text}", summary=f"Hago reportes de ventas para las tiendas de la zona. {text} Uso datos de cada local y los reviso cada semana.", link_urls=("https://www.rosaquispe.pe/",),
+        skills=(*source.skills, text), jobs=tuple(replace(job, position=f"Analista {text}", company=text, bullets=(text, *job.bullets)) for job in source.jobs),
+        projects=tuple(replace(item, name=text, description=text) for item in source.projects),
+        studies=tuple(replace(item, field_of_study=text) for item in source.studies),
+        certificates=tuple(replace(item, name=text) for item in source.certificates),
+    )  # fmt: skip
+
+
+def test_no_call_gets_personal_data():
+    for private in PRIVATE:
+        made = RoleRequirements(requirements=["Excel", f"Reportes para {private}"])
+        strengths = analysis(strengths=[(f"Ayudas a {private}", "Hago reportes")])
+        model = ReviewModel(requirements=made, presentation=strengths)
+        result_of(model, private_source(private))
+        assert len(model.prompts) == 6
+        for name, (system, prompt) in model.prompts.items():
+            prompt = prompt.split(">\n", 1)[1].rsplit("\n</", 1)[0]
+            assert private.lower() not in prompt.lower() and DATA_RULE in system, (name, private)
+            left = {"quispe", "huam", "912", "445", "example.com", "rosaq", "12345678"}
+            assert not [part for part in left if part in prompt.lower()], (name, private)
+    for public in PUBLIC:
+        model = ReviewModel()
+        result_of(model, private_source(public))
+        assert public in json.loads(model.prompts["presentation"][1].split(">\n", 1)[1].rsplit("\n</", 1)[0])["summary"], public
+
+
+def test_a_hidden_text_can_be_quoted_and_the_mark_never_reaches_the_person():
+    source = private_source("Soy Rosa Quispe y vendo ropa.")
+    made = [
+        problem("Soy […] y vendo ropa", entry=None),
+        problem("Hago reportes", entry=None, detail="Escribe tu nombre en lugar de […]."),
+        problem("Uso […] datos", entry=None),
+    ]
+    conclusion = Conclusion(summary="Hola, [...]. Muestras buenos reportes de ventas.", priorities=[])
+    result = result_of(ReviewModel(presentation=analysis(problems=made), conclusion=conclusion), source)
+    quotes = [item["quote"] for item in result["findings"] if item["quote"]]
+    assert quotes == ["Soy Rosa Quispe y vendo ropa"]
+    assert result["summary"] == "Muestras buenos reportes de ventas."
+    assert "[…]" not in json.dumps(result, ensure_ascii=False) and "[...]" not in json.dumps(result)
+
+
+def test_each_call_gets_only_its_part():
     model = ReviewModel()
-    result_of(model, source)
-    for name, (system, prompt) in model.prompts.items():
-        for private in ("Rosa", "rosa@", "900 000", "+51", "example.com", "Lima"):
-            assert private not in prompt, (name, private)
-        assert DATA_RULE in system
+    result_of(model, "saleswoman")
+    for _, prompt in model.prompts.values():
+        assert "Lima" not in prompt
         tags = re.findall(r"^<(data-[0-9a-f]{16})>$", prompt, re.MULTILINE)
         assert len(tags) == 1 and prompt.endswith(f"</{tags[0]}>")
         json.loads(prompt.split(f"<{tags[0]}>\n", 1)[1].rsplit("\n</", 1)[0])
-    assert "Vendo ropa" in model.prompts["presentation"][1]
     assert QUOTE in model.prompts["experience"][1] and QUOTE not in model.prompts["background"][1]
     assert "empty phrase" in model.prompts["experience"][1]
 
@@ -410,7 +474,7 @@ def test_a_quote_points_to_the_right_field():
         assert result_of(ReviewModel(presentation=analysis(problems=[made])), source)["findings"][0]["field"] == expected
 
 
-def test_misspellings_are_one_finding_for_each_section():
+def test_misspellings_are_grouped_and_leave_out_names_and_correct_words():
     bullets = ("Responsable de todo, hise de todo un poko en la tiemda con Yapeo.", "COORDINACION de caseritos.")
     source = content("saleswoman")
     source = replace(source, headline="Bendedora", jobs=(replace(source.jobs[0], bullets=bullets),))
@@ -421,10 +485,54 @@ def test_misspellings_are_one_finding_for_each_section():
     model = ReviewModel(experience=analysis(misspellings=wrong), presentation=analysis(misspellings=[("Bendedora", "Vendedora")]))
     result = result_of(model, source)
     found = [item for item in result["findings"] if item["code"] == "spelling"]
-    assert [(item["section"], item["field"]) for item in found] == [("header", "headline"), ("experience", "functions")]
-    assert found[1]["detail"] == "Corrige la ortografía: hise → hice, poko → poco, tiemda → tienda."
-    assert found[1]["quote"] == bullets[0] and found[1]["entry_id"] == 1
-    assert any(item["code"] == "filler_phrase" for item in result["review"]["findings"])
+    assert [(item["section"], item["field"]) for item in found] == [("experience", "functions"), ("header", "headline")]
+    assert found[0]["detail"] == "Corrige la ortografía: hise → hice, poko → poco, tiemda → tienda."
+    assert found[0]["quote"] == bullets[0] and found[0]["entry_id"] == 1
+
+
+def test_misspellings_open_the_place_that_has_them():
+    job = content("saleswoman").jobs[0]
+    texts = {1: "Atendí la caja.", 2: "Limpié la tiemda.", 3: "Hise pan y barrí la tiemda.", 4: "Vendí en la tiemda."}
+    source = replace(content("saleswoman"), jobs=tuple(replace(job, id=key, bullets=(text,)) for key, text in texts.items()))
+    source = replace(source, summary="Trabajo en una tiemda grande con clientes.")
+    wrong = [("tiemda", "tienda"), ("Hise", "Hice")]
+    made = {name: analysis(misspellings=wrong) for name in ("presentation", "experience")}
+    result = result_of(ReviewModel(**made, conclusion=invalid()), source)
+    found = [item for item in result["findings"] if item["code"] == "spelling"]
+    assert [(item["section"], item["entry_id"]) for item in found] == [("experience", 3), ("summary", None), ("experience", 2)]
+    assert [item["quote"] for item in found] == [texts[3], source.summary, texts[2]]
+    assert len({item["id"] for item in found} & set(result["priorities"])) == 1
+
+
+def test_a_good_cv_gets_few_suggestions_and_the_tasks_of_the_role_are_on_target():
+    source = replace(content("saleswoman"), target_role="Vendedora de tienda")
+    shown = [(f"r{number}", "shown", QUOTE) for number in range(1, 4)]
+    many = [problem(quote) for quote in ("clientes al día", "elegir tallas", "cierre del turno")]
+    result = result_of(ReviewModel(experience=analysis(matches=shown, problems=many)), source)
+    assert result["fit"] == "high" and [item["code"] for item in result["findings"]] == ["vague_text", "requirement_not_shown"]
+    off_target = ReviewModel(experience=analysis(problems=[problem(kind="off_target")]))
+    for role, expected in (("Vendedora de tienda", False), ("Contadora", True)):
+        found = result_of(off_target, replace(source, target_role=role))["findings"]
+        assert ("off_target_text" in [item["code"] for item in found]) is expected
+
+
+def test_words_of_peru_are_not_a_problem():
+    made = problem(detail="Esa palabra no se entiende fuera del Perú.")
+    for role, expected in (("Supervisora", False), ("Supervisora en el extranjero", True)):
+        result = result_of(ReviewModel(experience=analysis(problems=[made])), replace(content("saleswoman"), target_role=role))
+        assert ("vague_text" in [item["code"] for item in result["findings"]]) is expected
+
+
+def test_strengths_are_real_and_each_one_is_about_another_skill():
+    source = content("complete")
+    source = replace(source, summary="Persona proactiva. I use Excel every day.")
+    top = analysis(strengths=[("Eres proactiva.", "Persona proactiva"), ("Usas Excel a diario.", "I use Excel every day")])
+    background = analysis(strengths=[("Hablas español.", "Spanish Native"), ("Python te sirve.", "Python")])
+    jobs = analysis(strengths=[("Preparas reportes en Excel.", "daily sales file")])
+    model = ReviewModel(presentation=top, background=background, experience=jobs)
+    assert [item["quote"] for item in result_of(model, source)["strengths"]] == ["daily sales file", "Python"]
+    asked = replace(source, target_role="Asesor en español")
+    assert "Spanish Native" in [item["quote"] for item in result_of(model, asked)["strengths"]]
 
 
 def test_the_names_of_the_catalogs_are_not_a_problem():
@@ -435,7 +543,7 @@ def test_the_names_of_the_catalogs_are_not_a_problem():
 
 def test_the_texts_are_kind():
     evidence = CVEvidence(content("saleswoman"), ES)
-    for text in ("Esto no aporta nada.", "Quítalo del CV.", "Conviene eliminar esta frase.", "Remove it."):
+    for text in ("Esto no aporta nada.", "Quítalo del CV.", "Conviene eliminar esta frase.", "Remove it.", "No aporta a la venta."):
         assert evidence.written(text, 100) is None
     assert evidence.written("Cuenta qué hiciste en cada turno.", 100)
 
