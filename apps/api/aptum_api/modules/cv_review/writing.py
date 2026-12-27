@@ -8,8 +8,8 @@ from aptum_api.common.utils import normalize_text
 from aptum_api.modules.cv_export.ats.rules import (
     YearsClaim,
     duplicate_bullets,
-    filler_phrases,
     find_filler,
+    meaningful_words,
     overstated_years,
 )
 from aptum_api.modules.cv_export.ats.years import (
@@ -24,8 +24,10 @@ from aptum_api.modules.cv_review.content import (
 )
 from aptum_api.modules.cv_review.phrases import (
     CLAIMED_YEARS,
-    SPANISH_FILLER,
-    SPANISH_FILLER_STARTS,
+    CLICHES,
+    EMPTY_ALONE,
+    EMPTY_NOUNS,
+    EMPTY_STARTS,
     STOPWORDS,
     comparable,
     is_about_something_else,
@@ -49,34 +51,35 @@ class WrittenPassage:
         return self.problem not in (FindingCode.filler_only, FindingCode.repeated_bullet)
 
 
-def _anywhere() -> tuple[str, ...]:
-    return tuple(sorted((*filler_phrases(), *SPANISH_FILLER), key=len, reverse=True))
+def _longest_first(phrases: Iterable[str]) -> tuple[str, ...]:
+    return tuple(sorted(phrases, key=len, reverse=True))
 
 
-def _without_filler(text: str) -> str:
-    rest = normalize_text(text)
-    for phrase in SPANISH_FILLER_STARTS:
-        rest = re.sub(rf"^{re.escape(phrase)}(?!\w)", " ", rest)
-    for phrase in _anywhere():
-        rest = re.sub(rf"(?<!\w){re.escape(phrase)}(?!\w)", " ", rest)
-    return rest
+def _without(text: str, phrases: Iterable[str]) -> str:
+    for phrase in phrases:
+        text = re.sub(rf"(?<!\w){re.escape(phrase)}(?!\w)", " ", text)
+    return text
 
 
 def _with_filler(passage: Passage, false_claim: str | None) -> WrittenPassage:
-    text = passage.text
-    if false_claim and passage.section == ReviewSection.summary:
+    text, is_summary = passage.text, passage.section == ReviewSection.summary
+    if false_claim and is_summary:
         text = comparable(text).replace(false_claim, " ")
     normalized = normalize_text(text)
-    start = next((phrase for phrase in SPANISH_FILLER_STARTS if re.match(rf"{phrase}(?!\w)", normalized)), None)
-    filler = find_filler(text, _anywhere(), STOPWORDS)
-    words = len(_without_filler(text).split())
-    if start and words:
-        return WrittenPassage(passage, words, FindingCode.filler_phrase, start)
-    if filler is None:
-        return WrittenPassage(passage, words, FindingCode.filler_only if start else None, start)
-    if filler.only_filler:
-        return WrittenPassage(passage, 0, FindingCode.filler_only, filler.phrase)
-    return WrittenPassage(passage, words, FindingCode.filler_phrase, filler.phrase)
+    alone = find_filler(text, _longest_first(EMPTY_ALONE), STOPWORDS)
+    others = meaningful_words(_without(normalized, _longest_first(EMPTY_ALONE)), STOPWORDS)
+    if alone and len(others) <= (alone.phrase in EMPTY_NOUNS):
+        return WrittenPassage(passage, 0, FindingCode.filler_only, alone.phrase)
+    starts = () if is_summary else _longest_first(EMPTY_STARTS)
+    start = next((phrase for phrase in starts if re.match(rf"{phrase}(?!\w)", normalized)), None)
+    rest = _without(normalized.removeprefix(start or ""), _longest_first(CLICHES))
+    cliche = find_filler(text, _longest_first(CLICHES), STOPWORDS)
+    words = len(rest.split())
+    if (cliche and cliche.only_filler) or (start and not words):
+        return WrittenPassage(passage, 0, FindingCode.filler_only, start or cliche.phrase)
+    if start or cliche:
+        return WrittenPassage(passage, words, FindingCode.filler_phrase, start or cliche.phrase)
+    return WrittenPassage(passage, words)
 
 
 def written_passages(content: CVContent, false_claim: str | None) -> list[WrittenPassage]:

@@ -3,8 +3,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from aptum_api.modules.cv_review.schemas import Fit
-
 
 class _Generated(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -31,22 +29,39 @@ class ProblemKind(StrEnum):
     off_target = "off_target"
 
 
+class QuotedField(StrEnum):
+    headline = "headline"
+    summary = "summary"
+    position = "position"
+    description = "description"
+    bullets = "bullets"
+    name = "name"
+    field_of_study = "field_of_study"
+
+
 class QuotedProblem(_Generated):
     kind: ProblemKind
     severity: Literal["warning", "suggestion"]
     entry: str | None
+    field: QuotedField | None
     quote: str
     title: str
     detail: str
+
+
+class Misspelling(_Generated):
+    entry: str | None
+    written: str
+    correct: str
 
 
 class SectionAnalysis(_Generated):
     matches: list[RequirementMatch]
     strengths: list[QuotedStrength]
     problems: list[QuotedProblem]
+    misspellings: list[Misspelling]
 
 
 class Conclusion(_Generated):
-    fit: Fit
     summary: str
     priorities: list[str]

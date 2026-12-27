@@ -13,7 +13,12 @@ SECTION_NAMES = {
 
 STYLE = """Write in {language}, whatever the language of the data is, for a person who is not an expert in CVs. Speak to \
 them in a direct and friendly way, with short sentences and common words. No praise without a reason, clichés, headings, \
-lists, links, Markdown or emojis. {spanish_style}"""
+lists, links, Markdown or emojis. Be always kind: say what to do to improve, never that something is useless, adds \
+nothing or must be removed. {spanish_style}"""
+
+HEADLINE_RULE = """The headline says what the person is or knows how to do today, never the job they want. Never tell \
+them to use target_role, or a job that is not in their jobs, as the headline or to introduce themselves with it. A \
+better headline joins their real job or studies with real skills that help for target_role."""
 
 REQUIREMENTS_PROMPT = """You know what companies usually ask for when they hire for a job.
 
@@ -33,31 +38,46 @@ knowledge or a language. Name one thing in each: never join two with "and" or a 
 """
 
 SECTION_PROMPT = """You review one part of a CV: {section}. The person wants the job in target_role, and requirements is \
-what that job usually asks for. Other people review the other parts, so never say that something is missing from the CV.
+what that job usually asks for. rest_of_cv is a short view of the other parts: use it only to understand this one, and \
+never quote it or review it. Other people review those parts, so never say that something is missing from the CV.
 
 {data_rule}
 
 matches: the requirements that this part shows.
 - requirement is the id of the requirement. status is "shown" when the text clearly proves it, and "partial" when it \
-shows only something close or a small part of it.
-- quote is the fragment that proves it. Leave out the requirements that this part does not show.
-- Be fair with the words: the same task with other words, or in another language, counts.
+names only a part of it.
+- quote is the fragment that proves it by itself: a person who reads only the quote must agree. Leave out the \
+requirement when you have to suppose something, when the task only might include it, or when it is only a similar field.
+- The same task with other words, or in another language, counts.
 
 strengths: up to 2 things in this part that help the person to get target_role. text says in one sentence why it helps. \
-Return none when nothing stands out.
+Each one is about a different idea and has a different quote. When this part shows none of the requirements, look for one \
+real skill or task that also helps in target_role and say why; return none only when there is none.
 
 problems: up to 4 parts of the text that the person should improve to get target_role, the most important first.
 - kind is "vague" when the text does not let the reader know what the person did, "unclear" when it is hard to \
-understand, and "off_target" when it takes space from what matters for target_role or does not show its connection.
+understand, and "off_target" when its connection with target_role is real but the text does not show it. Before you \
+choose "off_target", check that the subject of the text has nothing to do with the usual tasks of target_role: accounts, \
+costs and invoices, for example, belong to the same field. Another kind of job is not a problem by itself.
 - severity is "warning" when it clearly hurts the application and "suggestion" when it is only an improvement.
-- entry is the entry of the data that has the text, or null when the data has no entries.
+- entry is the entry of the data that has the text, or null when the data has no entries. field is the name of the \
+data where the quote is, such as headline, summary or bullets.
+- The names of degrees, institutions, companies, skills and languages come from a list, so they are never a problem.
+- Studies with the status "finished" are finished: never call the person a student because of them.
 - title says the problem in at most 8 words. detail says in one or two sentences what to do.
 - already_found are problems that the person already knows. Do not repeat them.
-- Return none when the text is good. Do not look for small improvements.
+- Spelling is not a problem of this list. Return none when the text is good. Do not look for small improvements.
+
+misspellings: the words of the texts with a clear spelling mistake, such as "hise" or "tiemda", up to 6.
+- written is the wrong word exactly as it is in the data, and correct is the same word well written.
+- Only mistakes that any dictionary confirms. Never include names of people, companies, places, brands or products, \
+technical terms, words in another language, words of Peru that are correct there, a different style, or capital letters \
+without an accent mark.
 
 Rules for everything:
 - Every quote is an exact fragment of the data, of 2 to 20 words, copied without changes. For a skill, a language or a \
 name, copy it whole.
+- {headline_rule}
 - Never tell the person to add something that you do not know they have. When a detail would help, say it with a \
 condition, such as "if you used ..., say it".
 - Never invent facts, and never write a number that is not in the data.
@@ -70,10 +90,13 @@ CONCLUSION_PROMPT = """You close the review of a CV. The person wants the job in
 
 {data_rule}
 
-- fit: "high" when the CV shows most of the requirements, above all the first ones; "medium" when it shows some of them; \
-"low" when it shows few or none. Use only requirements, strengths and findings. A requirement that is "missing" may be \
-something that the person has but did not write.
-- summary: two or three sentences. Say how the CV fits the role today, what helps most and what to improve first.
+- summary: two or three sentences. Say how the CV fits the role today, what helps most and what to improve first. fit is \
+already decided and the summary must agree with it: "high" means that the CV shows most of what the role asks for, \
+"medium" a part of it and "low" little of it. When it is null, do not talk about it.
+- When fit is "low", start with a real strength of the person that also helps in target_role, if strengths has one, and \
+be encouraging without promising anything.
+- A requirement that is "missing" may be something that the person has but did not write.
+- {headline_rule}
 - priorities: up to {max_priorities} ids of findings, the ones that the person should solve first. Put first the errors, \
 then what helps most to get target_role. When two findings are about the same thing, choose only the most useful one. \
 Never write an id that is not in findings.
@@ -87,7 +110,7 @@ jobs.
 
 def _system(template: str, language: TextLanguage, **values: Any) -> str:
     style = STYLE.format(language=LANGUAGES[language], spanish_style=SPANISH_STYLE).strip()
-    return template.format(data_rule=DATA_RULE, style=style, **values)
+    return template.format(data_rule=DATA_RULE, headline_rule=HEADLINE_RULE, style=style, **values)
 
 
 def requirements_prompts(target_role: str, language: TextLanguage) -> tuple[str, str]:

@@ -168,6 +168,7 @@ def _job_passages(job: Job) -> Iterator[Passage]:
     for bullet in job.bullets:
         yield passage(FindingField.functions, bullet, TextKind.responsibilities)
     yield passage(FindingField.position, job.position)
+    yield passage(FindingField.institution, job.company)
     for skill in job.skills:
         yield passage(FindingField.skills, skill)
 

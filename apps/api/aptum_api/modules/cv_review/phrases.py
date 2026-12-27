@@ -2,40 +2,57 @@ import re
 
 from aptum_api.common.figures import ONES, SMALL
 from aptum_api.common.utils import strip_accents
+from aptum_api.modules.cv_export.ats.rules import filler_phrases
 
-SPANISH_FILLER = (
+CLICHES = frozenset({
     "alto sentido de responsabilidad",
     "capacidad de trabajar bajo presion",
     "con ganas de aprender",
     "con muchas ganas de aprender",
+    "detail oriented",
+    "fast learner",
+    "ganas de superacion",
+    "go getter",
+    "hard working",
+    "me adapto a los cambios",
+    "orientada a resultados",
+    "orientado a resultados",
+    "persona proactiva",
+    "proactiva",
+    "proactivo",
+    "results driven",
+    "self motivated",
+    "synergy",
+    "team player",
+    "think outside the box",
+    "trabajo bajo presion",
+})
+EMPTY_STARTS = (
+    "duties included",
+    "encargada de",
+    "encargado de",
+    "in charge of",
+    "mis funciones eran",
+    "mis funciones fueron",
+    "responsable de",
+    "responsable del",
+    "responsible for",
+    "tasks included",
+)
+EMPTY_NOUNS = frozenset({
     "demas funciones asignadas",
     "diversas funciones",
     "diversas tareas",
     "entre otras funciones",
     "entre otras tareas",
     "funciones varias",
-    "ganas de superacion",
-    "me adapto a los cambios",
-    "orientada a resultados",
-    "orientado a resultados",
     "otras funciones asignadas",
     "otras tareas asignadas",
-    "participe en reuniones",
-    "persona proactiva",
-    "proactiva",
-    "proactivo",
     "tareas varias",
-    "trabajo bajo presion",
+    "various tasks",
     "varias tareas",
-)
-SPANISH_FILLER_STARTS = (
-    "encargada de",
-    "encargado de",
-    "mis funciones eran",
-    "mis funciones fueron",
-    "responsable de",
-    "responsable del",
-)
+})
+EMPTY_ALONE = {"participe en reuniones", *EMPTY_NOUNS, *filler_phrases()} - CLICHES - set(EMPTY_STARTS)
 STOPWORDS = frozenset({
     "a", "al", "an", "and", "as", "at", "by", "con", "de", "del", "el", "en", "for", "from", "in", "is", "la", "las",
     "lo", "los", "mi", "mis", "o", "of", "on", "or", "para", "por", "que", "se", "sin", "soy", "su", "sus", "the", "to",

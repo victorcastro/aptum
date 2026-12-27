@@ -18,7 +18,7 @@ from aptum_api.modules.ai_settings.schemas import AiCredentials
 from aptum_api.modules.ai_settings.service import AiSettingsService
 from aptum_api.modules.cv_import.store import imports
 from aptum_api.modules.cv_review import service
-from aptum_api.modules.cv_review.store import analyses
+from aptum_api.modules.cv_review.store import analyses, role_requirements
 from aptum_api.modules.cvs.models import CV
 from aptum_api.modules.roles.repository import RoleRepository
 from aptum_api.modules.text_improvement.store import improvements
@@ -68,6 +68,7 @@ def client(engine, users, monkeypatch):
     yield TestClient(app, raise_server_exceptions=False)
     app.dependency_overrides.clear()
     analyses.clear()
+    role_requirements.clear()
 
 
 @pytest.fixture
@@ -135,6 +136,7 @@ def test_an_analysis_uses_no_connection_and_leaves_nothing(client, model, engine
     assert (client.get("/cvs/current").json(), rows(engine), client.get(REVIEW).json()) == before
     for secret in (KEY, "Supervisora", "almacén"):
         assert secret not in caplog.text
+    assert analyse(client).status_code == 200 and model.calls.count("requirements") == 1
 
 
 def test_what_an_analysis_needs(client, model, monkeypatch):

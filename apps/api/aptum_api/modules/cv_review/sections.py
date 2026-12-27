@@ -1,9 +1,10 @@
 import re
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 from aptum_api.common.richtext import to_plain
-from aptum_api.modules.cv_review.content import MAX_PASSAGE_LENGTH, CVContent
+from aptum_api.modules.cv_review.content import MAX_PASSAGE_LENGTH, CVContent, Study
 from aptum_api.modules.cv_review.schemas import AnalysisSection, ReviewSection
 
 MAX_ENTRIES = 12
@@ -66,7 +67,15 @@ def _month(value) -> str | None:
     return value.strftime("%Y-%m") if value else None
 
 
-def section_data(content: CVContent, part: AnalysisSection) -> dict[str, Any]:
+def _status(study: Study, today: date) -> str | None:
+    if study.end_year is None:
+        return "in progress, or without an end year" if study.start_year else None
+    if study.end_year == today.year:
+        return "ends this year"
+    return "finished" if study.end_year < today.year else "in progress"
+
+
+def section_data(content: CVContent, part: AnalysisSection, today: date) -> dict[str, Any]:
     hidden = without_personal_data(content)
 
     def text(value: str | None) -> str | None:
@@ -106,6 +115,7 @@ def section_data(content: CVContent, part: AnalysisSection) -> dict[str, Any]:
             "field_of_study": text(study.field_of_study),
             "institution": text(study.institution),
             "end_year": study.end_year,
+            "status": _status(study, today),
         })
         for study in content.studies[:MAX_ENTRIES]
     ]
@@ -121,12 +131,38 @@ def section_data(content: CVContent, part: AnalysisSection) -> dict[str, Any]:
         "studies": studies,
         "certifications": certifications,
         "skills": [hidden(skill) for skill in content.skills[:MAX_NAMES]],
-        "languages": [f"{language.name}: {language.level}" for language in content.languages],
+        "languages": [f"{language.name} {language.level}" for language in content.languages],
     })
 
 
-def sections_with_content(content: CVContent) -> list[AnalysisSection]:
-    return [part for part in AnalysisSection if section_data(content, part)]
+def rest_of_cv(content: CVContent, part: AnalysisSection, today: date) -> dict[str, Any]:
+    hidden = without_personal_data(content)
+    jobs = [
+        {
+            "position": hidden(job.position),
+            "years": f"{job.start_date.year} - {job.end_date.year if job.end_date else 'present'}",
+        }
+        for job in content.jobs[:MAX_ENTRIES]
+    ]
+    studies = [
+        _filled({
+            "title": hidden(", ".join(filter(None, (study.degree, study.field_of_study)))),
+            "end_year": study.end_year,
+            "status": _status(study, today),
+        })
+        for study in content.studies[:MAX_ENTRIES]
+    ]
+    return _filled({
+        "jobs": jobs if part != AnalysisSection.experience else [],
+        "studies": studies if part != AnalysisSection.background else [],
+        "projects": [hidden(project.name) for project in content.projects[:MAX_ENTRIES]]
+        if part != AnalysisSection.projects
+        else [],
+    })
+
+
+def sections_with_content(content: CVContent, today: date) -> list[AnalysisSection]:
+    return [part for part in AnalysisSection if section_data(content, part, today)]
 
 
 def has_entries_left_out(content: CVContent) -> bool:

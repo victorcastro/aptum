@@ -7,7 +7,7 @@ from aptum_api.common.enums import TextKind, TextLanguage
 MAX_STRENGTHS = 4
 MAX_REQUIREMENTS = 8
 MAX_AI_FINDINGS = 10
-MAX_PRIORITIES = 10
+MAX_PRIORITIES = 5
 
 
 class ScoreLevel(StrEnum):
@@ -112,6 +112,7 @@ class FindingCode(StrEnum):
     vague_text = "vague_text"
     unclear_text = "unclear_text"
     off_target_text = "off_target_text"
+    spelling = "spelling"
     requirement_not_shown = "requirement_not_shown"
 
 
@@ -183,7 +184,8 @@ class ReviewRequirement(BaseModel):
 
 class ReviewAnalysisRead(BaseModel):
     fit: Fit | None = Field(
-        description="How well the CV shows what the target role usually asks for. Null when it could not be decided."
+        description="How well the CV shows what the target role usually asks for, calculated by code from "
+        "`requirements`. Null when a section failed and it could change the result."
     )
     summary: str
     strengths: list[ReviewStrength] = Field(max_length=MAX_STRENGTHS)

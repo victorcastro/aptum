@@ -157,7 +157,7 @@ RULES = [
     ("missing_languages", "suggestion", True, {"languages": []}),
     ("missing_native_language", "suggestion", False, {"languages": [cv_language("en", "English", "B2")]}),
     ("filler_only", "warning", True, jobs(*GOOD_BULLETS, "Atendí a 40 personas.", "Trabajo bajo presión")),
-    ("filler_only", "warning", True, jobs(*GOOD_BULLETS, "Atendí a 40 personas.", "Responsible for code")),
+    ("filler_only", "warning", True, jobs(*GOOD_BULLETS, "Atendí a 40 personas.", "Participé en reuniones")),
     ("filler_phrase", "suggestion", True, jobs(*GOOD_BULLETS, "Responsable de caja y de 3 almacenes")),
     ("filler_phrase", "suggestion", True, {"summary": f"{SUMMARY} Soy muy proactiva."}),
     ("repeated_bullet", "warning", True, jobs(*GOOD_BULLETS, "Atendí a 40 personas.", GOOD_BULLETS[0].upper())),
@@ -194,7 +194,7 @@ def test_each_rule(code, severity, affects, changes):
 
 
 def test_every_rule_has_a_test():
-    ai = {"vague_text", "unclear_text", "off_target_text", "requirement_not_shown"}
+    ai = {"vague_text", "unclear_text", "off_target_text", "requirement_not_shown", "spelling"}
     assert {rule[0] for rule in RULES} == {code.value for code in FindingCode} - ai
 
 
@@ -203,6 +203,39 @@ def test_findings_that_do_not_affect_the_score_do_not_change_it():
         only_others = [finding for finding in review(base(**changes)).findings if finding.affects_score]
         if not affects and not only_others:
             assert review(base(**changes)).score == 100, code
+
+
+def test_texts_like_the_ones_of_the_ai_are_not_filler():
+    summaries = (
+        "Encargada de tienda con 6 años de experiencia. Atiendo a clientes y organizo los turnos.",
+        "Store manager responsible for three shops. Train new staff and prepare the orders.",
+    )
+    bullets = (
+        "Participé en reuniones semanales con proveedores para negociar precios",
+        "Coordiné varias tareas de limpieza en 3 pisos",
+        "Apoyé en el inventario de cada mes",
+        "Assisted with inventory",
+        "Worked with the team to serve 40 customers a day",
+        "Participated in meetings with suppliers to agree prices",
+    )
+    for summary in summaries:
+        found = codes(review(base(summary=summary, **jobs(*bullets))))
+        assert not found & {"filler_only", "filler_phrase", "short_summary", "overstated_years"}
+
+
+def test_missing_job_details_are_one_finding_for_all_the_jobs():
+    rows = [job(number, "Vendedora", date(2020, 1, 1), None, [_spanish_words(number)]) for number in (1, 2)]
+    found = [item for item in review(base(experiences=rows)).findings if item.code.startswith("missing_work")]
+    assert [item.entry_id for item in found] == [None, None]
+    without_skills = codes(review(base(experiences=rows, skills=[])))
+    assert "missing_skills" in without_skills and "experience_without_skills" not in without_skills
+
+
+def test_the_time_between_jobs_is_not_judged():
+    changes = two_jobs((date(2018, 1, 1), date(2019, 1, 1)), (date(2020, 1, 1), None))
+    gap = next(item for item in review(base(**changes)).findings if item.code == "experience_gap")
+    assert not any(character.isdigit() for character in gap.title + gap.detail)
+    assert not {"gap", "without", "months", "time"} & set((gap.title + " " + gap.detail).lower().split())
 
 
 def test_a_text_finding_says_which_text_can_be_improved():

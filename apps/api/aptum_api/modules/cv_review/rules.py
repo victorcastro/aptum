@@ -71,10 +71,6 @@ def _study_detail(study: Study) -> Fraction:
     return Fraction(1 + bool(study.field_of_study) + has_years, 3)
 
 
-def _months(count: int) -> str:
-    return f"{count} month{'' if count == 1 else 's'}"
-
-
 @dataclass(frozen=True)
 class CVFacts:
     content: CVContent
@@ -419,24 +415,29 @@ def _skills_and_languages(facts: CVFacts) -> Iterator[ReviewFinding]:
 
 
 def _job_details(facts: CVFacts) -> Iterator[ReviewFinding]:
-    for job in facts.content.jobs[:RECENT_JOBS]:
-        section = ReviewSection.experience
-        if not job.has_work_mode:
+    jobs = facts.content.jobs[:RECENT_JOBS]
+    missing = (
+        (
+            FindingCode.missing_work_mode, FindingField.work_mode,
+            "Some jobs do not say the work mode", "Say if each job was on site, remote or hybrid.",
+            [job.id for job in jobs if not job.has_work_mode],
+        ),
+        (
+            FindingCode.missing_work_location, FindingField.location,
+            "Some jobs do not say where they were", "Add the city or the country of each job.",
+            [job.id for job in jobs if not job.has_location and not job.is_remote],
+        ),
+        (
+            FindingCode.experience_without_skills, FindingField.skills,
+            "Some jobs have no skills", "Add the skills or tools that you used in each job.",
+            [job.id for job in jobs if not job.skills] if facts.content.skills else [],
+        ),
+    )  # fmt: skip
+    for code, field, title, detail, ids in missing:
+        if ids:
             yield _finding(
-                FindingCode.missing_work_mode, SUGGESTION, EVIDENCE, section, FindingField.work_mode,
-                "The work mode is missing", "Say if the job was on site, remote or hybrid.",
-                entry_id=job.id, affects=False,
-            )  # fmt: skip
-        if not job.has_location and not job.is_remote:
-            yield _finding(
-                FindingCode.missing_work_location, SUGGESTION, EVIDENCE, section, FindingField.location,
-                "The place of this job is missing", "Add the city or the country.", entry_id=job.id, affects=False,
-            )  # fmt: skip
-        if not job.skills:
-            yield _finding(
-                FindingCode.experience_without_skills, SUGGESTION, EVIDENCE, section, FindingField.skills,
-                "This job has no skills", "Add the skills or tools that you used in it.",
-                entry_id=job.id, affects=False,
+                code, SUGGESTION, EVIDENCE, ReviewSection.experience, field, title, detail,
+                entry_id=ids[0] if len(ids) == 1 else None, affects=False,
             )  # fmt: skip
 
 
@@ -465,8 +466,8 @@ def _timeline(facts: CVFacts) -> Iterator[ReviewFinding]:
         elif gap >= MIN_GAP_MONTHS:
             yield _finding(
                 FindingCode.experience_gap, SUGGESTION, *place,
-                "There is time without a job before this one",
-                f"There are {_months(gap)} in between. If a job or a course is missing, add it; if not, leave it as it is.",
+                "You may have something else to add",
+                "If you had another job, a course or a project before this one, you can add it.",
                 entry_id=current[2].id, affects=False,
             )  # fmt: skip
 

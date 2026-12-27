@@ -18,7 +18,7 @@ from aptum_api.modules.cv_review.checks import (
     CVEvidence,
     cleaned_requirements,
     final_priorities,
-    reasonable_fit,
+    fit_from_requirements,
 )
 from aptum_api.modules.cv_review.generation import (
     Conclusion,
@@ -42,8 +42,8 @@ from aptum_api.modules.cv_review.schemas import (
     AnalysisSection,
     FindingSeverity,
     FindingSource,
-    Fit,
 )
+from aptum_api.modules.cv_review.store import RequirementsMemory
 
 KEY = "sk-synthetic-secret"
 SECTIONS = ["presentation", "experience", "projects", "background"]
@@ -60,16 +60,17 @@ class Clock:
 
 def problem(quote=QUOTE, **changes):
     return {
-        "kind": "vague", "severity": "suggestion", "entry": "job-1", "quote": quote, "title": "Falta contexto",
+        "kind": "vague", "severity": "suggestion", "entry": "job-1", "field": None, "quote": quote, "title": "Falta contexto",
         "detail": "Di con qué herramienta lo haces, si usas alguna.", **changes,
     }  # fmt: skip
 
 
-def analysis(matches=(), strengths=(), problems=()):
+def analysis(matches=(), strengths=(), problems=(), misspellings=()):
     return SectionAnalysis(
         matches=[{"requirement": requirement, "status": status, "quote": quote} for requirement, status, quote in matches],
         strengths=[{"text": text, "quote": quote} for text, quote in strengths],
         problems=list(problems),
+        misspellings=[{"entry": None, "written": written, "correct": correct} for written, correct in misspellings],
     )
 
 
@@ -92,7 +93,7 @@ def test_a_full_analysis():
             strengths=[("Ya tratas con clientes todos los días.", "atiendo a **40** clientes  al día")],
             problems=[problem()],
         ),
-        conclusion=Conclusion(fit="medium", summary="Muestras trato con clientes.", priorities=["f7", "f1", "f7", "f99"]),
+        conclusion=Conclusion(summary="Muestras trato con clientes.", priorities=["f7", "f1", "f7", "f99"]),
     )
     result = result_of(model)
     assert model.calls[0] == "requirements" and model.calls[-1] == "conclusion"
@@ -111,7 +112,7 @@ def test_the_review_is_the_same_as_the_one_of_the_rules_and_ai_never_changes_it(
     expected = review_content(content("saleswoman"), TODAY).model_dump(mode="json")
     model = ReviewModel(
         experience=analysis(problems=[problem(entry=None, quote="Vendedora")]),
-        conclusion=Conclusion(fit="high", summary="Todo está muy bien.", priorities=[]),
+        conclusion=Conclusion(summary="Todo está muy bien.", priorities=[]),
     )
     result = result_of(model)
     assert result["review"] == expected
@@ -137,7 +138,7 @@ def test_one_failed_section_is_a_partial_result():
     state = run(model)[1]
     assert [item["section"] for item in state["sections"] if item["failure"]] == ["background"]
     result = result_of(model)
-    assert FAILED_SECTIONS_NOTICE in result["notices"] and result["fit"] == "medium"
+    assert result["notices"] == [FAILED_SECTIONS_NOTICE, NO_FIT_NOTICE] and result["fit"] is None
     assert not [item for item in result["findings"] if item["code"] == "requirement_not_shown"]
 
 
@@ -165,12 +166,13 @@ def test_a_failed_conclusion_does_not_lose_the_analysis():
     result = result_of(model)
     assert result["fit"] == "high" and result["notices"] == [NO_CONCLUSION_NOTICE] and result["summary"]
     findings = [*result["review"]["findings"], *result["findings"]]
-    assert result["priorities"] == [item["id"] for item in findings]
+    assert result["priorities"] == [item["id"] for item in findings][:5]
 
 
-def test_there_is_no_fit_when_the_conclusion_and_a_section_failed():
-    result = result_of(ReviewModel(presentation=invalid(), conclusion=invalid()))
-    assert result["fit"] is None and result["notices"] == [FAILED_SECTIONS_NOTICE, NO_FIT_NOTICE] and result["summary"]
+def test_a_failed_section_that_cannot_change_the_fit_keeps_it():
+    shown = [(f"r{number}", "shown", QUOTE) for number in range(1, 5)]
+    result = result_of(ReviewModel(presentation=invalid(), experience=analysis(matches=shown), conclusion=invalid()))
+    assert result["fit"] == "high" and result["notices"] == [FAILED_SECTIONS_NOTICE, NO_CONCLUSION_NOTICE]
 
 
 @pytest.mark.parametrize(
@@ -222,7 +224,7 @@ def test_a_problem_that_repeats_a_rule_is_discarded():
 def test_what_the_cv_already_says_is_not_missing():
     requirements = RoleRequirements(requirements=["Excel", "Inventarios", "Atención al cliente", "Contabilidad de costos"])
     result = result_of(ReviewModel(requirements=requirements), "saleswoman")
-    assert [item["status"] for item in result["requirements"]] == ["missing", "partial", "partial", "missing"]
+    assert {item["status"] for item in result["requirements"]} == {"missing"}
     not_shown = [item for item in result["findings"] if item["code"] == "requirement_not_shown"]
     assert [item["title"] for item in not_shown] == [
         "Tu CV no muestra: Excel", "Tu CV no muestra: Contabilidad de costos",
@@ -238,26 +240,28 @@ def test_a_match_with_a_false_quote_or_an_unknown_requirement_does_not_count():
 
 def test_strengths_need_a_quote_and_are_at_most_four():
     good = [("Ayuda.", quote) for quote in ("SQL", "Power BI", "Excel", "Data Analyst")]
-    made = analysis(strengths=[*good, ("Ayuda.", "Liderazgo"), ("Ganaste 5 premios.", "SQL")])
-    result = result_of(ReviewModel(experience=made, background=analysis(strengths=[("Ayuda.", "Python")])), "complete")
+    good = [(f"{quote} es útil", quote) for _, quote in good]
+    repeated = [("Otra idea", "with SQL checks"), ("Excel es muy útil", "daily sales file")]
+    made = analysis(strengths=[*good, *repeated, ("Ayuda.", "Liderazgo"), ("Ganaste 5 premios.", "SQL")])
+    other = analysis(strengths=[("Python abre puertas", "Python")])
+    result = result_of(ReviewModel(experience=made, background=other), "complete")
     assert [item["quote"] for item in result["strengths"]] == ["SQL", "Python", "Power BI", "Excel"]
 
 
-def test_there_are_at_most_ten_findings_and_ten_priorities():
+def test_there_are_at_most_ten_findings_and_five_priorities():
     source = content("complete")
     words = [word.strip(".") for word in " ".join(source.jobs[0].bullets).split() if len(word) > 3]
     many = [problem(word, entry=None) for word in dict.fromkeys(words)]
     assert len(many) > 10
     result = result_of(ReviewModel(experience=analysis(problems=many), conclusion=invalid()), source)
-    assert len(result["findings"]) == 10 and len(result["priorities"]) == 10
+    assert len(result["findings"]) == 10 and len(result["priorities"]) == 5
 
 
 def test_the_requirements_are_clean_and_at_most_eight():
     evidence = CVEvidence(content("saleswoman"), ES)
     texts = ["- **Caja**.", "caja", "Tres años en ventas", *(f"Tarea {letter}" for letter in "abcdefghij")]
     cleaned = cleaned_requirements(texts, evidence)
-    assert cleaned[0] == {"id": "r1", "text": "Caja"} and len(cleaned) == 8
-    assert not any("Tres" in item["text"] for item in cleaned)
+    assert cleaned[0] == "Caja" and len(cleaned) == 8 and not any("Tres" in text for text in cleaned)
 
 
 def rule(number, severity="suggestion"):
@@ -269,7 +273,7 @@ def test_an_error_of_the_rules_never_leaves_the_priorities():
     findings = [*(rule(number) for number in range(15)), rule("e1", "error"), rule("e2", "error")]
     chosen = ["rule-3", "unknown", "rule-e2", "rule-3", *(f"rule-{number}" for number in range(4, 14))]
     result = final_priorities(chosen, findings)
-    assert result[:3] == ["rule-e2", "rule-e1", "rule-3"] and len(result) == 10 == len(set(result))
+    assert result[:3] == ["rule-e2", "rule-e1", "rule-3"] and len(result) == 5 == len(set(result))
     assert len(final_priorities([], [rule(number, "error") for number in range(12)])) == 12
 
 
@@ -279,15 +283,21 @@ def test_without_a_choice_the_order_is_severity_then_source():
 
 
 @pytest.mark.parametrize(
-    ("proposed", "statuses", "expected"),
-    [("high", ["missing"] * 4, "medium"), ("low", ["shown"] * 4, "medium"), ("high", ["shown", "missing"], "high")],
+    ("statuses", "expected"),
+    [
+        (["missing"] * 7 + ["partial"], "low"),
+        (["partial"] + ["missing"] * 7, "low"),
+        (["shown"] * 3 + ["missing"] * 5, "medium"),
+        (["missing"] * 5 + ["shown"] * 3, "low"),
+        (["shown"] * 5 + ["missing"] * 3, "high"),
+    ],
 )
-def test_the_fit_cannot_contradict_the_requirements(proposed, statuses, expected):
-    assert reasonable_fit(Fit(proposed), [{"text": "a", "status": status} for status in statuses]) == expected
+def test_the_fit_comes_from_the_requirements_and_the_first_ones_weigh_more(statuses, expected):
+    assert fit_from_requirements([{"text": "a", "status": status} for status in statuses]) == expected
 
 
 def test_a_summary_with_an_invented_figure_is_replaced():
-    result = result_of(ReviewModel(conclusion=Conclusion(fit="low", summary="Cumples el 80% del puesto.", priorities=[])))
+    result = result_of(ReviewModel(conclusion=Conclusion(summary="Cumples el 80% del puesto.", priorities=[])))
     assert "80" not in result["summary"] and result["summary"].startswith("Tu CV")
 
 
@@ -378,3 +388,98 @@ def test_the_prompts_have_no_empty_slots(language):
 def test_the_schemas_are_portable(schema):
     text = json.dumps(portable_schema(schema))
     assert "maxItems" not in text and "pattern" not in text
+
+
+def test_the_headline_never_becomes_the_target_role():
+    def headline(detail, **changes):
+        source = replace(content("saleswoman"), headline="Ventas", target_role="Asistente administrativa", **changes)
+        made = problem("Ventas", entry=None, detail=detail)
+        return "vague_text" in [item["code"] for item in result_of(ReviewModel(presentation=analysis(problems=[made])), source)["findings"]]
+
+    assert headline("Escribe «Vendedora con manejo de caja».")
+    for detail in ("Escribe «Asistente administrativa».", "Escribe «Asistente con experiencia en caja»."):
+        assert not headline(detail)
+        worked = replace(content("saleswoman").jobs[0], position="Asistente Administrativo")
+        assert headline(detail, jobs=(worked,))
+
+
+def test_a_quote_points_to_the_right_field():
+    source = replace(content("saleswoman"), headline="Vendedora")
+    for field, expected in ((None, "headline"), ("headline", "headline"), ("summary", "summary"), ("bullets", "headline")):
+        made = problem("Vendedora", entry=None, field=field)
+        assert result_of(ReviewModel(presentation=analysis(problems=[made])), source)["findings"][0]["field"] == expected
+
+
+def test_misspellings_are_one_finding_for_each_section():
+    bullets = ("Responsable de todo, hise de todo un poko en la tiemda con Yapeo.", "COORDINACION de caseritos.")
+    source = content("saleswoman")
+    source = replace(source, headline="Bendedora", jobs=(replace(source.jobs[0], bullets=bullets),))
+    wrong = [
+        ("hise", "hice"), ("poko", "poco"), ("tiemda", "tienda"), ("Yapeo", "Llapeo"), ("COORDINACION", "COORDINACIÓN"),
+        ("caseritos", "clientes"), ("inventado", "inventada"), ("Caja", "Cajas"),
+    ]  # fmt: skip
+    model = ReviewModel(experience=analysis(misspellings=wrong), presentation=analysis(misspellings=[("Bendedora", "Vendedora")]))
+    result = result_of(model, source)
+    found = [item for item in result["findings"] if item["code"] == "spelling"]
+    assert [(item["section"], item["field"]) for item in found] == [("header", "headline"), ("experience", "functions")]
+    assert found[1]["detail"] == "Corrige la ortografía: hise → hice, poko → poco, tiemda → tienda."
+    assert found[1]["quote"] == bullets[0] and found[1]["entry_id"] == 1
+    assert any(item["code"] == "filler_phrase" for item in result["review"]["findings"])
+
+
+def test_the_names_of_the_catalogs_are_not_a_problem():
+    made = [problem(quote, entry=entry) for quote, entry in (("Secundaria completa", "studies-1"), ("Caja", None), ("Spanish Native", None))]
+    result = result_of(ReviewModel(background=analysis(problems=made)))
+    assert {item["code"] for item in result["findings"]} == {"requirement_not_shown"}
+
+
+def test_the_texts_are_kind():
+    evidence = CVEvidence(content("saleswoman"), ES)
+    for text in ("Esto no aporta nada.", "Quítalo del CV.", "Conviene eliminar esta frase.", "Remove it."):
+        assert evidence.written(text, 100) is None
+    assert evidence.written("Cuenta qué hiciste en cada turno.", 100)
+
+
+def test_a_part_knows_the_rest_and_everything_it_gets_can_be_quoted():
+    source, model = content("complete"), ReviewModel()
+    result_of(model, source)
+
+    def sent(name):
+        return json.loads(model.prompts[name][1].split(">\n", 1)[1].rsplit("\n</", 1)[0])
+
+    rest = sent("projects")["rest_of_cv"]
+    assert rest["jobs"][1] == {"position": "Reporting Assistant", "years": "2020 - 2022"} and "projects" not in rest
+    assert rest["studies"] == [{"title": "Bachiller, Statistics", "end_year": 2019, "status": "finished"}]
+    evidence = CVEvidence(source, ES)
+    for part in AnalysisSection:
+        data = {key: value for key, value in sent(part.value).items() if key not in ("target_role", "requirements", "rest_of_cv", "already_found")}
+        entries = [item for value in data.values() for item in (value if isinstance(value, list) else [value])]
+        for entry in entries:
+            values = [value for key, value in entry.items() if key not in ("entry", "start", "end", "end_year", "status")] if isinstance(entry, dict) else [entry]
+            for text in (text for value in values for text in (value if isinstance(value, list) else [value])):
+                assert evidence.find_quote(text, part), text
+
+
+def test_the_requirements_of_a_role_are_asked_once_for_each_user_and_model():
+    memory, owner = RequirementsMemory(max_roles=2, seconds=10, clock=(clock := Clock())), (1, "openai", "small")
+
+    def calls(owner=owner, role="Supervisora de tienda", language=ES):
+        model = ReviewModel()
+        source = replace(content("saleswoman"), target_role=role)
+        context = AnalysisContext(model, source, language, TODAY, memory=memory, owner=owner)
+        PausableRun(analysis_graph()).start(initial_state(), context)
+        return model.calls.count("requirements")
+
+    assert [calls(), calls(role=" supervisora  de TIENDA "), calls(language=EN)] == [1, 0, 1]
+    assert [calls((2, "openai", "small")), calls()] == [1, 1]
+    clock.now = 10
+    assert calls() == 1
+
+
+def test_optional_findings_are_not_priorities():
+    source = content("student")
+    assert "missing_experience" in {item.code for item in review_content(source, TODAY).findings}
+    result = result_of(ReviewModel(conclusion=invalid()), source)
+    assert "missing_experience" not in result["priorities"]
+    gap = rule("gap").model_copy(update={"code": "experience_gap"})
+    assert final_priorities(["rule-gap", "rule-1"], [gap, rule(1)]) == ["rule-1"]

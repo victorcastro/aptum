@@ -158,11 +158,13 @@ A draft waits in memory for 30 minutes, one for each user, and a restart loses i
 **AI.** `POST /cvs/current/review/analysis` compares the CV with its `target_role`, with the user's own key. `DELETE` on the same address cancels it: no more AI calls start and the request answers `409`.
 
 - The graph is `rules`, `requirements`, one call for each section with content, `check` and `prioritize`: six AI calls at most, two at a time, and 240 seconds for all of them.
-- The requirements are what the AI knows about the role, not a job offer.
-- Each call receives one section, without the name, the contact details or the links, which are also hidden when they are inside a text.
-- `check` is code. It discards a finding or a strength whose quote is not in the CV, one with a figure that is not in the CV, one about age, photo, marital status or gaps, and one that repeats a rule about the same text. A requirement that the AI did not see but the CV names is `partial`, not `missing`. The advice about a missing requirement is a fixed text that starts with "if you have experience".
-- If a section fails, the answer lists it in `failed_sections`. If the last call fails, code decides the order and the fit; with a failed section too, `fit` is `null`.
-- `priorities` mixes ids of rules and AI findings, ten at most. An error of the rules is always in it, even when there are more than ten.
+- The requirements are what the AI knows about the role, not a job offer. They stay in memory for 24 hours, by user, provider, model, role and language, so another analysis does not ask for them again.
+- `fit` is always calculated by code from the status of the requirements, and the first ones weigh more. The AI only writes a summary that agrees with it. It is `null` when a section failed and it could change the result.
+- Each call receives one section and a short view of the others (positions, studies and project names, with their years), without the name, the contact details or the links, which are also hidden when they are inside a text.
+- `check` is code. It discards a finding or a strength whose quote is not in the CV, one with a figure that is not in the CV, one about age, photo, marital status or gaps, one that is not kind, one about the name of a degree, company or skill, one that proposes the target role as the headline of a person who has not had it, and one that repeats a rule about the same text. A requirement counts only with a quote that exists. The advice about a missing requirement is a fixed text that starts with "if you have experience".
+- Only the AI sees the spelling, in one `spelling` finding for each section. The score does not measure how well the text is written.
+- If a section fails, the answer lists it in `failed_sections`. If the last call fails, code writes the summary and decides the order.
+- `priorities` mixes ids of rules and AI findings, five at most. An error of the rules is always in it, even when there are more than five. A gap between jobs never is.
 
 ## Roles and permissions
 

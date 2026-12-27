@@ -1,5 +1,5 @@
 import operator
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import date
 from time import monotonic
@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from aptum_api.ai.generation import StructuredModel
 from aptum_api.common.enums import TextLanguage
+from aptum_api.common.utils import normalize_text
 from aptum_api.core.exceptions import AptumError
 from aptum_api.modules.cv_review.checks import (
     MAX_SUMMARY_LENGTH,
@@ -19,12 +20,13 @@ from aptum_api.modules.cv_review.checks import (
     CheckedAnalysis,
     CVEvidence,
     Requirement,
+    can_be_a_priority,
     checked_analysis,
     cleaned_requirements,
     final_priorities,
     fit_from_requirements,
     in_order,
-    reasonable_fit,
+    numbered,
 )
 from aptum_api.modules.cv_review.content import CVContent
 from aptum_api.modules.cv_review.generation import (
@@ -48,10 +50,12 @@ from aptum_api.modules.cv_review.sections import (
     PARTS,
     entry_name,
     has_entries_left_out,
+    rest_of_cv,
     section_data,
     sections_with_content,
     without_personal_data,
 )
+from aptum_api.modules.cv_review.store import RequirementsMemory
 
 MAX_CONCURRENT_CALLS = 2
 REQUEST_SECONDS = 240.0
@@ -62,8 +66,8 @@ MAX_RULE_FINDINGS_SENT = 30
 NO_TIME = "The AI model took too long; try again, or choose a faster model in Settings"
 UNKNOWN_ROLE = "The AI could not tell what your target role usually asks for; write it as a job title, such as Sales assistant"
 FAILED_SECTIONS_NOTICE = "Some parts of your CV could not be reviewed, so some requirements may be in it even if they look missing"
-NO_CONCLUSION_NOTICE = "The last step of the AI could not be done, so the fit and the order of the priorities were set by simple rules"
-NO_FIT_NOTICE = "The last step of the AI could not be done and some parts were not reviewed, so there is no fit"
+NO_CONCLUSION_NOTICE = "The last step of the AI could not be done, so the summary and the order of the priorities were set by simple rules"
+NO_FIT_NOTICE = "There is no fit, because the parts that were not reviewed could change it"
 LONG_CV_NOTICE = "Your CV is long, so the AI reviewed only the first entries of each section"
 
 
@@ -94,6 +98,8 @@ class AnalysisContext:
     language: TextLanguage
     today: date
     check_active: Callable[[], None] = lambda: None
+    memory: RequirementsMemory = field(default_factory=RequirementsMemory, repr=False)
+    owner: tuple[Hashable, ...] = ()
     seconds: float = REQUEST_SECONDS
     clock: Callable[[], float] = monotonic
     deadline: float = field(init=False)
@@ -120,13 +126,19 @@ def _rules(_: AnalysisState, runtime: Context) -> AnalysisState:
 
 def _requirements(_: AnalysisState, runtime: Context) -> AnalysisState:
     context = runtime.context
+    context.check_active()
     target_role = without_personal_data(context.content)(context.content.target_role or "")
+    key = (*context.owner, normalize_text(target_role), context.language)
+    remembered = context.memory.get(key)
+    if remembered:
+        return {"requirements": numbered(remembered)}
     prompts = requirements_prompts(target_role, context.language)
     answer = context.generate(prompts, RoleRequirements, reserved=SECONDS_FOR_THE_CONCLUSION)
     requirements = cleaned_requirements(answer.requirements, CVEvidence(context.content, context.language))
     if not requirements:
         raise AptumError(UNKNOWN_ROLE)
-    return {"requirements": requirements}
+    context.memory.put(key, requirements)
+    return {"requirements": numbered(requirements)}
 
 
 def _rule_findings(state: AnalysisState) -> list[ReviewFinding]:
@@ -148,7 +160,7 @@ def _each_section(state: AnalysisState, runtime: Context) -> list[Send]:
                 ][:MAX_RULE_FINDINGS_SENT],
             ),
         )
-        for section in sections_with_content(runtime.context.content)
+        for section in sections_with_content(runtime.context.content, runtime.context.today)
     ]
 
 
@@ -158,7 +170,8 @@ def _section(task: SectionTask, runtime: Context) -> AnalysisState:
         "target_role": without_personal_data(context.content)(context.content.target_role or ""),
         "requirements": task["requirements"],
         "already_found": task["already_found"],
-        **section_data(context.content, section),
+        "rest_of_cv": rest_of_cv(context.content, section, context.today),
+        **section_data(context.content, section, context.today),
     }
     try:
         prompts = section_prompts(section, context.language, data)
@@ -202,13 +215,17 @@ def _prioritize(state: AnalysisState, runtime: Context) -> AnalysisState:
     failed = failed_sections(state)
     rule_findings = _rule_findings(state)
     ai_findings = [ReviewFinding.model_validate(item) for item in checked["findings"]]
-    sent = [*in_order(rule_findings)[:MAX_RULE_FINDINGS_SENT], *ai_findings]
+    sent = [*in_order(list(filter(can_be_a_priority, rule_findings)))[:MAX_RULE_FINDINGS_SENT], *ai_findings]
     names = {f"f{number}": finding for number, finding in enumerate(sent, 1)}
     notices = [LONG_CV_NOTICE] if has_entries_left_out(context.content) else []
     if failed:
         notices.append(FAILED_SECTIONS_NOTICE)
+    fit = fit_from_requirements(checked["requirements"], is_complete=not failed)
+    if fit is None:
+        notices.append(NO_FIT_NOTICE)
     data = {
         "target_role": without_personal_data(context.content)(context.content.target_role or ""),
+        "fit": fit.value if fit else None,
         "requirements": checked["requirements"],
         "strengths": [item["text"] for item in checked["strengths"]],
         "findings": [_finding_data(name, finding) for name, finding in names.items()],
@@ -217,13 +234,10 @@ def _prioritize(state: AnalysisState, runtime: Context) -> AnalysisState:
     try:
         answer = context.generate(conclusion_prompts(context.language, MAX_PRIORITIES, data), Conclusion)
     except AptumError:
-        fit = None if failed else fit_from_requirements(checked["requirements"])
         summary, chosen = None, []
-        notices.append(NO_CONCLUSION_NOTICE if fit else NO_FIT_NOTICE)
+        notices.append(NO_CONCLUSION_NOTICE)
     else:
-        fit = answer.fit if failed else reasonable_fit(answer.fit, checked["requirements"])
         summary = CVEvidence(context.content, context.language).written(answer.summary, MAX_SUMMARY_LENGTH)
-        summary = summary if fit == answer.fit else None
         chosen = [names[name].id for name in answer.priorities if name in names]
     return {
         "conclusion": {
