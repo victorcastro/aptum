@@ -327,7 +327,9 @@ class CVEvidence:
         return any(passage.field != FindingField.institution for passage, _ in self.find_quotes(quote, None))
 
     def compact_text(self) -> list[str]:
-        texts = dict.fromkeys(passage.text for passage in self.passages if passage.field != FindingField.institution)
+        texts = dict.fromkeys(
+            self._personal_data.hide(passage.text) for passage in self.passages if passage.field != FindingField.institution
+        )
         kept, left = [], MAX_COMPACT_LENGTH
         for text in texts:
             piece = text[: min(MAX_COMPACT_PASSAGE, left)]

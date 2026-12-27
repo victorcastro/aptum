@@ -16,6 +16,7 @@ from aptum_api.ai.runtime import PausableRun
 from aptum_api.common.enums import TextLanguage
 from aptum_api.core.exceptions import AptumError
 from aptum_api.modules.cv_review.checks import (
+    MAX_COMPACT_PASSAGE,
     CVEvidence,
     cleaned_requirements,
     final_priorities,
@@ -473,6 +474,15 @@ def test_no_call_gets_personal_data():
         model = ReviewModel()
         result_of(model, private_source(public))
         assert public in json.loads(model.prompts["presentation"][1].split(">\n", 1)[1].rsplit("\n</", 1)[0])["summary"], public
+
+
+def test_cutting_a_text_never_leaves_a_piece_of_personal_data():
+    for private in ("Quispe", "rosa.quispe@example.com", "912 345 678", "DNI 12345678"):
+        for inside in range(1, len(private)):
+            before = ("Hago reportes. " * 40)[: MAX_COMPACT_PASSAGE - inside - 1]
+            source = replace(private_source(""), summary=f"{before} {private}")
+            [text] = [text for text in CVEvidence(source, ES).compact_text() if text.startswith(before)]
+            assert text.removeprefix(before).strip() in "[…]", (private, inside)
 
 
 def test_strange_long_texts_are_hidden_without_getting_stuck():
