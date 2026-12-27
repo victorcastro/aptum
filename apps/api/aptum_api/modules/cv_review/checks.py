@@ -23,6 +23,7 @@ from aptum_api.modules.cv_review.phrases import (
     CLICHES,
     STOPWORDS,
     is_generic,
+    is_in_another_language,
     names_a_cliche,
     same_word_forms,
     without_other_meanings,
@@ -230,8 +231,8 @@ class CVEvidence:
 
         def is_consistent(sentence: str) -> bool:
             plain = normalize_text(sentence)
-            is_about_absence = _ABSENCE.search(plain) and any(_names(sentence, text) for text in covered)
-            return not _FIT_LEVEL.search(plain) and not is_about_absence
+            is_about_absence = _ABSENCE.search(plain) and any(_names(sentence, text, enough=any) for text in covered)
+            return not (_FIT_LEVEL.search(plain) or is_about_absence or self.is_in_another_language(sentence))
 
         sentences = filter(is_consistent, re.split(r"(?<=[.!?])\s+", clean_line(text) or ""))
         return self.written_sentences(" ".join(sentences), MAX_SUMMARY_LENGTH)
@@ -317,6 +318,11 @@ class CVEvidence:
             if passage.field != FindingField.institution
         )
 
+    def is_in_another_language(self, text: str, quote: str = "") -> bool:
+        for own_text in sorted(filter(None, [quote, *self.names]), key=len, reverse=True):
+            text = re.sub(rf"(?<!\w){re.escape(own_text)}(?!\w)", " ", text, flags=re.IGNORECASE)
+        return is_in_another_language(text, self.language)
+
     def shows(self, quote: str) -> bool:
         return any(passage.field != FindingField.institution for passage, _ in self.find_quotes(quote, None))
 
@@ -330,12 +336,11 @@ class CVEvidence:
         return kept
 
 
-def _names(text: str, requirement: str, *, every: bool = False) -> bool:
+def _names(text: str, requirement: str, *, enough: Callable[[Iterable[bool]], bool] = all) -> bool:
     words = [word for word in _words(requirement) if not word.isdigit()]
     main = [word for word in words if not is_generic(word)]
     present = {form for word in normalize_text(text).split() for form in same_word_forms(word)}
-    found = [not present.isdisjoint(same_word_forms(word)) for word in main or words]
-    return bool(found) and (all(found) if every or not main else any(found))
+    return bool(words) and enough(not present.isdisjoint(same_word_forms(word)) for word in main or words)
 
 
 def _words(text: str) -> list[str]:
@@ -404,6 +409,8 @@ def _finding_of(
         return None
     passage, quote = found
     if not _can_be_criticised(passage) or any(_repeats(finding, passage, quote) for finding in rule_findings):
+        return None
+    if any(evidence.is_in_another_language(text, quote) for text in (title, detail)):
         return None
     if evidence.is_only_foreign(f"{title} {detail}"):
         return None
@@ -519,10 +526,7 @@ def _not_shown(text: str, language: TextLanguage) -> ReviewFinding:
 
 
 def _status(
-    requirement: Requirement,
-    matches: list[tuple[AnalysisSection, RequirementMatch]],
-    strengths: list[dict],
-    evidence: CVEvidence,
+    requirement: Requirement, matches: list[tuple[AnalysisSection, RequirementMatch]], evidence: CVEvidence
 ) -> RequirementStatus:
     proved = {
         match.status
@@ -531,9 +535,7 @@ def _status(
     }
     if "shown" in proved:
         return RequirementStatus.shown
-    text = requirement["text"]
-    is_named = evidence.mentions(text) or any(_names(strength["text"], text, every=True) for strength in strengths)
-    return RequirementStatus.partial if proved or is_named else RequirementStatus.missing
+    return RequirementStatus.partial if proved or evidence.mentions(requirement["text"]) else RequirementStatus.missing
 
 
 def _strengths(
@@ -553,7 +555,7 @@ def _is_empty_praise(text: str, passage: Passage, quote: str, evidence: CVEviden
     if passage.field == FindingField.languages and quote and "Native" in passage.text:
         return not evidence.is_needed(passage.text.removesuffix("Native").strip(), requirements)
     is_third_person = evidence.language == TextLanguage.es and _THIRD_PERSON.match(text)
-    if is_third_person or names_a_cliche(text):
+    if is_third_person or names_a_cliche(text) or evidence.is_in_another_language(text, quote):
         return True
     rest = without_other_meanings(quote)
     for phrase in CLICHES if names_a_cliche(quote) else ():
@@ -596,7 +598,7 @@ def checked_analysis(
     matches = [(part, match) for part, analysis in analyses.items() for match in analysis.matches]
     proposed = _one_from_each([[(part, item) for item in analysis.strengths] for part, analysis in analyses.items()])
     strengths = _strengths(proposed, evidence, [item["text"] for item in requirements])
-    statuses = [(item["text"], _status(item, matches, strengths, evidence)) for item in requirements]
+    statuses = [(item["text"], _status(item, matches, evidence)) for item in requirements]
     groups = [
         [found for problem in analysis.problems if (found := _finding_of(problem, part, evidence, rule_findings))]
         for part, analysis in analyses.items()

@@ -16,6 +16,21 @@ them in a direct and friendly way, with short sentences and common words. No pra
 lists, links, Markdown or emojis. Be always kind: say what to do to improve, never that something is useless, adds \
 nothing or must be removed. "[…]" is private data that was hidden on purpose: never write it or talk about it. {spanish_style}"""
 
+EXAMPLES = {
+    TextLanguage.es: {
+        "spanish_style": SPANISH_STYLE,
+        "strength_examples": """Write "Calculas el IGV" or "Usaste comprobantes", never "Calculó el IGV", "Calcula el IGV" \
+or "Haber usado comprobantes". Be careful with irregular verbs: "soldar" gives "sueldas".""",
+        "misspelled_examples": '"hise" or "tiemda"',
+    },
+    TextLanguage.en: {
+        "spanish_style": "",
+        "strength_examples": 'Write "You prepare invoices" or "You used Excel", never "Prepared invoices" or "Having used Excel".',
+        "misspelled_examples": '"recieved" or "custommer"',
+    },
+}
+OUTPUT_LANGUAGE = "Write every text of the answer in {}, whatever the language of the data is. Only the quotes keep their language."
+
 HEADLINE_RULE = """The headline says what the person is or knows how to do today, never the job they want. Never tell \
 them to use target_role, or a job that is not in their jobs, as the headline or to introduce themselves with it. A \
 better headline joins their real job or studies with real skills that help for target_role."""
@@ -51,8 +66,7 @@ requirement when you have to suppose something, when the task only might include
 - The same task with other words, or in another language, counts.
 - When you hesitate between "partial" and leaving it out, leave it out.
 
-strengths: up to 2 things in this part that help the person to get target_role. text says in one sentence why it helps, and always speaks to the person: "Calculas el IGV" or "Usaste comprobantes", never \
-"Calculó el IGV", "Calcula el IGV" or "Haber usado comprobantes". \
+strengths: up to 2 things in this part that help the person to get target_role. text says in one sentence why it helps, and always speaks to the person as "you". {strength_examples} \
 Each one is about a different skill and has a different quote. Choose what the person did or knows, never empty qualities, \
 such as being proactive or working under pressure, and never a native language, except when target_role asks for it. When this part shows none of the requirements, look for one \
 real skill or task that also helps in target_role and say why; return none only when there is none.
@@ -75,7 +89,7 @@ understood in other countries; you can suggest a more professional word.
 - already_found are problems that the person already knows. Do not repeat them.
 - Spelling is not a problem of this list. Do not look for small improvements.
 
-misspellings: the words of the texts with a clear spelling mistake, such as "hise" or "tiemda". Check every entry and every \
+misspellings: the words of the texts with a clear spelling mistake, such as {misspelled_examples}. Check every entry and every \
 bullet one by one, from the first to the last, and do not stop when you find mistakes in one of them. Up to 6 for each entry.
 - entry is the entry that has the word, or null when the data has no entries.
 - written is the wrong word exactly as it is in the data, and correct is the same word well written.
@@ -100,8 +114,8 @@ CONCLUSION_PROMPT = """You close the review of a CV. The person wants the job in
 {data_rule}
 
 - found: cv has the texts of the CV, and requirements_to_find are the requirements that nobody has found in it yet. Look \
-for each one, also with other words or in another language: a certificate called "Seguridad en trabajos eléctricos" shows \
-"occupational safety protocols". Return only the ones that the CV really shows, with requirement as its id and quote as the \
+for each one, also with other words or in another language: a certificate about working safely with electricity, in \
+any language, shows "occupational safety protocols". Return only the ones that the CV really shows, with requirement as its id and quote as the \
 exact fragment of 2 to 20 words of cv that proves it, copied without changes or translation. When you have to suppose \
 something, leave it out.
 - summary: two or three sentences. Say what helps the person most for the role today and what to improve first. Never say \
@@ -121,18 +135,23 @@ jobs.
 
 
 def _system(template: str, language: TextLanguage, **values: Any) -> str:
-    style = STYLE.format(language=LANGUAGES[language], spanish_style=SPANISH_STYLE).strip()
-    return template.format(data_rule=DATA_RULE, headline_rule=HEADLINE_RULE, style=style, **values)
+    examples = EXAMPLES[language]
+    style = STYLE.format(language=LANGUAGES[language], **examples).strip()
+    return template.format(data_rule=DATA_RULE, headline_rule=HEADLINE_RULE, style=style, **examples, **values)
+
+
+def _message(language: TextLanguage, data: dict[str, Any]) -> str:
+    return f"{tagged_data(data)}\n\n{OUTPUT_LANGUAGE.format(LANGUAGES[language])}"
 
 
 def requirements_prompts(language: TextLanguage, data: dict[str, Any]) -> tuple[str, str]:
     system = _system(REQUIREMENTS_PROMPT, language, max_requirements=MAX_REQUIREMENTS)
-    return system, tagged_data(data)
+    return system, _message(language, data)
 
 
 def section_prompts(section: AnalysisSection, language: TextLanguage, data: dict[str, Any]) -> tuple[str, str]:
-    return _system(SECTION_PROMPT, language, section=SECTION_NAMES[section]), tagged_data(data)
+    return _system(SECTION_PROMPT, language, section=SECTION_NAMES[section]), _message(language, data)
 
 
 def conclusion_prompts(max_priorities: int, language: TextLanguage, data: dict[str, Any]) -> tuple[str, str]:
-    return _system(CONCLUSION_PROMPT, language, max_priorities=max_priorities), tagged_data(data)
+    return _system(CONCLUSION_PROMPT, language, max_priorities=max_priorities), _message(language, data)

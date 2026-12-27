@@ -245,20 +245,34 @@ def statuses(result):
     return [item["status"] for item in result["requirements"]]
 
 
-def test_a_requirement_named_in_the_cv_is_not_missing():
-    requirements = RoleRequirements(requirements=["Uso de electrodos", "Gestión de proyectos", "Trabajo en equipo"])
-    source = one_job("Soldador", "Preparé las piezas y el electrodo.", "Hice la gestión de caja con un equipo.")
-    result = result_of(ReviewModel(requirements=requirements), source)
-    assert statuses(result) == ["partial", "missing", "missing"]
-    assert len([item for item in result["findings"] if item["code"] == "requirement_not_shown"]) == 2
+def test_a_requirement_needs_all_its_main_words_in_a_text_of_the_cv():
+    names = ["Uso de electrodos", "Gestión de inventarios", "Soldadura TIG", "Control de calidad", "Contabilidad general", "Trabajo en equipo"]
+    source = one_job("Soldador", "Preparé el electrodo para soldadura.", "Llevé inventarios de piezas de calidad con un equipo.")
+    made = analysis(strengths=[("Tienes contabilidad general.", "Llevé inventarios")])
+    result = result_of(ReviewModel(requirements=RoleRequirements(requirements=names), experience=made), source)
+    assert statuses(result) == ["partial", "partial", "missing", "missing", "missing", "missing"]
+    assert len([item for item in result["findings"] if item["code"] == "requirement_not_shown"]) == 4
 
 
-def test_a_strength_that_covers_a_requirement_shows_it():
-    source = one_job("Almacenero", "Conté la mercadería cada mes y revisé los faltantes.")
-    made = analysis(strengths=[("Haces gestión de inventarios cada mes.", "Conté la mercadería cada mes")])
-    requirements = RoleRequirements(requirements=["Gestión de inventarios", "Despacho de pedidos"])
-    result = result_of(ReviewModel(requirements=requirements, experience=made), source)
-    assert statuses(result) == ["partial", "missing"] and len(result["strengths"]) == 1
+def test_the_report_has_only_its_language():
+    made = analysis(
+        strengths=[("Tienes más de un año en ventas.", QUOTE), ("You serve customers.", "Atiendo a 40 clientes")],
+        problems=[
+            problem(title="Titular no muestra mantenimiento", detail="Say which tool you used."),
+            problem("elegir tallas", title="Say how you help", detail="Explain what you do when you say «los ayudo a elegir tallas»."),
+        ],
+    )
+    last = Conclusion(found=[], summary="You know how to serve customers. Tienes más de un año con la caja.", priorities=[])
+    model = ReviewModel(experience=made, conclusion=last)
+    result = result_of(model, language=EN)
+    assert [item["text"] for item in result["strengths"]] == ["You serve customers."]
+    assert [item["title"] for item in result["findings"] if item["code"] == "vague_text"] == ["Say how you help"]
+    assert result["summary"] == "You know how to serve customers."
+    only_spanish = Conclusion(found=[], summary="Tienes más de un año con la caja.", priorities=[])
+    assert result_of(ReviewModel(conclusion=only_spanish), language=EN)["summary"].startswith("Your CV")
+    for system, prompt in model.prompts.values():
+        assert not re.search(r"[áíóúñ]|tiemda|Calcula", system)
+        assert "in English" in prompt.splitlines()[-1]
 
 
 def test_the_last_call_finds_requirements_written_in_another_language():
@@ -495,7 +509,7 @@ def test_each_call_gets_only_its_part():
     for _, prompt in model.prompts.values():
         assert "Lima" not in prompt
         tags = re.findall(r"^<(data-[0-9a-f]{16})>$", prompt, re.MULTILINE)
-        assert len(tags) == 1 and prompt.endswith(f"</{tags[0]}>")
+        assert len(tags) == 1 and f"\n</{tags[0]}>\n\nWrite every text of the answer in Spanish" in prompt
         json.loads(prompt.split(f"<{tags[0]}>\n", 1)[1].rsplit("\n</", 1)[0])
     assert QUOTE in model.prompts["experience"][1] and QUOTE not in model.prompts["background"][1]
     assert "empty phrase" in model.prompts["experience"][1]

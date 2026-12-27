@@ -1,5 +1,6 @@
 import re
 
+from aptum_api.common.enums import TextLanguage
 from aptum_api.common.figures import ONES, SMALL
 from aptum_api.common.richtext import to_plain
 from aptum_api.common.utils import normalize_text, strip_accents
@@ -73,14 +74,27 @@ _PERSON_BEFORE = re.compile(
     r"|\w+d[oe]ra?|\w+dor|\w+ista|tecnic[oa]|secretari[oa]|operari[oa]|cajer[oa]|cociner[oa]|enfermer[oa]|obrer[oa]"
     r"|meser[oa]|ingenier[oa]|niner[oa]) $"
 )
+COMMON_WORDS = {
+    TextLanguage.es: frozenset({
+        "agrega", "al", "como", "con", "cuando", "cuenta", "de", "del", "el", "en", "eres", "es", "esta", "este", "esto",
+        "explica", "falta", "la", "las", "lo", "los", "mas", "muestra", "para", "pero", "por", "puedes", "que", "resumen",
+        "se", "si", "sin", "su", "sus", "te", "tienes", "titular", "trabajas", "tu", "tus", "un", "una", "usas", "y",
+    }),
+    TextLanguage.en: frozenset({
+        "add", "and", "are", "as", "at", "but", "by", "can", "does", "explain", "for", "from", "have", "headline", "help",
+        "helps", "how", "if", "in", "is", "it", "not", "of", "on", "or", "say", "show", "shows", "summary", "that", "the",
+        "this", "to", "use", "what", "when", "which", "with", "you", "your",
+    }),
+}  # fmt: skip
+_QUOTED = re.compile(r"«[^»]*»|“[^”]*”|\"[^\"]*\"|(?<!\w)'[^']*'(?!\w)")
 GENERIC_WORDS = frozenset({
     "ability", "administracion", "advanced", "analisis", "analysis", "area", "atencion", "avanzado", "basic", "basico",
-    "buena", "capacidad", "conocimiento", "control", "coordinacion", "coordination", "desarrollo", "development",
+    "buena", "calidad", "capacidad", "conocimiento", "control", "coordinacion", "coordination", "desarrollo", "development",
     "elaboracion", "equipment", "equipo", "experience", "experiencia", "general", "gestion", "good", "habilidad", "handling",
     "herramienta", "intermedio", "knowledge", "level", "management", "manejo", "metodo", "method", "nivel", "norma",
     "operacion", "operation", "organizacion", "organization", "persona", "personal", "planificacion", "planning", "practica",
     "practice", "preparacion", "preparation", "procedimiento", "procedure", "proceso", "process", "professional",
-    "profesional", "program", "programa", "protocol", "protocolo", "registro", "regla", "revision", "rule", "seguimiento",
+    "profesional", "program", "programa", "protocol", "protocolo", "quality", "registro", "regla", "revision", "rule", "seguimiento",
     "service", "servicio", "sistema", "skill", "software", "standard", "supervision", "support", "system", "tarea", "task",
     "team", "technical", "technique", "tecnica", "tecnico", "tool", "trabajo", "usage", "use", "using", "uso", "work",
     "working",
@@ -146,6 +160,13 @@ def same_word_forms(word: str) -> set[str]:
 
 def is_generic(word: str) -> bool:
     return not GENERIC_WORDS.isdisjoint(same_word_forms(word))
+
+
+def is_in_another_language(text: str, language: TextLanguage) -> bool:
+    words = normalize_text(_QUOTED.sub(" ", text)).split()
+    own = sum(word in COMMON_WORDS[language] for word in words)
+    other = sum(word in common for code, common in COMMON_WORDS.items() if code != language for word in words)
+    return other >= 2 and other > 2 * own
 
 
 def names_a_cliche(text: str) -> bool:
