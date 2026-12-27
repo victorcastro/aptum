@@ -217,9 +217,9 @@ flowchart LR
     prioritize --> report["Report"]
 ```
 
-- **The AI never changes the score.** `rules` is plain code and no answer of the AI enters it, so a text hidden in the CV cannot raise it.
+- **The AI never changes the score.** `rules` is plain code and no answer of the AI enters it, so instructions hidden in the CV do not work. They only count as any other text, and the score measures how complete the CV is, not whether it is true.
 - `requirements` lists what the target role usually asks for, not what a job offer asks for. The API keeps the list in memory for 24 hours, so a second review compares with the same one.
 - `check` leaves out what quotes a text that is not in the CV, entries that do not exist and figures that the person did not write. The code, not the AI, decides the fit from the requirements that the CV shows. What the AI interprets can still be wrong.
 - If one section fails, the report includes the others and says it.
-- There are six requests to the provider at most and 240 seconds in all. The name and the contact details of the user are not sent.
+- There are six requests to the provider at most and 240 seconds in all. The fields with the name and the contact details of the user are not sent, and the API tries to hide them inside the texts.
 - Nothing is saved. The web keeps the report until the page is reloaded.

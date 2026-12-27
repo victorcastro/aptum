@@ -2,10 +2,10 @@
 
 ## [0.10.0] - 2026-12-27
 
-- **CV review:** each CV shows a score from 0 to 100, what it is made of and what to improve. Each point opens the form to fix it. It replaces the list of missing sections, needs no AI key and is calculated with fixed rules, so the same CV always gets the same score.
+- **CV review:** each CV shows a score from 0 to 100, what it is made of and what to improve. Each point takes you to the form or the section to fix. It replaces the list of missing sections, needs no AI key and is calculated with fixed rules, so the same CV always gets the same score.
 - **Review with AI:** compares your CV with the job you want, in Spanish or English. It says how well they fit, what already helps you, what the job usually asks for and what to improve first, in one list with the points of the score. It never changes the score.
 - **What the score means:** how complete and detailed the CV is. It does not judge the writing or the spelling, and it does not predict the answer of a company or a filter. The review with AI looks at the spelling, but it can make mistakes.
-- **What you need for the review with AI:** your own AI API key, saved in **Settings**. The texts of your CV are sent to that provider, without your name or contact details, in up to six requests that it charges for. The result is not saved: it is lost when you reload the page.
+- **What you need for the review with AI:** your own AI API key, saved in **Settings**. The texts of your CV are sent to that provider in up to six requests that it charges for. Your name and contact details are not part of what is sent, and Aptum tries to hide them inside the texts too, but it can miss some. The result is not saved: it is lost when you reload the page.
 
 ## [0.9.0] - 2026-12-26
 

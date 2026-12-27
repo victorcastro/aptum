@@ -157,7 +157,8 @@ export function AnalysisDialog({
             <>
               <p>
                 The texts of your CV and the job you want are sent to {providerName(provider)}, your
-                AI provider, which charges you for it. Your name and contact details are not sent.
+                AI provider, which charges you for it. We try to hide your name and contact details,
+                but check that your texts do not include private data.
               </p>
               {savedRole ? (
                 <p>
