@@ -85,7 +85,7 @@ Yes. You write your own experience, studies and skills, and you can keep up to 5
 <details>
 <summary><strong>Where is my data?</strong></summary>
 
-In the database of your own installation, on your computer or your server. Google Analytics is off unless you set it up. AI is optional: only if you save your own API key and import a file or improve a text, that text is sent to the AI provider you chose.
+In the database of your own installation, on your computer or your server. Google Analytics is off unless you set it up. AI is optional: only if you save your own API key and import a file, improve a text or ask for a review, that text is sent to the AI provider you chose.
 
 </details>
 

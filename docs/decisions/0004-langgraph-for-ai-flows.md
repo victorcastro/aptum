@@ -1,6 +1,6 @@
 # 0004. LangGraph for the AI flows
 
-- **Status:** accepted. The import of a CV uses it since Aptum 0.8.0 and the improvement of texts since 0.9.0; the review of a CV is planned.
+- **Status:** accepted. The import of a CV uses it since Aptum 0.8.0 the improvement of texts since 0.9.0 and the review of a CV since 0.10.0.
 - **Date:** 2026-12-26
 
 ## Context
