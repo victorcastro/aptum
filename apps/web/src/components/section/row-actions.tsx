@@ -24,6 +24,7 @@ interface RowActionsProps {
   renderEdit: (onOpenChange: (open: boolean) => void) => React.ReactNode;
   children?: React.ReactNode;
   compact?: boolean;
+  editInView?: boolean;
 }
 
 export function RowActions({
@@ -32,7 +33,8 @@ export function RowActions({
   onDelete,
   renderEdit,
   children,
-  compact = false
+  compact = false,
+  editInView = false
 }: RowActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -60,6 +62,16 @@ export function RowActions({
         confirmLabel='Delete'
       />
       {editOpen && renderEdit(setEditOpen)}
+      {editInView && (
+        <Button
+          variant='ghost'
+          size={compact ? 'icon-xs' : 'icon'}
+          aria-label={`Edit ${label}`}
+          onClick={() => setEditOpen(true)}
+        >
+          <Icons.edit />
+        </Button>
+      )}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={<Button variant='ghost' size={compact ? 'icon-xs' : 'icon'} />}
@@ -70,9 +82,11 @@ export function RowActions({
         <DropdownMenuContent align='end'>
           <DropdownMenuGroup>
             {children}
-            <DropdownMenuItem onClick={() => setEditOpen(true)}>
-              <Icons.edit className='mr-2 h-4 w-4' /> Edit
-            </DropdownMenuItem>
+            {!editInView && (
+              <DropdownMenuItem onClick={() => setEditOpen(true)}>
+                <Icons.edit className='mr-2 h-4 w-4' /> Edit
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem variant='destructive' onClick={() => setDeleteOpen(true)}>
               <Icons.trash className='mr-2 h-4 w-4' /> Delete
             </DropdownMenuItem>

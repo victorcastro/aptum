@@ -266,7 +266,11 @@ describe('CV editor view', () => {
     await user.click(
       screen.getByRole('button', { name: 'Open actions for Staff Engineer at Company 2' })
     );
-    await user.click(await screen.findByRole('menuitem', { name: /Edit/ }));
+    expect(await screen.findByRole('menuitem', { name: /Delete/ })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /Edit/ })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Staff Engineer at Company 2' }));
     expect(await screen.findByRole('heading', { name: 'Edit experience' })).toBeTruthy();
   });
 

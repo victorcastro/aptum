@@ -89,6 +89,7 @@ function ExperienceVisibilityItem({ experience }: { experience: ExperienceRead }
 function ExperienceActions({ experience }: { experience: ExperienceRead }) {
   return (
     <RowActions
+      editInView
       noun='experience'
       label={`${experience.position} at ${companyLine(experience.employer, experience.client)}`}
       onDelete={() => deleteExperience(experience.id)}
