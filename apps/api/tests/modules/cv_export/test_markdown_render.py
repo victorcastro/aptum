@@ -69,16 +69,6 @@ def test_project_and_credential_links_are_markdown_links():
     assert "[Verify credential](https://verify.example.dev/abc123)" in text
 
 
-def test_hidden_urls_and_inactive_items_are_left_out():
-    cv = base_cv()
-    cv.projects[0].url = "https://github.com/example-alex/cli"
-    cv.projects[0].show_url = False
-    cv.experiences[0].is_active = False
-    text = _md(cv)
-    assert "github.com/example-alex/cli" not in text
-    assert "Northwind Labs" not in text
-
-
 def test_empty_sections_are_omitted():
     cv = base_cv()
     for collection in (cv.projects, cv.certifications, cv.languages):

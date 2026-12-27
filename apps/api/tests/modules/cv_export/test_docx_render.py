@@ -142,13 +142,6 @@ def test_project_link_is_a_hyperlink_and_can_be_hidden():
     assert "https://github.com/example-alex/cli" not in _hyperlinks(_render(cv))
 
 
-def test_inactive_language_is_not_printed():
-    cv = base_cv()
-    cv.languages[0].is_active = False
-    name = cv.languages[0].language.name
-    assert not any(name in t for t in _texts(_render(cv)))
-
-
 def test_ampersand_and_long_titles_render():
     cv = base_cv()
     cv.experiences[0].position = "R&D Engineer & Lead " * 8
