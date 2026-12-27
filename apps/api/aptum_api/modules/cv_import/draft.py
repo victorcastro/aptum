@@ -6,12 +6,12 @@ from urllib.parse import urlsplit
 from aptum_api.common.countries import country_name
 from aptum_api.common.enums import LinkKind
 from aptum_api.common.richtext import Run, to_markdown
+from aptum_api.common.utils import clean_line
 from aptum_api.core.exceptions import AptumError
 from aptum_api.modules.cv_import.cleaning import (
     FIRST_YEAR,
     LAST_YEAR,
     Catalogs,
-    clean_line,
 )
 from aptum_api.modules.cv_import.extraction import (
     ExtractedCertification,

@@ -67,9 +67,9 @@ class CVImportService:
             raise NotFoundError("CV not found")
         pending = imports.claim(import_id, user_id, cv.id)
         try:
-            check_selection(pending.entries, data.item_ids, data.answers)
+            check_selection(pending.payload, data.item_ids, data.answers)
             result = pending.run.resume(data.model_dump())
-            self._save(user_id, pending.cv_id, result["content"])
+            self._save(user_id, pending.subject_id, result["content"])
         except BaseException:
             imports.release(pending)
             raise
@@ -105,7 +105,7 @@ class CVImportService:
             items=[entry["item"] for entry in entries],
             questions=[question for entry in entries for question in entry["questions"]],
             notices=result["notices"],
-            expires_at=imports.wait_for_review(pending, entries),
+            expires_at=imports.wait_for_user(pending, entries),
         )
 
     def _save(self, user_id: int, cv_id: UUID, content: dict[str, Any]) -> None:

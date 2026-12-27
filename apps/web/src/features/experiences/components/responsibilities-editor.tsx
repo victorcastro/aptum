@@ -24,6 +24,14 @@ interface Row {
   text: string;
 }
 
+const rowsFrom = (value: readonly string[]): Row[] =>
+  (value.length > 0 ? value : ['']).map((text) => ({ key: makeKey(), text }));
+
+const showsValue = (rows: readonly Row[], value: readonly string[]) =>
+  value.length === 0
+    ? rows.every((row) => row.text === '')
+    : value.length === rows.length && value.every((text, index) => text === rows[index].text);
+
 interface FocusTarget {
   key: string;
   target: 'input';
@@ -33,6 +41,7 @@ interface ResponsibilitiesEditorProps {
   value: readonly string[];
   onChange: (value: string[]) => void;
   onBlur?: () => void;
+  action?: React.ReactNode;
   error?: { message?: string } | Array<{ message?: string } | undefined>;
 }
 
@@ -40,15 +49,22 @@ export function ResponsibilitiesEditor({
   value,
   onChange,
   onBlur,
+  action,
   error
 }: ResponsibilitiesEditorProps) {
   const labelId = useId();
   const editors = useRef(new Map<string, RichTextEditorHandle>());
   const [focusRequest, setFocusRequest] = useState<FocusTarget | null>(null);
 
-  const [rows, setRows] = useState<Row[]>(() =>
-    (value.length > 0 ? value : ['']).map((text) => ({ key: makeKey(), text }))
-  );
+  const [rows, setRows] = useState<Row[]>(() => rowsFrom(value));
+  const [seenValue, setSeenValue] = useState(value);
+  if (value !== seenValue) {
+    setSeenValue(value);
+    if (!showsValue(rows, value)) {
+      setRows(rowsFrom(value));
+      setFocusRequest(null);
+    }
+  }
 
   useEffect(() => {
     const focus = focusRequest;
@@ -108,7 +124,10 @@ export function ResponsibilitiesEditor({
 
   return (
     <Field role='group' aria-labelledby={labelId} data-invalid={Boolean(listError)}>
-      <FieldLabel id={labelId}>Responsibilities</FieldLabel>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <FieldLabel id={labelId}>Responsibilities</FieldLabel>
+        {action}
+      </div>
       <div className='flex flex-col gap-2'>
         {rows.map((row, index) => {
           const message =

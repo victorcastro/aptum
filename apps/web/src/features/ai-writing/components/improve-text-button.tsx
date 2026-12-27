@@ -1,0 +1,43 @@
+'use client';
+
+import { useState } from 'react';
+
+import { Icons } from '@/components/icons';
+import { Button } from '@/components/ui/button';
+import type { TextKind } from '@/lib/api/generated/models';
+import type { WritingSource } from '../lib/text-improvement';
+import { ImproveTextDialog } from './improve-text-dialog';
+
+interface ImproveTextButtonProps {
+  kind: TextKind;
+  label: string;
+  getSource: () => WritingSource;
+  onUse: (passages: string[]) => void;
+}
+
+export function ImproveTextButton({ kind, label, getSource, onUse }: ImproveTextButtonProps) {
+  const [source, setSource] = useState<WritingSource | null>(null);
+
+  return (
+    <>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        aria-label={`Improve with AI: ${label}`}
+        onClick={() => setSource(getSource())}
+      >
+        <Icons.sparkles />
+        Improve with AI
+      </Button>
+      {source && (
+        <ImproveTextDialog
+          kind={kind}
+          source={source}
+          onUse={onUse}
+          onClose={() => setSource(null)}
+        />
+      )}
+    </>
+  );
+}

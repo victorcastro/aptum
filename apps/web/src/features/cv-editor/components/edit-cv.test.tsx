@@ -177,4 +177,32 @@ describe('edit CV', () => {
       available_immediately: false
     });
   });
+
+  it('saves the private target role with the summary', async () => {
+    const fetchMock = setup({ ...cvFixture, summary: 'Backend engineer.' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit about' }));
+    expect(screen.getByText(/private and never printed on your CV/)).toBeTruthy();
+    const role = screen.getByLabelText('Target role') as HTMLInputElement;
+    expect(role.maxLength).toBe(255);
+    await userEvent.type(role, 'Data analyst');
+    await save();
+
+    await waitFor(() => expect(sentBody(fetchMock)).toBeTruthy());
+    expect(sentBody(fetchMock)).toEqual({
+      summary: 'Backend engineer.',
+      target_role: 'Data analyst'
+    });
+  });
+
+  it('clears the target role', async () => {
+    const fetchMock = setup({
+      ...cvFixture,
+      summary: 'Backend engineer.',
+      target_role: 'Data analyst'
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit about' }));
+    await userEvent.clear(screen.getByLabelText('Target role'));
+    await save();
+    await waitFor(() => expect(sentBody(fetchMock)?.target_role).toBeNull());
+  });
 });

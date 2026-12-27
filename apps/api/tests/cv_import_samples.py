@@ -1,6 +1,7 @@
 from typing import Any
 
-from aptum_api.ai.generation import InvalidGenerationError
+from fake_model import FakeModel
+
 from aptum_api.modules.cv_import.extraction import ExtractedCV
 
 SOURCE = """ROSA QUISPE MAMANI
@@ -108,21 +109,5 @@ ANSWERS = {
 }
 
 
-class FakeModel:
-    def __init__(self, *results: ExtractedCV | Exception) -> None:
-        self.results = list(results) or [extracted()]
-        self.prompts: list[str] = []
-        self.on_call = lambda: None
-
-    def generate(self, *, system: str, prompt: str, schema: type) -> Any:
-        self.prompts.append(prompt)
-        self.on_call()
-        result = self.results.pop(0)
-        if isinstance(result, Exception):
-            raise result
-        assert schema is ExtractedCV
-        return result
-
-
-def invalid() -> InvalidGenerationError:
-    return InvalidGenerationError("The AI model sent an answer that is not valid")
+def import_model(*results: ExtractedCV | Exception) -> FakeModel:
+    return FakeModel(*(results or [extracted()]))

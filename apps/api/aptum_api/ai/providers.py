@@ -2,7 +2,9 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import dataclass, field
+from threading import Thread
 
 import httpx
 
@@ -18,7 +20,6 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 GENERATION_SECONDS = 130.0
-GENERATION_TIMEOUT = httpx.Timeout(30.0, connect=10.0, read=GENERATION_SECONDS)
 STRUCTURED_OUTPUT_TERMS = (
     "schema",
     "json mode",
@@ -65,6 +66,10 @@ class ProviderError(AptumError):
 
 def transport() -> httpx.BaseTransport | None:
     return None
+
+
+def _generation_timeout(seconds: float) -> httpx.Timeout:
+    return httpx.Timeout(min(30.0, seconds), connect=min(10.0, seconds), read=seconds)
 
 
 def _auth_headers(provider: AiProvider, api_key: str) -> dict[str, str]:
@@ -149,6 +154,22 @@ def _read(response: httpx.Response, deadline: float | None) -> httpx.Response:
     return httpx.Response(response.status_code, content=bytes(content))
 
 
+def _within[T](seconds: float, action: Callable[[], T]) -> T:
+    outcome: Future[T] = Future()
+
+    def run() -> None:
+        try:
+            outcome.set_result(action())
+        except BaseException as exc:  # noqa: BLE001
+            outcome.set_exception(exc)
+
+    Thread(target=run, daemon=True).start()
+    try:
+        return outcome.result(seconds)
+    except TimeoutError:
+        raise httpx.ReadTimeout("The answer took too long") from None
+
+
 @dataclass
 class ProviderClient:
     provider: AiProvider
@@ -161,11 +182,13 @@ class ProviderClient:
         *,
         testing_model: bool = False,
         generating: bool = False,
+        seconds: float = GENERATION_SECONDS,
         **options,
     ) -> dict:
-        timeout = GENERATION_TIMEOUT if generating else TIMEOUT
-        deadline = time.monotonic() + GENERATION_SECONDS if generating else None
-        try:
+        timeout = _generation_timeout(seconds) if generating else TIMEOUT
+        deadline = time.monotonic() + seconds if generating else None
+
+        def send() -> httpx.Response:
             with (
                 httpx.Client(
                     timeout=timeout, follow_redirects=False, transport=transport()
@@ -177,7 +200,10 @@ class ProviderClient:
                     **options,
                 ) as stream,
             ):
-                response = _read(stream, deadline)
+                return _read(stream, deadline)
+
+        try:
+            response = _within(seconds, send) if generating else send()
         except httpx.ReadTimeout:
             name = PROVIDER_NAMES[self.provider]
             logger.warning("%s took too long to answer", name)
@@ -201,8 +227,9 @@ class ProviderClient:
             raise unexpected_response(self.provider)
         return body
 
-    def generate(self, path: str, payload: dict) -> dict:
-        return self._request("POST", path, generating=True, json=payload)
+    def generate(self, path: str, payload: dict, max_seconds: float | None = None) -> dict:
+        seconds = GENERATION_SECONDS if max_seconds is None else min(GENERATION_SECONDS, max_seconds)
+        return self._request("POST", path, generating=True, seconds=seconds, json=payload)
 
     def _pages(
         self, params: dict, next_params: Callable[[dict], dict | None]

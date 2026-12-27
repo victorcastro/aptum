@@ -9,6 +9,7 @@ import { Icons } from '@/components/icons';
 import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { ImproveTextButton } from '@/features/ai-writing/components/improve-text-button';
 import { useSectionSave } from '@/features/cvs/hooks/use-current-cv';
 import { addProject, updateProject } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { ProjectRead } from '@/lib/api/generated/models';
@@ -35,6 +36,7 @@ interface ProjectFormSheetProps {
 
 export function ProjectFormSheet({ project, onOpenChange }: ProjectFormSheetProps) {
   const save = useSectionSave('Project', () => onOpenChange(false));
+  const [hasNewText, setHasNewText] = useState(false);
   const defaultValues: ProjectFormInput = project
     ? {
         name: project.name,
@@ -68,6 +70,7 @@ export function ProjectFormSheet({ project, onOpenChange }: ProjectFormSheetProp
       submitLabel={project ? 'Save changes' : 'Add project'}
       isSubmitting={form.formState.isSubmitting}
       dirty={form.formState.isDirty}
+      hasNewText={hasNewText}
       onSubmit={onSubmit}
       footerStart={<ActiveField control={form.control} name='is_active' />}
     >
@@ -80,6 +83,20 @@ export function ProjectFormSheet({ project, onOpenChange }: ProjectFormSheetProp
           placeholder='What it does and what your part was.'
           className='min-h-36'
           emptyAsNull
+          action={
+            <ImproveTextButton
+              kind='project_description'
+              label='Description'
+              getSource={() => {
+                const { name, description } = form.getValues();
+                return { current: [description ?? ''], role: name };
+              }}
+              onUse={([text]) => {
+                form.setValue('description', text, { shouldDirty: true });
+                setHasNewText(true);
+              }}
+            />
+          }
         />
         <TextField
           control={form.control}

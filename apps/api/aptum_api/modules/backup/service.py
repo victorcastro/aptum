@@ -44,6 +44,7 @@ from aptum_api.modules.skills.models import Skill
 from aptum_api.modules.skills.repository import SkillRepository
 from aptum_api.modules.users.repository import UserRepository
 
+_FIELDS_OF_AN_EMPTY_CV = frozenset({"target_role"})
 _CV_RELATIONS = ("experiences", "educations", "languages", "skills", "certifications", "projects")
 
 
@@ -213,7 +214,7 @@ class BackupService:
         return list({row.id: row for row in rows}.values())
 
     def _is_empty(self, cv: CV) -> bool:
-        fields = (getattr(cv, name) for name in BackupCVFields.model_fields)
+        fields = (getattr(cv, name) for name in BackupCVFields.model_fields if name not in _FIELDS_OF_AN_EMPTY_CV)
         rows = (getattr(cv, relation) for relation in _CV_RELATIONS)
         return not any(fields) and not any(rows) and not self.categories.list_for(cv.id)
 

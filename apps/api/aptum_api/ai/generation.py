@@ -10,4 +10,6 @@ class InvalidGenerationError(AptumError):
 
 
 class StructuredModel(Protocol):
-    def generate[T: BaseModel](self, *, system: str, prompt: str, schema: type[T]) -> T: ...
+    def generate[T: BaseModel](
+        self, *, system: str, prompt: str, schema: type[T], max_seconds: float | None = None
+    ) -> T: ...

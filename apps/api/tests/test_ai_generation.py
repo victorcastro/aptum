@@ -1,4 +1,7 @@
 import json
+import socket
+import time
+from threading import Event, Thread
 from types import SimpleNamespace
 from typing import Literal
 
@@ -187,6 +190,15 @@ def test_each_provider_gets_its_native_format(world, provider, url, payload):
     assert request.extensions["timeout"]["read"] == 130
 
 
+@pytest.mark.parametrize(("seconds", "read", "connect"), [(4.0, 4, 4), (60.0, 60, 10), (500.0, 130, 10)])
+def test_a_call_can_have_less_time(world, seconds, read, connect):
+    world.reply(answer("openai", json.dumps(VALID)))
+    model = ProviderModel(AiProvider.openai, "example-model", API_KEY)
+    model.generate(system="Rules", prompt=PROMPT, schema=Example, max_seconds=seconds)
+    timeout = world.requests[0].extensions["timeout"]
+    assert (timeout["read"], timeout["connect"]) == (read, connect)
+
+
 def test_the_other_calls_keep_their_timeout(world):
     world.reply({"data": []})
     providers.ProviderClient(AiProvider.deepseek, API_KEY).list_models()
@@ -359,3 +371,30 @@ def test_the_key_is_not_shown():
     model = ProviderModel(AiProvider.openai, "example-model", API_KEY)
     assert API_KEY not in repr(model)
     assert API_KEY not in repr(providers.ProviderClient(AiProvider.openai, API_KEY))
+
+
+@pytest.mark.parametrize("sent", [b"HTTP/1.1 200 OK\r\nContent-Length: 999\r\n\r\n{", b"HTTP/1.1 200 OK\r\nX-Slow: "])
+def test_an_answer_that_arrives_in_pieces_cannot_pass_the_limit(monkeypatch, sent):
+    finished = Event()
+    server = socket.create_server(("127.0.0.1", 0))
+    monkeypatch.setitem(providers.BASE_URLS, AiProvider.openai, f"http://127.0.0.1:{server.getsockname()[1]}")
+
+    def serve():
+        connection, _ = server.accept()
+        with connection:
+            connection.recv(65536)
+            connection.sendall(sent)
+            finished.wait(0.35)
+            connection.sendall(b" ")
+            finished.wait(5)
+
+    thread = Thread(target=serve, daemon=True)
+    thread.start()
+    started = time.monotonic()
+    model = ProviderModel(AiProvider.openai, "example-model", API_KEY)
+    with pytest.raises(providers.ProviderError, match="took too long"):
+        model.generate(system="Rules", prompt=PROMPT, schema=Example, max_seconds=0.5)
+    assert time.monotonic() - started < 0.75
+    finished.set()
+    thread.join(5)
+    server.close()

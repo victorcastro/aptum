@@ -2,13 +2,12 @@ from datetime import date
 
 from factories import base_cv
 
+from aptum_api.common.numbers import normalize_number, numbers_in
 from aptum_api.modules.cv_export.ats.builder import build_ats_document
 from aptum_api.modules.cv_export.ats.fidelity import (
     check_fidelity,
     cv_facts,
     enforce_fidelity,
-    normalize_number,
-    numbers_in,
 )
 from aptum_api.modules.cv_export.ats.keywords import keyword_coverage
 from aptum_api.modules.cv_export.ats.pipeline import generate_ats_cv

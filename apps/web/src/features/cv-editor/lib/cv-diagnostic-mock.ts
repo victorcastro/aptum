@@ -143,6 +143,7 @@ export function buildDiagnosticMock(now: Date): DiagnosticMock {
     first_name: 'Jane',
     last_name: 'Example',
     headline: null,
+    target_role: null,
     summary: 'Backend engineer.',
     phone: null,
     contact_email: 'jane@example.com',

@@ -10,6 +10,10 @@ describe('isEmptyCv', () => {
     expect(isEmptyCv({ ...emptyCvFixture, headline: ' ' })).toBe(true);
   });
 
+  it('ignores the private target role, as the API does', () => {
+    expect(isEmptyCv({ ...emptyCvFixture, target_role: 'Data analyst' })).toBe(true);
+  });
+
   it.each<Partial<CVRead>>([
     { headline: 'Analyst' },
     { summary: 'Six years in retail.' },

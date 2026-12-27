@@ -7,6 +7,18 @@ def strip_accents(value: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
+def clean_text(value: str | None, limit: int | None = None) -> str | None:
+    lines = [" ".join(line.split()) for line in (value or "").splitlines()]
+    text = "\n".join(lines).strip()
+    text = "".join(char for char in text if char == "\n" or unicodedata.category(char)[0] != "C")
+    return text[:limit].strip() or None
+
+
+def clean_line(value: str | None, limit: int | None = None) -> str | None:
+    text = clean_text(value)
+    return clean_text(" ".join(text.split()), limit) if text else None
+
+
 def normalize_name(value: str) -> str:
     """Lowercase, strip accents and collapse whitespace, to dedupe catalog entries."""
     return re.sub(r"\s+", " ", strip_accents(value)).strip().lower()

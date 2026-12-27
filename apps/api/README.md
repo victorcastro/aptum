@@ -38,14 +38,17 @@ Each folder of `aptum_api/modules` is one area. `aptum_api/ai` is the client of 
 | --- | --- |
 | `cvs` | The user's CVs and everything in them. `X-Aptum-CV` names the CV that `/cvs/current` uses; without it, it is the default one. |
 | `cv_export` | Renders a CV as PDF, Word or Markdown, with the ATS report. |
+| `text_improvement` | Proposes a better text for one field of a CV, with AI. It never saves it. |
 | `backup` | Saves CVs to a file and restores them. |
 | `ai_settings` | Each user's AI provider, model and encrypted key. |
 
 `uv run lint-imports` checks these rules, also through indirect imports. The contracts are in `pyproject.toml`.
 
 - `common` and `ai` import nothing from `modules`.
-- `cvs` never imports `cv_export`, `backup`, `setup`, `ai_settings` or `ai`.
-- `cv_export` never imports `backup`, `setup` or `ai_settings`.
+- `cvs` never imports `cv_export`, `cv_import`, `text_improvement`, `backup`, `setup`, `ai_settings` or `ai`.
+- `cv_export` never imports `cv_import`, `text_improvement`, `backup`, `setup` or `ai_settings`.
+- `cv_import` never imports `text_improvement`, `backup` or `setup`.
+- `text_improvement` never imports `cv_import`, `cv_export`, `backup` or `setup`.
 
 The backup file keeps its own format: its `profiles` key is the list of CVs, so files saved with older versions still restore.
 
@@ -115,6 +118,22 @@ The key is encrypted with `secrets.key`, which the API creates in `APTUM_DATA_DI
 3. `DELETE /cvs/current/imports/{import_id}` discards the draft.
 
 A draft waits in memory for 30 minutes, one for each user, and a restart loses it. If saving fails, it can be confirmed again without another call to the AI provider. The API turns off the LangSmith tracing that LangGraph includes.
+
+## Improve a text
+
+`modules/text_improvement` proposes a text for the summary, a job, its responsibilities or a project, from what the user describes and the `target_role` of the CV. It only proposes: the client puts the text in its form, and nothing is saved in the CV.
+
+1. `POST /cvs/current/text-improvements` returns a proposal, or up to four questions about missing tasks or figures. The proposal is in `language`; the questions are in the language of the description.
+2. `POST /cvs/current/text-improvements/{improvement_id}/answers` receives the answers and returns the proposal. `null` means that the user does not know. If the provider fails, the same draft can be answered again.
+3. `DELETE /cvs/current/text-improvements/{improvement_id}` discards the draft.
+
+- The graph is `analyze`, `ask`, `write` and `evaluate`, with two drafts at most: five AI calls when nothing is retried by the user.
+- `evaluate` first checks the figures, the length and the format in code. A figure must be in the description, the current text or an answer, with the same value and unit, in digits or in words, including quantities such as "half" or "doubled": see `common/figures.py` and `common/quantities.py`. An ambiguous figure is not a source. A text where it finds another figure is never returned; some quantities in words, such as "a fifth", are not recognised. Only then does the AI review clarity and unsupported claims; what is left becomes a notice. A bullet that is still unclear is left out and quoted in its notice, unless the list would be empty.
+- If that last review fails or there is no time for it, the text is returned with a notice.
+- Each request has 240 seconds for all its AI calls, a limit that a slow answer cannot pass, below the 300 seconds that the proxy of the web waits. A second draft needs at least 60.
+- A draft waits in memory like the one of an import, in its own store (`ai/pending.py`): one for each user, for 30 minutes. Discarding a draft or starting another one also cancels the text that is being written: no more AI calls start, and its request answers `409`. It counts as active until its last call ends.
+
+`target_role` is private: it is in the backup, but never in an exported CV.
 
 ## Roles and permissions
 

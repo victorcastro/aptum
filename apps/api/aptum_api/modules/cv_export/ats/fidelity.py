@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
+from aptum_api.common.numbers import numbers_in
 from aptum_api.common.richtext import split_sentences, to_plain
 from aptum_api.common.utils import normalize_name
 from aptum_api.modules.cv_export.ats.document import (
@@ -20,22 +21,7 @@ from aptum_api.modules.cv_export.ats.report import CVWarning
 from aptum_api.modules.cv_export.ats.years import YearsOfExperience
 from aptum_api.modules.cvs.models import CV
 
-_NUMBER = re.compile(r"(?<![A-Za-z0-9.,])(\d+(?:[.,]\d+)*)")
 _MONTH_DATE = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b")
-
-
-def normalize_number(raw: str) -> str:
-    """'12,000' -> '12000', '4.50' -> '4.5'. A comma followed by 1-2 digits is a decimal comma."""
-    if re.fullmatch(r"\d{1,3}(,\d{3})+", raw):
-        raw = raw.replace(",", "")
-    raw = raw.replace(",", ".")
-    if "." in raw:
-        raw = raw.rstrip("0").rstrip(".")
-    return raw.lstrip("0") or "0"
-
-
-def numbers_in(text: str) -> list[str]:
-    return [normalize_number(match.group(1)) for match in _NUMBER.finditer(text)]
 
 
 def cv_text_blocks(cv: CV) -> list[str]:

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0] - 2026-12-26
+
+- **Improve with AI:** describe what you did in your own words and get a clearer text for your summary, a job, its responsibilities or a project, in Spanish or English. You compare it with your text, change what you want and decide whether to use it. Nothing is saved until you save the form.
+- **Your figures, not invented ones:** when a useful figure is missing, Aptum asks for it once, and you can say that you do not know. Aptum compares the figures of the new text with yours and does not show a text when it finds one you did not write. It can miss unusual wording, and AI can get other details wrong, so read the text before you use it.
+- **Target role:** each CV can keep the job you are looking for, in **Edit about**. It guides the new texts and is never printed.
+- **What you need:** your own AI API key, saved in **Settings**. What you write is sent to that provider, which charges for it. One text takes up to five requests, and more if you try again after an error.
+- **Database:** migration `0005` adds the target role. Backup files from earlier versions still work, but files saved with this version cannot be restored in an earlier one.
+
 ## [0.8.0] - 2026-12-26
 
 - **Import your CV:** start an empty CV from a PDF or Word file you already have. AI reads it, asks for the details that are missing and shows what it found. Nothing is saved until you confirm.
