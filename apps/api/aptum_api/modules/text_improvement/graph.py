@@ -20,8 +20,7 @@ from aptum_api.modules.text_improvement.checks import (
     invented_figures,
     is_a_list,
     known_figures,
-    quoted_in,
-    result_of,
+    reviewed_proposal,
 )
 from aptum_api.modules.text_improvement.generation import (
     Analysis,
@@ -42,17 +41,15 @@ SECONDS_FOR_ANOTHER_DRAFT = 60.0
 SECONDS_FOR_AN_EVALUATION = 20.0
 MAX_QUESTION_LENGTH = 300
 MAX_PROBLEM_LENGTH = 300
-MAX_QUOTED_CLAIMS = 5
 
 NOT_REVIEWED_NOTICE = "The last review of the text could not be done; read it carefully before using it"
-UNSUPPORTED_NOTICE = "Some parts of the text may say more than you described; check them"
-CLARITY_NOTICE = "The text may still be unclear in some parts; read it before using it"
 
 
 class Accepted(TypedDict):
     draft: Draft
     notices: list[str]
-    unsupported_claims: int
+    unsupported: list[str]
+    unclear: list[str]
 
 
 class ImprovementState(TypedDict, total=False):
@@ -107,7 +104,7 @@ def _analyze(state: ImprovementState, runtime: Context) -> ImprovementState:
     analysis = runtime.context.generate(analysis_prompts(request), Analysis)
     known = known_figures(request, [], {})
     questions = []
-    for missing in analysis.missing_figures:
+    for missing in analysis.missing_details:
         text = clean_line(missing.question, MAX_QUESTION_LENGTH)
         reason = clean_line(missing.reason, MAX_QUESTION_LENGTH) or ""
         if text and not invented_figures([text, reason], request, known):
@@ -129,7 +126,7 @@ def _can_write_again(drafts: int, context: ImprovementContext) -> bool:
 
 
 def _deliver(accepted: Accepted, update: ImprovementState) -> Command:
-    proposal = result_of(accepted["draft"], accepted["notices"])
+    proposal = reviewed_proposal(**accepted)
     return Command(goto=END, update={**update, "proposal": proposal})
 
 
@@ -156,7 +153,7 @@ def _write(state: ImprovementState, runtime: Context) -> Command[Literal["evalua
 
 def _reviewed(state: ImprovementState, context: ImprovementContext) -> tuple[Accepted, list[str]]:
     draft = state["draft"]
-    not_reviewed = Accepted(draft=draft, notices=[NOT_REVIEWED_NOTICE], unsupported_claims=0)
+    not_reviewed = Accepted(draft=draft, notices=[NOT_REVIEWED_NOTICE], unsupported=[], unclear=[])
     if context.remaining() < SECONDS_FOR_AN_EVALUATION:
         return not_reviewed, []
     prompts = evaluation_prompts(state["request"], state["questions"], state["answers"], draft)
@@ -165,15 +162,14 @@ def _reviewed(state: ImprovementState, context: ImprovementContext) -> tuple[Acc
     except AptumError:
         return not_reviewed, []
     claims = [claim for text in evaluation.unsupported_claims if (claim := clean_line(text, MAX_PROBLEM_LENGTH))]
-    unclear = [problem for text in evaluation.clarity_problems if (problem := clean_line(text, MAX_PROBLEM_LENGTH))]
-    quotes = [quote for claim in claims[:MAX_QUOTED_CLAIMS] if (quote := quoted_in(draft, claim))]
-    notices = [f'Check this part, your description may not support it: "{quote}"' for quote in quotes]
-    if len(quotes) < len(claims):
-        notices.append(UNSUPPORTED_NOTICE)
-    if unclear:
-        notices.append(CLARITY_NOTICE)
-    problems = [f"The person never said this, remove it: {claim}" for claim in claims] + unclear
-    return Accepted(draft=draft, notices=notices, unsupported_claims=len(claims)), problems
+    unclear = [found for found in evaluation.clarity_problems if clean_line(found.problem + found.fragment)]
+    problems = [f"This is not what the person said, correct it or remove it: {claim}" for claim in claims]
+    problems += [
+        clean_line(f'Rewrite this part in a simple way or leave it out: "{found.fragment}". {found.problem}')
+        for found in unclear
+    ]
+    fragments = [found.fragment for found in unclear]
+    return Accepted(draft=draft, notices=[], unsupported=claims, unclear=fragments), problems
 
 
 def _evaluate(state: ImprovementState, runtime: Context) -> Command[Literal["write", "ask", "__end__"]]:
@@ -181,10 +177,10 @@ def _evaluate(state: ImprovementState, runtime: Context) -> Command[Literal["wri
     check = check_draft(state["draft"], state["request"], known)
     accepted, problems = state["accepted"], check.problems
     if check.failure is None:
-        candidate = Accepted(draft=state["draft"], notices=check.notices, unsupported_claims=0)
+        candidate = Accepted(draft=state["draft"], notices=check.notices, unsupported=[], unclear=[])
         if not problems:
             candidate, problems = _reviewed(state, runtime.context)
-        if accepted is None or candidate["unsupported_claims"] <= accepted["unsupported_claims"]:
+        if accepted is None or len(candidate["unsupported"]) <= len(accepted["unsupported"]):
             accepted = candidate
     if problems and _can_write_again(state["drafts"], runtime.context):
         return Command(goto="write", update={"problems": problems, "accepted": accepted})

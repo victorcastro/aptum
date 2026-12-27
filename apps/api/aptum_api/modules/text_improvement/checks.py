@@ -22,6 +22,12 @@ FIGURES_FAILURE = (
 LENGTH_FAILURE = "The AI model sent an empty text or one that is too long; try again or use another model"
 LONG_NOTICE = "The text is long for a CV; shorten it if you can"
 FORMAT_NOTICE = "The text may have symbols that a CV does not need; check them"
+LEFT_OUT_QUOTE = 'Left out because it was unclear: "{}"'
+MAX_QUOTED_FRAGMENTS = 5
+UNSUPPORTED_QUOTE = 'Check this part, your description may not support it: "{}"'
+UNSUPPORTED_NOTICE = "Some parts of the text may say more than you described; check them"
+CLARITY_QUOTE = 'Check this part, it may be unclear: "{}"'
+CLARITY_NOTICE = "The text may still be unclear in some parts; read it before using it"
 
 _BULLET = re.compile(r"^\s*(?:[•·▪●◦]\s*|[-–*+]\s+|\d{1,2}[.)]\s+)")
 _MARKUP = re.compile(
@@ -134,5 +140,33 @@ def quoted_in(draft: Draft, claim: str) -> str | None:
     return quote if quote and quote.casefold() in text.casefold() else None
 
 
-def result_of(draft: Draft, notices: list[str]) -> dict[str, Any]:
-    return {**draft, "notices": list(dict.fromkeys(notices))}
+def _quoting_notices(draft: Draft, fragments: list[str], quoting: str, general: str) -> list[str]:
+    quotes = [quote for fragment in fragments[:MAX_QUOTED_FRAGMENTS] if (quote := quoted_in(draft, fragment))]
+    return [quoting.format(quote) for quote in quotes] + ([general] if len(quotes) < len(fragments) else [])
+
+
+def _items_with(items: list[str], fragment: str) -> list[str]:
+    return [item for item in items if quoted_in(Draft(text=None, items=[item]), fragment)]
+
+
+def _without_unclear_items(draft: Draft, unclear: list[str]) -> tuple[Draft, list[str]]:
+    items = draft["items"] or []
+    found = [_items_with(items, fragment) for fragment in unclear]
+    removed = [matches[0] for matches in found if len(matches) == 1]
+    kept = [item for item in items if item not in removed]
+    return (Draft(text=None, items=kept), removed) if kept and removed else (draft, [])
+
+
+def reviewed_proposal(
+    draft: Draft, notices: list[str], unsupported: list[str], unclear: list[str]
+) -> dict[str, Any]:
+    final, removed = _without_unclear_items(draft, unclear)
+    unsupported = [text for text in unsupported if not _items_with(removed, text) or quoted_in(final, text)]
+    unclear = [text for text in unclear if not _items_with(removed, text)]
+    notices = [
+        *notices,
+        *_quoting_notices(final, unsupported, UNSUPPORTED_QUOTE, UNSUPPORTED_NOTICE),
+        *_quoting_notices(final, unclear, CLARITY_QUOTE, CLARITY_NOTICE),
+        *(LEFT_OUT_QUOTE.format(to_plain(item)) for item in removed),
+    ]
+    return {**final, "notices": list(dict.fromkeys(notices))}

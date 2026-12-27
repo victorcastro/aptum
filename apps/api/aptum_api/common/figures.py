@@ -127,6 +127,7 @@ _CURRENCY_HINTS = [
 ]
 
 _THOUSANDS_APOSTROPHE = re.compile(r"(?<!\d)\d{1,3}(?:['’´]\d{3})+(?:[.,]\d{3})*(?!\d)")
+_AND_SOMETHING = re.compile(r" y (?:pico|tant[oa]s)(?: de)?(?!\w)", re.IGNORECASE)
 _TOKEN = re.compile(
     r"(?P<word>(?:usd|pen|eur|gbp|brl|mxn|cop|clp|ars|x)(?=\d))"
     r"|(?P<name>[^\W\d_]+\d[^\W_]*(?:\.\d+)*)"
@@ -167,7 +168,7 @@ def _normalized(text: str) -> str:
     plain = strip_accents(_THOUSANDS_APOSTROPHE.sub(lambda match: re.sub(r"\D", "", match[0]), text))
     plain = "".join(str(unicodedata.decimal(char)) if char.isdecimal() else char for char in plain)
     plain = "".join(char for char in plain if char == "\n" or unicodedata.category(char) != "Cf")
-    return re.sub(r"[^\S\n]+", " ", plain)
+    return _AND_SOMETHING.sub("", re.sub(r"[^\S\n]+", " ", plain))
 
 
 def _numeral(raw: str) -> Decimal | str:

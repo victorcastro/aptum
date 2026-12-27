@@ -123,12 +123,12 @@ A draft waits in memory for 30 minutes, one for each user, and a restart loses i
 
 `modules/text_improvement` proposes a text for the summary, a job, its responsibilities or a project, from what the user describes and the `target_role` of the CV. It only proposes: the client puts the text in its form, and nothing is saved in the CV.
 
-1. `POST /cvs/current/text-improvements` returns a proposal, or up to four questions about missing figures.
+1. `POST /cvs/current/text-improvements` returns a proposal, or up to four questions about missing tasks or figures. The proposal is in `language`; the questions are in the language of the description.
 2. `POST /cvs/current/text-improvements/{improvement_id}/answers` receives the answers and returns the proposal. `null` means that the user does not know. If the provider fails, the same draft can be answered again.
 3. `DELETE /cvs/current/text-improvements/{improvement_id}` discards the draft.
 
 - The graph is `analyze`, `ask`, `write` and `evaluate`, with two drafts at most: five AI calls when nothing is retried by the user.
-- `evaluate` first checks the figures, the length and the format in code. A figure must be in the description, the current text or an answer, with the same value and unit, in digits or in words, including quantities such as "half" or "doubled": see `common/figures.py` and `common/quantities.py`. An ambiguous figure is not a source. A text where it finds another figure is never returned; some quantities in words, such as "a fifth", are not recognised. Only then does the AI review clarity and unsupported claims; what is left becomes a notice.
+- `evaluate` first checks the figures, the length and the format in code. A figure must be in the description, the current text or an answer, with the same value and unit, in digits or in words, including quantities such as "half" or "doubled": see `common/figures.py` and `common/quantities.py`. An ambiguous figure is not a source. A text where it finds another figure is never returned; some quantities in words, such as "a fifth", are not recognised. Only then does the AI review clarity and unsupported claims; what is left becomes a notice. A bullet that is still unclear is left out and quoted in its notice, unless the list would be empty.
 - If that last review fails or there is no time for it, the text is returned with a notice.
 - Each request has 240 seconds for all its AI calls, a limit that a slow answer cannot pass, below the 300 seconds that the proxy of the web waits. A second draft needs at least 60.
 - A draft waits in memory like the one of an import, in its own store (`ai/pending.py`): one for each user, for 30 minutes. Discarding a draft or starting another one also cancels the text that is being written: no more AI calls start, and its request answers `409`. It counts as active until its last call ends.

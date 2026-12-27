@@ -46,8 +46,8 @@ BODY = {
 GOOD = WrittenText(text="Atendí a 40 clientes al día.")
 INVENTED = WrittenText(text="Atendí a 90 clientes al día.")
 FINE = Evaluation(unsupported_claims=[], clarity_problems=[])
-COMPLETE = Analysis(missing_figures=[])
-ASKS = Analysis(missing_figures=[{"question": "¿Cuánto vendías?", "reason": "Muestra tu resultado."}])
+COMPLETE = Analysis(missing_details=[])
+ASKS = Analysis(missing_details=[{"question": "¿Cuánto vendías?", "reason": "Muestra tu resultado."}])
 ANSWERS = [{"question_id": "question-1", "answer": None}]
 
 

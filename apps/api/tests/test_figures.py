@@ -305,3 +305,29 @@ def test_only_a_clear_question_gives_its_unit_to_the_answer():
     assert unsupported("2000", "S/ 2,000", question="¿Cuánto vendías al mes?")
     assert unsupported("2000", "S/ 2,000", question="¿Cuánto dinero y cuántos productos vendías?")
     assert unsupported("15 en 3 meses", "3%", question="¿En qué porcentaje subieron las ventas?")
+
+
+@pytest.mark.parametrize(
+    ("source", "spanish", "english"),
+    [
+        ("atendía a 100 y pico personas", "más de 100 personas", "more than 100 people"),
+        ("atendía a cien y pico", "más de cien personas", "over a hundred people"),
+        ("atendía a 80 y tantos", "más de 80 personas", "over 80 people"),
+        ("atendía como 80 al día", "unos 80 clientes", "about 80 customers"),
+        ("atendía como ochenta", "aproximadamente 80 clientes", "approximately 80 customers"),
+        ("casi 80", "cerca de 80 clientes", "nearly 80 customers"),
+        ("unas 3 o 4 personas", "de 3 a 4 personas", "three to four people"),
+        ("veinte y pico personas", "más de 20 personas", "more than twenty people"),
+        ("20 y pico mil soles", "más de 20 mil soles", "more than S/ 20,000"),
+        ("como 5 mil y pico soles", "más de S/ 5,000", "more than S/ 5,000"),
+        ("20 mil y pico", "más de 20 mil", "more than 20,000"),
+    ],
+)
+def test_colloquial_approximations(source, spanish, english):
+    assert unsupported(source, spanish) == []
+    assert unsupported(source, english, "en") == []
+
+
+def test_an_approximation_does_not_support_another_figure():
+    assert unsupported("100 y pico", "más de 200 personas") == ["200"]
+    assert unsupported("20 y pico mil soles", "más de 20 clientes") == ["20"]

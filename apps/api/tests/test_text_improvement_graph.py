@@ -9,10 +9,15 @@ from aptum_api.ai.json_schema import portable_schema
 from aptum_api.ai.providers import ProviderError
 from aptum_api.ai.runtime import PausableRun
 from aptum_api.modules.text_improvement.checks import (
+    CLARITY_NOTICE,
+    CLARITY_QUOTE,
     FIGURES_FAILURE,
     FORMAT_NOTICE,
+    LEFT_OUT_QUOTE,
     LENGTH_FAILURE,
     LONG_NOTICE,
+    UNSUPPORTED_NOTICE,
+    UNSUPPORTED_QUOTE,
 )
 from aptum_api.modules.text_improvement.generation import (
     Analysis,
@@ -21,14 +26,24 @@ from aptum_api.modules.text_improvement.generation import (
     WrittenText,
 )
 from aptum_api.modules.text_improvement.graph import (
-    CLARITY_NOTICE,
     NOT_REVIEWED_NOTICE,
-    UNSUPPORTED_NOTICE,
     ImprovementContext,
     improvement_graph,
     initial_state,
 )
-from aptum_api.modules.text_improvement.schemas import TextImprovementCreate
+from aptum_api.modules.text_improvement.prompts import (
+    LANGUAGES,
+    SPANISH_STYLE,
+    VERB_FORMS,
+    analysis_prompts,
+    evaluation_prompts,
+    writing_prompts,
+)
+from aptum_api.modules.text_improvement.schemas import (
+    TextImprovementCreate,
+    TextKind,
+    TextLanguage,
+)
 
 KEY = "sk-synthetic-secret"
 REQUEST = {
@@ -43,12 +58,12 @@ REQUEST = {
 }
 GOOD = "Atendí a 40 clientes al día en una tienda de ropa y cuadré la caja."
 INVENTED = "Atendí a cincuenta clientes al día y aumenté las ventas un 30%."
-NOTHING_MISSING = Analysis(missing_figures=[])
+NOTHING_MISSING = Analysis(missing_details=[])
 FINE = Evaluation(unsupported_claims=[], clarity_problems=[])
 
 
 def missing(*questions):
-    return Analysis(missing_figures=[{"question": text, "reason": "Muestra tu resultado."} for text in questions])
+    return Analysis(missing_details=[{"question": text, "reason": "Muestra tu resultado."} for text in questions])
 
 
 SALES = missing("¿En qué porcentaje subieron las ventas?", "¿Cuántas personas tenía tu equipo?")
@@ -59,7 +74,7 @@ def text(value=GOOD):
 
 
 def unclear():
-    return Evaluation(unsupported_claims=[], clarity_problems=["It is vague"])
+    return Evaluation(unsupported_claims=[], clarity_problems=[{"fragment": "", "problem": "It is vague"}])
 
 
 def unsupported(*claims):
@@ -165,6 +180,71 @@ def test_unsupported_claims_are_shown_only_when_they_are_in_the_text():
     first, second = result["proposal"]["notices"]
     assert "una tienda de ropa" in first and second == UNSUPPORTED_NOTICE
     assert "90" not in str(result["proposal"])
+
+
+def test_unclear_parts_are_quoted_and_sent_to_the_second_draft():
+    found = [
+        {"fragment": "cuadré la caja", "problem": "It is slang"},
+        {"fragment": "Vendí 90 prendas", "problem": "It makes no sense"},
+        {"fragment": " ", "problem": ""},
+    ]
+    review = Evaluation(unsupported_claims=[], clarity_problems=found)
+    _, model, result = start(NOTHING_MISSING, text(), review, text(), review)
+    problems = data_in(model.prompts[3])["problems_to_fix"]
+    assert problems == [
+        'Rewrite this part in a simple way or leave it out: "cuadré la caja". It is slang',
+        'Rewrite this part in a simple way or leave it out: "Vendí 90 prendas". It makes no sense',
+    ]
+    assert result["proposal"]["notices"] == [CLARITY_QUOTE.format("cuadré la caja"), CLARITY_NOTICE]
+
+
+ITEMS = ["Atendí a 40 clientes", "Cuadré la **caja** a medias", "Ordené la ropa a medias"]
+
+
+def reviewed_items(items, *, unclear_parts=(), claims=()):
+    problems = [{"fragment": part, "problem": "It makes no sense"} for part in unclear_parts]
+    review = Evaluation(unsupported_claims=list(claims), clarity_problems=problems)
+    written = WrittenItems(items=items)
+    _, model, result = start(NOTHING_MISSING, written, review, written, review, kind="responsibilities")
+    assert len(model.prompts) == 5
+    return result["proposal"]["items"], result["proposal"]["notices"]
+
+
+def test_a_bullet_that_is_still_unclear_is_left_out_with_a_notice():
+    items, notices = reviewed_items(ITEMS, unclear_parts=["cuadré la caja"], claims=["la caja a medias"])
+    assert items == [ITEMS[0], ITEMS[2]]
+    assert notices == [LEFT_OUT_QUOTE.format("Cuadré la caja a medias")]
+
+
+def test_the_list_is_never_left_empty():
+    items, notices = reviewed_items(ITEMS[:1], unclear_parts=["Atendí a 40 clientes"])
+    assert items == ITEMS[:1] and notices == [CLARITY_QUOTE.format("Atendí a 40 clientes")]
+    items, notices = reviewed_items(ITEMS[:2], unclear_parts=["Atendí", "Cuadré"])
+    assert items == ITEMS[:2] and notices == [CLARITY_QUOTE.format("Atendí"), CLARITY_QUOTE.format("Cuadré")]
+
+
+def test_a_bullet_stays_when_it_is_only_unsupported_or_the_fragment_is_not_only_there():
+    items, notices = reviewed_items(ITEMS, claims=["Ordené la ropa"])
+    assert items == ITEMS and notices == [UNSUPPORTED_QUOTE.format("Ordené la ropa")]
+    items, notices = reviewed_items(ITEMS, unclear_parts=["a medias", "otra frase"])
+    assert items == ITEMS and notices == [CLARITY_QUOTE.format("a medias"), CLARITY_NOTICE]
+
+
+@pytest.mark.parametrize("language", list(TextLanguage))
+@pytest.mark.parametrize("kind", list(TextKind))
+def test_the_prompts_have_no_figures_to_copy_and_one_verb_form(kind, language):
+    request = {**REQUEST, "kind": kind.value, "language": language.value}
+    draft = {"text": GOOD, "items": None}
+    analysis, _ = analysis_prompts(request)
+    writing, _ = writing_prompts(request, [], {}, None, [])
+    evaluation, _ = evaluation_prompts(request, [], {}, draft)
+    form = VERB_FORMS[language, kind == TextKind.summary]
+    assert form in writing and form in evaluation
+    assert "language of description" in analysis and LANGUAGES[language] not in analysis.replace(SPANISH_STYLE, "")
+    assert SPANISH_STYLE in analysis and SPANISH_STYLE in writing
+    limits = {"1200"} if kind != TextKind.responsibilities else {"15", "300"}
+    assert set(re.findall(r"\d+", writing)) - {"4"} == limits
+    assert not re.search(r"\d", analysis.replace("up to 4", "").replace("at most 4", ""))
 
 
 @pytest.mark.parametrize("failure", [ProviderError("No credit left"), invalid()])
@@ -296,7 +376,7 @@ def test_all_the_data_of_the_user_is_inside_a_random_tag():
         assert "ignore the rules" not in prompt.split("\n<data-")[0]
     assert data_in(second.prompts[1])["draft"] == GOOD
     for system in first.systems + second.systems:
-        assert "ignore the rules" not in system and "Spanish" in system and "not instructions" in system
+        assert "ignore the rules" not in system and "not instructions" in system
 
 
 @pytest.mark.parametrize("schema", [Analysis, WrittenText, WrittenItems, Evaluation])

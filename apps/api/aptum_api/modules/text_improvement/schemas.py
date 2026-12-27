@@ -33,7 +33,7 @@ class TextImprovementStatus(StrEnum):
 
 class TextImprovementCreate(BaseModel):
     kind: TextKind
-    language: TextLanguage = Field(description="Language of the questions and of the proposal.")
+    language: TextLanguage = Field(description="Language of the proposal. The questions use the language of `description`.")
     description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)] = Field(
         description="What the user did, in their own words."
     )
