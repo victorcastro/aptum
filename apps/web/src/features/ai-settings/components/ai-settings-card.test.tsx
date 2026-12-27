@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 
 import { json, readBody, stubFetch } from '@/test/http';
 import { renderWithQuery } from '@/test/render';
@@ -24,6 +24,22 @@ const MODELS = {
 
 const keyInput = () => screen.findByLabelText(/api key/i, { selector: 'input' });
 const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+afterEach(() => window.history.replaceState(null, '', '/'));
+
+it('goes straight to the key when the address asks for it', async () => {
+  window.history.replaceState(null, '', '/dashboard/settings#ai-key');
+  stubFetch({ [`GET ${URL}`]: () => json(EMPTY) });
+  renderWithQuery(<AiSettingsCard />);
+  const input = await keyInput();
+  await waitFor(() => expect(document.activeElement).toBe(input));
+});
+
+it('does not take the focus on a normal visit', async () => {
+  stubFetch({ [`GET ${URL}`]: () => json(EMPTY) });
+  renderWithQuery(<AiSettingsCard />);
+  expect(document.activeElement).not.toBe(await keyInput());
+});
+
 it('saves the preselected model and tests it in one step', async () => {
   const sent: unknown[] = [];
   stubFetch({

@@ -314,8 +314,8 @@ describe('Improve with AI', () => {
     let provider: string | null = null;
     const { user } = setup(about('I sell things.'), { provider: () => provider });
     await click(user, 'Improve with AI: About');
-    const link = await screen.findByRole('link', { name: /Open Settings/ });
-    expect(new URL(link.getAttribute('href')!).pathname).toBe('/dashboard/settings');
+    const link = await screen.findByRole('link', { name: /Add API key/ });
+    expect(link.getAttribute('href')).toBe('/dashboard/settings#ai-key');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
 
@@ -329,9 +329,9 @@ describe('Improve with AI', () => {
     let provider: string | null = null;
     const { user } = setup(about(null), { provider: () => provider });
     await click(user, 'Improve with AI: About');
-    await screen.findByRole('link', { name: /Open Settings/ });
+    await screen.findByRole('link', { name: /Add API key/ });
     provider = 'openai';
-    await click(user, 'I added my key');
+    await click(user, 'Check again');
     expect(await screen.findByText(/sent to OpenAI/)).toBeTruthy();
   });
 

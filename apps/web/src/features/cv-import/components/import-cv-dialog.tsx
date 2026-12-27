@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { settingsNavItem } from '@/config/nav-config';
+import { AI_KEY_PATH } from '@/features/ai-settings/lib/ai-key-link';
 import { providerName } from '@/features/ai-settings/schemas/ai-settings';
 import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
@@ -124,9 +124,9 @@ function FileStep({
   if (!provider) {
     return (
       <div className='flex flex-col items-start gap-3'>
-        <p>Aptum uses AI to read your file. First, add your AI key in Settings.</p>
-        <Link href={settingsNavItem.url} className={buttonVariants()}>
-          Go to Settings
+        <p>You need your own API key to use AI.</p>
+        <Link href={AI_KEY_PATH} className={buttonVariants()}>
+          Add API key
         </Link>
       </div>
     );

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.10.1] - 2026-12-27
+
+- **Add your API key:** when an AI feature needs your key, the message is shorter and **Add API key** takes you straight to the field in **Settings**.
+
 ## [0.10.0] - 2026-12-27
 
 - **CV review:** each CV shows a score from 0 to 100, what it is made of and what to improve, with a button that takes you there. Fixed rules calculate it, without AI. It replaces the list of missing sections.
