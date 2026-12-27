@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { reloadForAccountChange } from '@/lib/auth/session-client';
 import { bindAccount, getBoundAccount, resetAccountBinding } from '@/lib/auth/account-binding';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
 import { ACCOUNT_CHANGED_MESSAGE, apiFetch } from './fetcher';
 
 function accountHeader(init: RequestInit | undefined): string | null {

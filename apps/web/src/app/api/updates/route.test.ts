@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { resetLatestVersionCache, TAGS_URL } from '@/lib/server/latest-version';
 import { adminFixture, moderatorFixture } from '@/test/fixtures';
 import { stubServerEnv, TEST_API_URL } from '@/test/server-env';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
 
 const jar = vi.hoisted(() => ({ get: vi.fn<() => { value: string } | undefined>() }));
 vi.mock('next/headers', () => ({ cookies: async () => jar }));

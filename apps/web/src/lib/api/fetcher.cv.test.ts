@@ -6,7 +6,7 @@ import { reloadForCvChange } from '@/lib/auth/session-client';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cvPath } from '@/lib/cvs/paths';
 import { bindCv, getBoundCv, resetCvBinding } from '@/lib/cvs/cv-binding';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
 import { ApiError, CV_GONE_MESSAGE, apiFetch } from './fetcher';
 import { cvId } from '@/test/fixtures';
 

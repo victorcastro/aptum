@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { CurrentUserRead, RoleRead } from '@/lib/api/generated/models';
 import { adminFixture, moderatorFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { isDisabled, rowOf } from '@/test/dom';
+import { json, stubFetch, type Routes } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { RolesView } from './roles-view';
 
 const permissionsFixture = [
@@ -49,7 +51,7 @@ const rolesFixture: RoleRead[] = [
   }
 ];
 
-function renderAs(me: CurrentUserRead, routes: Parameters<typeof stubFetch>[0] = {}) {
+function renderAs(me: CurrentUserRead, routes: Routes = {}) {
   const fetchMock = stubFetch({
     'GET /api/proxy/users/me': () => json(me),
     'GET /api/proxy/admin/roles': () => json(rolesFixture),
@@ -60,23 +62,13 @@ function renderAs(me: CurrentUserRead, routes: Parameters<typeof stubFetch>[0] =
   return fetchMock;
 }
 
-const rowOf = async (name: string) => {
-  const cell = await screen.findByText(name, { selector: 'td span' });
-  const tr = cell.closest('tr');
-  if (!tr) throw new Error(`No row for ${name}`);
-  return within(tr);
-};
-
-const isDisabled = (element: HTMLElement) =>
-  element.hasAttribute('disabled') ||
-  element.getAttribute('aria-disabled') === 'true' ||
-  element.hasAttribute('data-disabled');
+const roleRow = (name: string) => rowOf(name, 'td span');
 
 describe('RolesView', () => {
   it('shows a moderator every role read-only', async () => {
     renderAs(moderatorFixture);
 
-    const user = await rowOf('user');
+    const user = await roleRow('user');
     expect(user.getByText('System')).toBeTruthy();
     expect(user.getByText('10')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'New role' })).toBeNull();
@@ -94,16 +86,16 @@ describe('RolesView', () => {
   it('disables deleting system roles and roles still assigned', async () => {
     renderAs(adminFixture);
 
-    expect(isDisabled((await rowOf('user')).getByRole('button', { name: 'Delete user' }))).toBe(
+    expect(isDisabled((await roleRow('user')).getByRole('button', { name: 'Delete user' }))).toBe(
       true
     );
     expect(
-      isDisabled((await rowOf('support')).getByRole('button', { name: 'Delete support' }))
+      isDisabled((await roleRow('support')).getByRole('button', { name: 'Delete support' }))
     ).toBe(true);
     expect(
-      isDisabled((await rowOf('auditor')).getByRole('button', { name: 'Delete auditor' }))
+      isDisabled((await roleRow('auditor')).getByRole('button', { name: 'Delete auditor' }))
     ).toBe(false);
-    expect((await rowOf('admin')).getByRole('button', { name: 'View admin' })).toBeTruthy();
+    expect((await roleRow('admin')).getByRole('button', { name: 'View admin' })).toBeTruthy();
   });
 
   it('creates a role with the checked permissions', async () => {
@@ -147,7 +139,7 @@ describe('RolesView', () => {
         json({ ...rolesFixture[2], permissions: ['audit:read'] })
     });
 
-    await userEvent.click((await rowOf('support')).getByRole('button', { name: 'Edit support' }));
+    await userEvent.click((await roleRow('support')).getByRole('button', { name: 'Edit support' }));
     const dialog = await screen.findByRole('dialog');
     const deleteCompanies = await within(dialog).findByRole('checkbox', {
       name: /Delete companies/
@@ -170,7 +162,9 @@ describe('RolesView', () => {
       'DELETE /api/proxy/admin/roles/4': () => json({ detail }, 409)
     });
 
-    await userEvent.click((await rowOf('auditor')).getByRole('button', { name: 'Delete auditor' }));
+    await userEvent.click(
+      (await roleRow('auditor')).getByRole('button', { name: 'Delete auditor' })
+    );
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(detail));
   });

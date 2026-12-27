@@ -6,49 +6,23 @@ import { AboutSheet } from '@/features/cvs/components/about-section';
 import { ExperienceFormSheet } from '@/features/experiences/components/experience-form-sheet';
 import { ProjectFormSheet } from '@/features/projects/components/project-form-sheet';
 import { hasUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import type {
-  CompanySummary,
-  ExperienceRead,
-  ProjectRead,
-  TextImprovementRead
-} from '@/lib/api/generated/models';
-import { cvFixture, cvId } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import type { ProjectRead, TextImprovementRead } from '@/lib/api/generated/models';
+import { cvFixture, cvId, experienceRead } from '@/test/fixtures';
+import { json, requestsOf, sentBody, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 
 const DRAFT_ID = '00000000-0000-4000-8000-0000000000bb';
 const START = '/api/proxy/cvs/current/text-improvements';
 
-const company = (id: number, name: string): CompanySummary => ({
-  id,
-  name,
-  industry: null,
-  city: null,
-  country_code: null,
-  website: null,
-  logo_url: null,
-  is_consultancy: false
-});
-
-const experience: ExperienceRead = {
+const experience = experienceRead({
   id: 7,
-  position: 'Shop assistant',
-  employer: company(1, 'Comercial Ejemplo'),
-  client: null,
-  employment_type: null,
-  work_mode: null,
-  location_city: null,
-  location_country_code: null,
-  start_date: '2020-01',
-  end_date: null,
-  is_current: true,
-  is_active: true,
   description: 'I sold things.',
   functions: [
     { id: 1, description: 'Sold bread' },
     { id: 2, description: 'x'.repeat(320) }
   ],
   skills: []
-};
+});
 
 const project: ProjectRead = {
   id: 9,
@@ -116,9 +90,8 @@ function setup(
     [`DELETE ${START}/${DRAFT_ID}`]: discard
   });
   const view = renderWithQuery(sheet(onOpenChange));
-  const requests = (method: string) =>
-    fetchMock.mock.calls.filter(([, init]) => init?.method === method);
-  const sent = (index = 0) => JSON.parse(String(requests('POST')[index][1]?.body));
+  const requests = (method: string) => requestsOf(fetchMock, method);
+  const sent = (index = 0) => sentBody(fetchMock, 'POST', index);
   return { ...view, onOpenChange, requests, sent, user: userEvent.setup() };
 }
 

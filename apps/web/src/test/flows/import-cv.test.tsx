@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { features } from '@/config/features';
 import { CvEditorView } from '@/features/cv-editor/components/cv-editor-view';
+import { MAX_CV_BYTES } from '@/features/cv-import/lib/cv-file';
 import type { CVImportRead, CVRead } from '@/lib/api/generated/models';
 import { countriesFixture, cvFixture, cvId, emptyCvFixture, reviewFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
-import { MAX_CV_BYTES } from '../lib/cv-file';
+import { json, requestsOf, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 
 const IMPORT_ID = '00000000-0000-4000-8000-0000000000aa';
 const IMPORTS = '/api/proxy/cvs/current/imports';
@@ -122,8 +123,7 @@ function setup({
     [`DELETE ${IMPORTS}/${IMPORT_ID}`]: cancel
   });
   renderWithQuery(<CvEditorView />);
-  const requests = (method: string) =>
-    fetchMock.mock.calls.filter(([, init]) => init?.method === method);
+  const requests = (method: string) => requestsOf(fetchMock, method);
   return { requests };
 }
 

@@ -3,28 +3,33 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { useListSkillsGrouped } from '@/lib/api/generated/endpoints/cvs/cvs';
-import type { CVSkillItem, CVSkillsGrouped } from '@/lib/api/generated/models';
+import type { CVSkillsGrouped } from '@/lib/api/generated/models';
 import { categoryRef } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
+import { GROUPED, skillItem } from '../test/grouped-skills';
 import { useReorderSkills } from './use-reorder-skills';
 
-const GROUPED = 'GET /api/proxy/cvs/current/skills/grouped';
 const ORDER = 'PUT /api/proxy/cvs/current/skills/order';
-
-const item = (id: number, name: string): CVSkillItem => ({
-  id,
-  skill_id: 500 + id,
-  name
-});
 
 const initial: CVSkillsGrouped = {
   total: 3,
-  groups: [{ category: categoryRef(2), skills: [item(1, 'Zig'), item(2, 'Elixir'), item(3, 'Go')] }]
+  groups: [
+    {
+      category: categoryRef(2),
+      skills: [skillItem(1, 'Zig'), skillItem(2, 'Elixir'), skillItem(3, 'Go')]
+    }
+  ]
 };
 
 const saved: CVSkillsGrouped = {
   total: 3,
-  groups: [{ category: categoryRef(2), skills: [item(3, 'Go'), item(1, 'Zig'), item(2, 'Elixir')] }]
+  groups: [
+    {
+      category: categoryRef(2),
+      skills: [skillItem(3, 'Go'), skillItem(1, 'Zig'), skillItem(2, 'Elixir')]
+    }
+  ]
 };
 
 function Harness() {

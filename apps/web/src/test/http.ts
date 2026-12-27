@@ -1,23 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
-import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { vi } from 'vitest';
 
-export function renderWithQuery(ui: React.ReactElement, searchParams = '') {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
-  });
-  return {
-    queryClient,
-    ...render(
-      <NuqsTestingAdapter searchParams={searchParams} hasMemory>
-        <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
-      </NuqsTestingAdapter>
-    )
-  };
-}
-
 type Route = (init: RequestInit | undefined) => Response | Promise<Response>;
+
+export type Routes = Record<string, Route>;
+
+export type FetchMock = ReturnType<typeof stubFetch>;
 
 export function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -26,7 +13,7 @@ export function json(body: unknown, status = 200) {
   });
 }
 
-export function stubFetch(routes: Record<string, Route>) {
+export function stubFetch(routes: Routes) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const key = `${init?.method ?? 'GET'} ${url}`;
@@ -36,4 +23,14 @@ export function stubFetch(routes: Record<string, Route>) {
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
+}
+
+export const readBody = (init: RequestInit | undefined) => JSON.parse(String(init?.body));
+
+export const requestsOf = (fetchMock: FetchMock, method: string) =>
+  fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === method);
+
+export function sentBody(fetchMock: FetchMock, method: string, index = 0) {
+  const request = requestsOf(fetchMock, method)[index];
+  return request && readBody(request[1]);
 }

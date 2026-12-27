@@ -2,49 +2,35 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { CompanySummary, ExperienceRead, CVRead } from '@/lib/api/generated/models';
+import type { ExperienceRead, CVRead } from '@/lib/api/generated/models';
 import {
+  companySummary,
   countriesFixture,
+  experienceRead,
   languageLevelsFixture,
   languagesFixture,
   cvFixture,
   reviewFixture
 } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { CvEditorView } from './cv-editor-view';
 
-const company = (id: number, name: string): CompanySummary => ({
-  id,
-  name,
-  industry: null,
-  city: null,
-  country_code: null,
-  website: null,
-  logo_url: null,
-  is_consultancy: false
-});
-
-const experience = (
+const pastExperience = (
   id: number,
   position: string,
   start_date: string,
   overrides: Partial<ExperienceRead> = {}
-): ExperienceRead => ({
-  id,
-  position,
-  employer: company(id, `Company ${id}`),
-  client: null,
-  employment_type: null,
-  work_mode: null,
-  location_city: null,
-  location_country_code: null,
-  start_date,
-  end_date: '2020-12',
-  is_current: false,
-  is_active: true,
-  description: null,
-  ...overrides
-});
+) =>
+  experienceRead({
+    id,
+    position,
+    employer: companySummary(id, `Company ${id}`),
+    start_date,
+    end_date: '2020-12',
+    is_current: false,
+    ...overrides
+  });
 
 const fullCv: CVRead = {
   ...cvFixture,
@@ -54,9 +40,9 @@ const fullCv: CVRead = {
   ],
   summary: 'Builds reliable APIs.',
   experiences: [
-    experience(1, 'Junior Developer', '2016-01'),
-    experience(2, 'Staff Engineer', '2021-03', { is_current: true, end_date: null }),
-    experience(3, 'Hidden Role', '2019-01', { is_active: false })
+    pastExperience(1, 'Junior Developer', '2016-01'),
+    pastExperience(2, 'Staff Engineer', '2021-03', { is_current: true, end_date: null }),
+    pastExperience(3, 'Hidden Role', '2019-01', { is_active: false })
   ],
   educations: [
     {
@@ -160,13 +146,13 @@ describe('CV editor view', () => {
     setup({
       ...fullCv,
       experiences: [
-        experience(1, 'Staff Engineer', '2021-03', {
+        pastExperience(1, 'Staff Engineer', '2021-03', {
           skills: [
             { id: 1, name: 'Python', slug: 'python' },
             { id: 2, name: 'FastAPI', slug: 'fastapi' }
           ]
         }),
-        experience(2, 'Junior Developer', '2016-01')
+        pastExperience(2, 'Junior Developer', '2016-01')
       ]
     });
 

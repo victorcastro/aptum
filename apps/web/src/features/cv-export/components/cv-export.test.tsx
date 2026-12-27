@@ -4,7 +4,9 @@ import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CVTemplateOut } from '@/lib/api/generated/models';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { stubDownloads } from '@/test/dom';
+import { json, stubFetch, type FetchMock } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { CvExport } from './cv-export';
 
 const templates: CVTemplateOut[] = [
@@ -28,21 +30,14 @@ const pickFormat = async (name: string) =>
 const loadedTemplates = async () =>
   within(await screen.findByRole('radiogroup', { name: 'Template' })).getAllByRole('radio');
 const radio = (name: RegExp) => screen.getByRole('radio', { name });
-const requested = (fetchMock: ReturnType<typeof stubFetch>) =>
+const requested = (fetchMock: FetchMock) =>
   fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}`);
 
 describe('CvExport', () => {
   let downloads: string[];
 
   beforeEach(() => {
-    downloads = [];
-    URL.createObjectURL = vi.fn(() => 'blob:test/1');
-    URL.revokeObjectURL = vi.fn();
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
-      function (this: HTMLAnchorElement) {
-        downloads.push(this.download);
-      }
-    );
+    downloads = stubDownloads().filenames;
   });
 
   it('lists Basic first and marks the default one', async () => {

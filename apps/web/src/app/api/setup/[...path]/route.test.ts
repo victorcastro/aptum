@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { stubServerEnv, TEST_API_URL } from '@/test/server-env';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
 import { GET, POST } from './route';
 
 function call(method: 'GET' | 'POST', path: string[], init: { site?: string; body?: string } = {}) {

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch, type Routes } from '@/test/http';
 import type { SetupStatus } from '../schemas/setup';
 import { SetupWizard } from './setup-wizard';
 
@@ -23,7 +23,7 @@ const noContent = () => new Response(null, { status: 204 });
 const heading = (name: string) => screen.findByRole('heading', { name });
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
-function start(initial: SetupStatus, routes: Parameters<typeof stubFetch>[0] = {}) {
+function start(initial: SetupStatus, routes: Routes = {}) {
   const fetchMock = stubFetch({
     'GET /api/setup/status': () => json(initial),
     'POST /api/setup/verify-code': noContent,

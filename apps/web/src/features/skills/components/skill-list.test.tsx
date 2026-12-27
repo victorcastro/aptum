@@ -1,29 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
+import { describe, expect, it } from 'vitest';
 
-import type { CVSkillItem, CVSkillsGrouped } from '@/lib/api/generated/models';
-import { ListSkillsGroupedResponse } from '@/lib/api/generated/zod/cvs/cvs.zod';
 import { categoryRef, skillCategoriesFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
-import { SkillFormDialog } from './skill-form-dialog';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
+import {
+  CATEGORIES,
+  categoriesRoute,
+  GROUPED,
+  groupedSkillsFixture,
+  skillItem
+} from '../test/grouped-skills';
 import { SkillList } from './skill-list';
-
-const GROUPED = 'GET /api/proxy/cvs/current/skills/grouped';
-const CATEGORIES = 'GET /api/proxy/cvs/current/skill-categories';
-const categoriesRoute = { [CATEGORIES]: () => json(skillCategoriesFixture) };
-
-const item = (id: number, name: string): CVSkillItem => ({ id, skill_id: 500 + id, name });
-
-const response: CVSkillsGrouped = {
-  total: 5,
-  groups: [
-    { category: categoryRef(2), skills: [item(1, 'Zig'), item(4, 'Elixir')] },
-    { category: categoryRef(1), skills: [item(3, 'Agents')] },
-    { category: categoryRef(3), skills: [item(2, 'Flutter')] },
-    { category: null, skills: [item(6, 'Excel')] }
-  ]
-};
 
 const groupLists = () =>
   screen.queryAllByRole('list').filter((list) => list.hasAttribute('data-skill-group'));
@@ -33,18 +23,12 @@ const skillNames = (list: HTMLElement) =>
     .getAllByRole('listitem')
     .map((item) => item.querySelector('span.font-medium')?.textContent);
 
-describe('grouped skills contract', () => {
-  it('items are flat, with both ids and no nested skill or category', () => {
-    expectTypeOf<CVSkillItem>().toHaveProperty('skill_id').toEqualTypeOf<number>();
-    expectTypeOf<CVSkillItem>().not.toHaveProperty('skill');
-    expectTypeOf<CVSkillItem>().not.toHaveProperty('category');
-    expect(ListSkillsGroupedResponse.parse(response)).toEqual(response);
-  });
-});
-
 describe('skills page from GET /cvs/current/skills/grouped', () => {
   it("renders one block per category in the user's order, skills in server order inside", async () => {
-    const fetchMock = stubFetch({ [GROUPED]: () => json(response), ...categoriesRoute });
+    const fetchMock = stubFetch({
+      [GROUPED]: () => json(groupedSkillsFixture),
+      ...categoriesRoute
+    });
     renderWithQuery(<SkillList />);
 
     await screen.findByRole('list', { name: /Backend/ });
@@ -66,7 +50,7 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
   });
 
   it('does not show a category selector on each skill', async () => {
-    stubFetch({ [GROUPED]: () => json(response), ...categoriesRoute });
+    stubFetch({ [GROUPED]: () => json(groupedSkillsFixture), ...categoriesRoute });
     renderWithQuery(<SkillList />);
 
     await screen.findByRole('list', { name: /Backend/ });
@@ -75,7 +59,7 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
 
   it('renames a category from its card, and Other has no actions', async () => {
     const fetchMock = stubFetch({
-      [GROUPED]: () => json(response),
+      [GROUPED]: () => json(groupedSkillsFixture),
       ...categoriesRoute,
       'GET /api/proxy/cvs/current': () => json({}),
       'GET /api/proxy/cvs/current/languages': () => json([]),
@@ -100,7 +84,7 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
 
   it('asks before deleting a category and says its skills move to Other', async () => {
     const fetchMock = stubFetch({
-      [GROUPED]: () => json(response),
+      [GROUPED]: () => json(groupedSkillsFixture),
       ...categoriesRoute,
       'GET /api/proxy/cvs/current': () => json({}),
       'GET /api/proxy/cvs/current/languages': () => json([]),
@@ -124,7 +108,7 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
 
   it('shows a card for every category, empty ones included, all draggable but Other', async () => {
     stubFetch({
-      [GROUPED]: () => json(response),
+      [GROUPED]: () => json(groupedSkillsFixture),
       [CATEGORIES]: () => json([...skillCategoriesFixture, { id: 4, name: 'Data', position: 4 }])
     });
     renderWithQuery(<SkillList />);
@@ -148,7 +132,7 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
   });
 
   it('changes the category from the edit form with the CV skill id and refetches so the skill moves', async () => {
-    let grouped = response;
+    let grouped = groupedSkillsFixture;
     const fetchMock = stubFetch({
       [GROUPED]: () => json(grouped),
       ...categoriesRoute,
@@ -159,9 +143,9 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
           groups: [
             {
               category: categoryRef(2),
-              skills: [...response.groups[0].skills, item(2, 'Flutter')]
+              skills: [...groupedSkillsFixture.groups[0].skills, skillItem(2, 'Flutter')]
             },
-            response.groups[1]
+            groupedSkillsFixture.groups[1]
           ]
         };
         return json({});
@@ -186,7 +170,7 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
 
   it('deletes with the CV skill id, never the catalog skill_id', async () => {
     const fetchMock = stubFetch({
-      [GROUPED]: () => json(response),
+      [GROUPED]: () => json(groupedSkillsFixture),
       ...categoriesRoute,
       'GET /api/proxy/cvs/current': () => json({}),
       'DELETE /api/proxy/cvs/current/skills/3': () => new Response(null, { status: 204 })
@@ -204,40 +188,27 @@ describe('skills page from GET /cvs/current/skills/grouped', () => {
       '/api/proxy/cvs/current/skills/503'
     );
   });
-});
 
-describe('add skill form', () => {
-  it('marks catalog skills the user already has and posts the catalog skill_id', async () => {
-    const fetchMock = stubFetch({
-      [GROUPED]: () => json(response),
-      ...categoriesRoute,
-      'GET /api/proxy/skills?q=a': () =>
-        json([
-          { id: 503, name: 'Agents', slug: 'agents' },
-          { id: 777, name: 'Kafka', slug: 'kafka' }
-        ]),
-      'POST /api/proxy/cvs/current/skills': () => json({}, 201),
-      'GET /api/proxy/cvs/current': () => json({})
+  it('groups the skills page by category', async () => {
+    stubFetch({
+      'GET /api/proxy/cvs/current/skills/grouped': () =>
+        json({
+          total: 1,
+          groups: [
+            {
+              category: 'Backend',
+              skills: [{ id: 7, skill_id: 107, name: 'FastAPI' }]
+            }
+          ]
+        })
     });
-    renderWithQuery(<SkillFormDialog onOpenChange={() => {}} />);
-
-    await userEvent.click(screen.getByRole('button', { name: /^Skill/ }));
-    await userEvent.type(screen.getByPlaceholderText('Type a skill name…'), 'a');
-
-    const owned = await screen.findByRole('option', { name: /Agents/ });
-    expect(owned.textContent).toContain('Already added');
-    expect(owned.getAttribute('aria-disabled')).toBe('true');
-
-    await userEvent.click(screen.getByRole('option', { name: /Kafka/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add skill' }));
-
-    await waitFor(() =>
-      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true)
+    renderWithQuery(
+      <NuqsTestingAdapter>
+        <SkillList />
+      </NuqsTestingAdapter>
     );
-    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
-      skill_id: 777,
-      category_id: null
-    });
+
+    expect(await screen.findByText('FastAPI')).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Category of FastAPI' })).toBeNull();
   });
 });

@@ -71,6 +71,7 @@ src/
   lib/auth/        session of the tab and addresses of the app
   lib/cvs/         CV that the tab works on, and its addresses
   lib/server/      runtime configuration and installation state
+  test/            shared test helpers; flows/ tests several features together
   proxy.ts         redirects and Content-Security-Policy
 ```
 
@@ -97,12 +98,19 @@ Features about the CV:
 
 `npm run lint:boundaries` fails when:
 
-- a feature imports from one in its own layer or in a later one. The layers are in `FEATURE_LAYERS`, in `.dependency-cruiser.mjs`; add each new feature there. Tests may import any feature.
+- a feature imports from one in its own layer or in a later one. The layers are in `FEATURE_LAYERS`, in `.dependency-cruiser.mjs`; add each new feature there. Its tests follow the same rule.
 - a chain of imports leaves a feature and comes back to the same file.
 - code outside `src/app` imports from `src/app`.
 - `src/lib` or `src/components/ui` import a feature.
+- code that is not a test imports from `src/test` or from the `test` folder of a feature.
 
 When two features need the same code, move it to an earlier feature or to `src/lib`.
+
+## Where a test goes
+
+- Next to the file it covers, with the same name: `x.tsx` and `x.test.tsx`. For one theme of a large file, use `x.<theme>.test.tsx`.
+- In `src/test/flows/` when it needs a feature that its own feature may not import.
+- Shared helpers live in `src/test/`: `http.ts`, `render.tsx`, `dom.ts` and `fixtures.ts`. Data that only one feature uses goes in `src/features/<name>/test/`.
 
 ## Credits
 

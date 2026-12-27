@@ -2,7 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, readBody, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { AiSettingsCard } from './ai-settings-card';
 
 const URL = '/api/proxy/users/me/ai-settings';
@@ -23,18 +24,16 @@ const MODELS = {
 
 const keyInput = () => screen.findByLabelText(/api key/i, { selector: 'input' });
 const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
-const body = (init: RequestInit | undefined) => JSON.parse(String(init?.body));
-
 it('saves the preselected model and tests it in one step', async () => {
   const sent: unknown[] = [];
   stubFetch({
     [`GET ${URL}`]: () => json(EMPTY),
     [`POST ${URL}/models`]: (init) => {
-      sent.push(body(init));
+      sent.push(readBody(init));
       return json(MODELS);
     },
     [`PUT ${URL}`]: (init) => {
-      sent.push(body(init));
+      sent.push(readBody(init));
       return json({
         provider: 'openai',
         model: 'example-sonnet',
@@ -98,7 +97,7 @@ it('uses the saved key and does not replace a retired model on its own', async (
   stubFetch({
     [`GET ${URL}`]: () => json({ ...SAVED, model: 'retired-model' }),
     [`POST ${URL}/models`]: (init) => {
-      sent = body(init);
+      sent = readBody(init);
       return json(MODELS);
     }
   });

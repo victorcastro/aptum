@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { CVRead } from '@/lib/api/generated/models';
 import { countriesFixture, cvFixture, reviewFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, readBody, sentBody, stubFetch, type FetchMock } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { CvEditorView } from './cv-editor-view';
 
 function setup(cv: CVRead = cvFixture) {
@@ -13,16 +14,13 @@ function setup(cv: CVRead = cvFixture) {
     'GET /api/proxy/cvs/current/review': () => json(reviewFixture),
     'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
     'GET /api/proxy/commons/countries': () => json(countriesFixture),
-    'PATCH /api/proxy/cvs/current': (init) => json({ ...cv, ...JSON.parse(String(init?.body)) })
+    'PATCH /api/proxy/cvs/current': (init) => json({ ...cv, ...readBody(init) })
   });
   renderWithQuery(<CvEditorView />);
   return fetchMock;
 }
 
-const sentBody = (fetchMock: ReturnType<typeof stubFetch>) => {
-  const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
-  return call ? JSON.parse(String(call[1]?.body)) : undefined;
-};
+const savedCv = (fetchMock: FetchMock) => sentBody(fetchMock, 'PATCH');
 
 const editCv = async () =>
   userEvent.click(await screen.findByRole('button', { name: 'Edit header' }));
@@ -40,8 +38,8 @@ describe('edit CV', () => {
     await userEvent.type(headline, 'Staff Engineer');
     await save();
 
-    await waitFor(() => expect(sentBody(fetchMock)).toBeTruthy());
-    expect(sentBody(fetchMock)).toEqual({
+    await waitFor(() => expect(savedCv(fetchMock)).toBeTruthy());
+    expect(savedCv(fetchMock)).toEqual({
       first_name: 'Jane',
       last_name: 'Example',
       headline: 'Staff Engineer',
@@ -62,8 +60,8 @@ describe('edit CV', () => {
     await editCv();
     await save();
 
-    await waitFor(() => expect(sentBody(fetchMock)).toBeTruthy());
-    expect(sentBody(fetchMock)).toMatchObject({
+    await waitFor(() => expect(savedCv(fetchMock)).toBeTruthy());
+    expect(savedCv(fetchMock)).toMatchObject({
       based_in: 'CA',
       timezone_label: null
     });
@@ -81,8 +79,8 @@ describe('edit CV', () => {
     await userEvent.click(first);
     await save();
 
-    await waitFor(() => expect(sentBody(fetchMock)).toBeTruthy());
-    expect(sentBody(fetchMock).timezone_label).toBe('CET');
+    await waitFor(() => expect(savedCv(fetchMock)).toBeTruthy());
+    expect(savedCv(fetchMock).timezone_label).toBe('CET');
   });
 
   it('validates the LinkedIn and GitHub domains', async () => {
@@ -101,7 +99,7 @@ describe('edit CV', () => {
 
     expect(await screen.findByText(/Enter a LinkedIn URL/)).toBeTruthy();
     expect(screen.getByText(/Enter a GitHub URL/)).toBeTruthy();
-    expect(sentBody(fetchMock)).toBeUndefined();
+    expect(savedCv(fetchMock)).toBeUndefined();
   });
 
   it('sends the links in CV order and lets a link be hidden on the CV', async () => {
@@ -119,8 +117,8 @@ describe('edit CV', () => {
     await userEvent.click(githubSwitch);
     await save();
 
-    await waitFor(() => expect(sentBody(fetchMock)).toBeTruthy());
-    expect(sentBody(fetchMock).links).toEqual([
+    await waitFor(() => expect(savedCv(fetchMock)).toBeTruthy());
+    expect(savedCv(fetchMock).links).toEqual([
       {
         kind: 'portfolio',
         label: 'Portfolio',
@@ -168,8 +166,8 @@ describe('edit CV', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Relocation' }));
     await save();
 
-    await waitFor(() => expect(sentBody(fetchMock)).toBeTruthy());
-    expect(sentBody(fetchMock)).toMatchObject({
+    await waitFor(() => expect(savedCv(fetchMock)).toBeTruthy());
+    expect(savedCv(fetchMock)).toMatchObject({
       based_in: 'CA',
       timezone_label: null,
       work_authorization: 'authorized',
@@ -188,8 +186,8 @@ describe('edit CV', () => {
     await userEvent.type(role, 'Data analyst');
     await save();
 
-    await waitFor(() => expect(sentBody(fetchMock)).toBeTruthy());
-    expect(sentBody(fetchMock)).toEqual({
+    await waitFor(() => expect(savedCv(fetchMock)).toBeTruthy());
+    expect(savedCv(fetchMock)).toEqual({
       summary: 'Backend engineer.',
       target_role: 'Data analyst'
     });
@@ -204,6 +202,23 @@ describe('edit CV', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit about' }));
     await userEvent.clear(screen.getByLabelText('Target role'));
     await save();
-    await waitFor(() => expect(sentBody(fetchMock)?.target_role).toBeNull());
+    await waitFor(() => expect(savedCv(fetchMock)?.target_role).toBeNull());
+  });
+
+  it('shows the CV links and work authorization fields', async () => {
+    stubFetch({
+      'GET /api/proxy/cvs/current': () => json(cvFixture),
+      'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
+      'GET /api/proxy/commons/countries': () => json(countriesFixture)
+    });
+    renderWithQuery(<CvEditorView />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit header' }));
+    for (const label of ['LinkedIn', 'GitHub', 'Portfolio']) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    await userEvent.click(screen.getByRole('tab', { name: 'Availability' }));
+    expect(screen.getByRole('button', { name: 'Relocation' })).toBeTruthy();
+    expect(screen.queryByLabelText('English level')).toBeNull();
   });
 });

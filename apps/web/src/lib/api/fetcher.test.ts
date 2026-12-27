@@ -6,7 +6,7 @@ import {
   leaveForSetup,
   leaveForUnavailable
 } from '@/lib/auth/session-client';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
 import { ApiError, INACTIVE_USER_MESSAGE, apiFetch } from './fetcher';
 
 describe('apiFetch', () => {

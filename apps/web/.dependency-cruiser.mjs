@@ -32,12 +32,13 @@ if (layered.join() !== existing.join()) {
 
 const featurePath = (names) => `^src/features/(${names.join('|')})/`;
 const TESTS = '\\.test\\.tsx?$';
+const TEST_FOLDERS = ['^src/test/', '^src/features/[^/]+/test/'];
 
 const featureLayerRules = FEATURE_LAYERS.map((layer, index) => ({
   name: `feature-layer-${index + 1}`,
   comment: 'A feature imports only from features in the layers before its own.',
   severity: 'error',
-  from: { path: featurePath(layer), pathNot: TESTS },
+  from: { path: featurePath(layer) },
   to: {
     path: featurePath(FEATURE_LAYERS.slice(index).flat()),
     pathNot: '^src/features/$1/'
@@ -68,6 +69,13 @@ const config = {
       severity: 'error',
       from: { path: '^src/(lib|components/ui)/' },
       to: { path: '^src/features/' }
+    },
+    {
+      name: 'only-tests-import-test-code',
+      comment: 'src/test and the test folder of each feature are only for tests.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: [TESTS, ...TEST_FOLDERS] },
+      to: { path: TEST_FOLDERS }
     },
     {
       name: 'imports-resolve',

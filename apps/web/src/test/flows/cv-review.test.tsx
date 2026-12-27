@@ -6,7 +6,6 @@ import { CvEditorView } from '@/features/cv-editor/components/cv-editor-view';
 import { hasUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { getReadMyCvQueryKey } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type {
-  CompanySummary,
   CVRead,
   ReviewAnalysisRead,
   ReviewFinding,
@@ -16,45 +15,25 @@ import {
   countriesFixture,
   cvFixture,
   cvId,
+  experienceRead,
   findingFixture,
   languageLevelsFixture,
   languagesFixture,
   reviewFixture
 } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, readBody, requestsOf, sentBody, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 
 const ANALYSIS = '/api/proxy/cvs/current/review/analysis';
 
-const company: CompanySummary = {
-  id: 1,
-  name: 'Comercial Ejemplo',
-  industry: null,
-  city: null,
-  country_code: null,
-  website: null,
-  logo_url: null,
-  is_consultancy: false
-};
-
-const job = {
-  position: 'Shop assistant',
-  employer: company,
-  client: null,
-  employment_type: null,
-  work_mode: null,
-  location_city: null,
-  location_country_code: null,
-  start_date: '2020-01',
-  end_date: null,
-  is_current: true,
-  is_active: true,
+const job = experienceRead({
   description: 'I sold bread.',
   functions: [
     { id: 1, description: 'Sold bread' },
     { id: 2, description: '**Closed** the till' }
   ],
   skills: []
-};
+});
 
 const fullCv: CVRead = {
   ...cvFixture,
@@ -165,7 +144,7 @@ function setup({
   const fetchMock = stubFetch({
     'GET /api/proxy/cvs/current': () => json(current),
     'PATCH /api/proxy/cvs/current': (init) => {
-      current = { ...current, ...JSON.parse(String(init?.body)) };
+      current = { ...current, ...readBody(init) };
       return json(current);
     },
     'GET /api/proxy/cvs': () => json([]),
@@ -183,10 +162,8 @@ function setup({
   });
   const view = renderWithQuery(<CvEditorView />);
   const requests = (method: string, url = '') =>
-    fetchMock.mock.calls.filter(
-      ([input, init]) => (init?.method ?? 'GET') === method && String(input).endsWith(url)
-    );
-  const sent = (method: string) => JSON.parse(String(requests(method)[0][1]?.body));
+    requestsOf(fetchMock, method).filter(([input]) => String(input).endsWith(url));
+  const sent = (method: string) => sentBody(fetchMock, method);
   const user = userEvent.setup();
   return { ...view, user, requests, sent };
 }

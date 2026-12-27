@@ -1,6 +1,9 @@
 import type {
+  CompanySummary,
   CurrentUserRead,
   CVRead,
+  CVSummary,
+  ExperienceRead,
   ReviewFinding,
   ReviewRead,
   SkillCategoryRead
@@ -37,6 +40,42 @@ export const emptyCvFixture: CVRead = {
   contact_email: null,
   based_in: null
 };
+
+export const cvSummary = (id: number, name: string, is_default = false): CVSummary => ({
+  id: cvId(id),
+  name,
+  is_default,
+  headline: null,
+  created_at: '2026-12-22T12:00:00Z'
+});
+
+export const companySummary = (id: number, name: string): CompanySummary => ({
+  id,
+  name,
+  industry: null,
+  city: null,
+  country_code: null,
+  website: null,
+  logo_url: null,
+  is_consultancy: false
+});
+
+export const experienceRead = (overrides: Partial<ExperienceRead> = {}): ExperienceRead => ({
+  id: 1,
+  position: 'Shop assistant',
+  employer: companySummary(1, 'Comercial Ejemplo'),
+  client: null,
+  employment_type: null,
+  work_mode: null,
+  location_city: null,
+  location_country_code: null,
+  start_date: '2020-01',
+  end_date: null,
+  is_current: true,
+  is_active: true,
+  description: null,
+  ...overrides
+});
 
 export const reviewFixture: ReviewRead = {
   score: 72,

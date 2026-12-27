@@ -4,16 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { trackEvent } from '@/lib/analytics';
 import { getListMyCvsQueryKey } from '@/lib/api/generated/endpoints/cvs/cvs';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { createQueryClient } from '@/test/render';
 import { useSaveCurrentCv, useSectionSave, useToggleActive } from './use-current-cv';
 
 vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }));
 
 function wrapper({ children }: { children: React.ReactNode }) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
-  });
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return <QueryClientProvider client={createQueryClient()}>{children}</QueryClientProvider>;
 }
 
 describe('CV item analytics', () => {

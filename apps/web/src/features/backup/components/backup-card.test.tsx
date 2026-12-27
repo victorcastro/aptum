@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { reloadForCvChange } from '@/lib/auth/session-client';
-import type { BackupCVPreview, CurrentUserRead, CVSummary } from '@/lib/api/generated/models';
-import { adminFixture, cvId, cvFixture, userFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import type { BackupCVPreview, CurrentUserRead } from '@/lib/api/generated/models';
+import { adminFixture, cvId, cvFixture, cvSummary, userFixture } from '@/test/fixtures';
+import { json, readBody, stubFetch, type FetchMock, type Routes } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import {
   DAMAGED_BACKUP_MESSAGE,
   NEWER_BACKUP_MESSAGE,
@@ -13,15 +14,8 @@ import {
 } from '../lib/backup-file';
 import { BackupCard } from './backup-card';
 
-const summary = (id: number, name: string, is_default = false): CVSummary => ({
-  id: cvId(id),
-  name,
-  is_default,
-  headline: null,
-  created_at: '2026-12-22T12:00:00Z'
-});
-const main = summary(1, 'Main', true);
-const mobile = summary(2, 'Mobile');
+const main = cvSummary(1, 'Main', true);
+const mobile = cvSummary(2, 'Mobile');
 
 const preview = (
   index: number,
@@ -55,7 +49,7 @@ const file = (content: unknown) =>
 function stub(
   previews: BackupCVPreview[] = [],
   user: CurrentUserRead = adminFixture,
-  routes: Parameters<typeof stubFetch>[0] = {}
+  routes: Routes = {}
 ) {
   return stubFetch({
     'GET /api/proxy/users/me': () => json(user),
@@ -69,9 +63,9 @@ function stub(
   });
 }
 
-const bodyOf = (fetchMock: ReturnType<typeof stubFetch>, path: string) => {
+const bodyOf = (fetchMock: FetchMock, path: string) => {
   const call = fetchMock.mock.calls.find(([url]) => url === `/api/proxy/backup/${path}`);
-  return call && JSON.parse(String(call[1]?.body));
+  return call && readBody(call[1]);
 };
 
 async function openDialog(name: string) {
