@@ -139,7 +139,7 @@ describe('CV editor view', () => {
     expect(experience.getByRole('heading', { name: 'Hidden Role' })).toBeTruthy();
     expect(experience.getByRole('button', { name: 'Collapse Hidden Role' })).toBeTruthy();
     expect(screen.queryByText('Hidden Cert')).toBeNull();
-    expect(within(section('Certifications')).getByRole('button', { name: /Add certifications/ }));
+    expect(within(section('Certifications')).getByRole('button', { name: /Add certification/ }));
   });
 
   it('lists the technologies of an experience under its responsibilities', async () => {
@@ -203,7 +203,7 @@ describe('CV editor view', () => {
     expect(screen.queryByLabelText('Headline')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
-    await user.click(screen.getByRole('button', { name: 'Add languages entry' }));
+    await user.click(screen.getByRole('button', { name: 'Add language' }));
     expect(await screen.findByRole('heading', { name: 'Add language' })).toBeTruthy();
   });
 
@@ -223,7 +223,7 @@ describe('CV editor view', () => {
     const user = userEvent.setup();
     setup(fullCv);
 
-    await user.click(await screen.findByRole('button', { name: 'Add experience entry' }));
+    await user.click(await screen.findByRole('button', { name: 'Add experience' }));
     expect((await screen.findByRole('tab', { name: 'Experience' })).ariaSelected).toBe('true');
     const position = screen.getByRole('textbox', { name: /Position/ });
     await waitFor(() => expect(document.activeElement).toBe(position));
@@ -259,7 +259,7 @@ describe('CV editor view', () => {
     setup(fullCv);
 
     await screen.findByRole('heading', { name: 'Jane Example' });
-    await user.click(screen.getByRole('button', { name: 'Add experience entry' }));
+    await user.click(screen.getByRole('button', { name: 'Add experience' }));
     expect(await screen.findByRole('heading', { name: 'Add experience' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
@@ -277,15 +277,15 @@ describe('CV editor view', () => {
   it.each([
     [
       'Education',
-      'Add education entry',
+      'Add education',
       'Add education',
       'Open actions for BSc at University of Toronto',
       'Edit education'
     ],
-    ['Projects', 'Add projects entry', 'Add project', 'Open actions for Aptum', 'Edit project'],
+    ['Projects', 'Add project', 'Add project', 'Open actions for Aptum', 'Edit project'],
     [
       'Certifications',
-      'Add certifications entry',
+      'Add certification',
       'Add certification',
       'Open actions for AWS SAA',
       'Edit certification'

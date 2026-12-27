@@ -135,8 +135,8 @@ function ExperienceEntry({ experience, now }: { experience: ExperienceRead; now:
         </div>
         <div className='flex shrink-0 items-center gap-1'>
           <span className='text-sm whitespace-nowrap'>
+            {duration && `${duration} · `}
             {formatMonthRange(experience.start_date, end)}
-            {duration && ` · ${duration}`}
           </span>
           {expandToggle}
           <ExperienceActions experience={experience} />
@@ -149,16 +149,18 @@ function ExperienceEntry({ experience, now }: { experience: ExperienceRead; now:
     <li className={cn('flex gap-4', hidden && 'opacity-60')}>
       <CompanyLogo experience={experience} />
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <div className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5'>
+        <div className='flex items-start justify-between gap-x-4'>
           <div className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
             <h3 className='text-base font-semibold'>{experience.position}</h3>
             {hidden && <Badge variant='outline'>Hidden</Badge>}
-            {duration && <span className='text-muted-foreground text-sm'>· {duration}</span>}
+            <span className='text-muted-foreground text-sm'>
+              · {duration && `${duration} · `}
+              <span className='whitespace-nowrap'>
+                {formatMonthRange(experience.start_date, end)}
+              </span>
+            </span>
           </div>
-          <div className='flex items-center gap-1'>
-            <p className='text-muted-foreground text-sm whitespace-nowrap'>
-              {formatMonthRange(experience.start_date, end)}
-            </p>
+          <div className='-mt-1 flex shrink-0 items-center gap-1'>
             {expandToggle}
             <ExperienceActions experience={experience} />
           </div>

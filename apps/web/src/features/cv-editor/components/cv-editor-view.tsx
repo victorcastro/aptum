@@ -165,6 +165,7 @@ function CvContent({ cv }: { cv: CVRead }) {
             isEmpty={projects.length === 0}
             emptyText='Show projects you built or contributed to.'
             onAdd={edit('projects')}
+            addLabel='Add project'
           >
             <ProjectEntries projects={projects} />
           </SectionCard>
@@ -188,6 +189,7 @@ function CvContent({ cv }: { cv: CVRead }) {
             isEmpty={certifications.length === 0}
             emptyText='Add certifications that back up your skills.'
             onAdd={edit('certifications')}
+            addLabel='Add certification'
           >
             <CertificationEntries certifications={certifications} />
           </SectionCard>
@@ -198,6 +200,7 @@ function CvContent({ cv }: { cv: CVRead }) {
             isEmpty={languages.length === 0}
             emptyText='Add the languages you speak.'
             onAdd={edit('languages')}
+            addLabel='Add language'
           >
             <LanguageEntries languages={languages} />
           </SectionCard>

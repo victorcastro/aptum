@@ -2,11 +2,12 @@
 
 ## [0.10.0] - 2026-12-27
 
-- **CV review:** each CV shows a score from 0 to 100, what it is made of and what to improve. Each point takes you to the form or the section to fix. It replaces the list of missing sections, needs no AI key and is calculated with fixed rules, so the same CV always gets the same score.
-- **Review with AI:** compares your CV with the job you want, in Spanish or English. It says how well they fit, what already helps you, what the job usually asks for and what to improve first, in one list with the points of the score. It never changes the score.
-- **Edit a job:** each job of the CV shows its **Edit** button, without opening the menu.
-- **What the score means:** how complete and detailed the CV is. It does not judge the writing or the spelling, and it does not predict the answer of a company or a filter. The review with AI looks at the spelling, but it can make mistakes.
-- **What you need for the review with AI:** your own AI API key, saved in **Settings**. The texts of your CV are sent to that provider in up to six requests that it charges for. Your name and contact details are not part of what is sent, and Aptum tries to hide them inside the texts too, but it can miss some. The result is not saved: it is lost when you reload the page.
+- **CV review:** each CV shows a score from 0 to 100, what it is made of and what to improve, with a button that takes you there. Fixed rules calculate it, without AI. It replaces the list of missing sections.
+- **What the score means:** how complete and detailed the CV is. It does not judge the writing or the spelling, and it does not predict the answer of a company or a filter.
+- **Review with AI:** compares your CV with the job you want, in Spanish or English. It says how well they fit, what already helps you, what the job usually asks for and what to improve first. It never changes the score, and it can make mistakes.
+- **What you need for the review with AI:** your own AI API key, saved in **Settings**. The texts of your CV are sent to that provider, which charges for up to six requests. The fields with your name and contact details are not sent, and Aptum tries to hide them inside the texts, but it can miss some. The result is lost when you reload the page.
+- **CV page:** each job shows its edit button and has its dates next to its duration. The buttons to add say what they add, such as **Add experience**.
+- **Development:** the demo accounts of the sign-in page are grouped by type of user. The tests of the API and the web are reorganised, and each README says where a new one goes.
 
 ## [0.9.0] - 2026-12-26
 

@@ -17,6 +17,7 @@ interface SectionCardProps {
   emptyText: string;
   id: string;
   onAdd?: () => void;
+  addLabel?: string;
   onEdit?: () => void;
   children: React.ReactNode;
 }
@@ -28,6 +29,7 @@ export function SectionCard({
   emptyText,
   id,
   onAdd,
+  addLabel = `Add ${title.toLowerCase()}`,
   onEdit,
   children
 }: SectionCardProps) {
@@ -47,13 +49,9 @@ export function SectionCard({
         </CardTitle>
         <div className='flex items-center gap-1'>
           {onAdd && !isEmpty && (
-            <Button
-              variant='ghost'
-              size='icon'
-              aria-label={`Add ${title.toLowerCase()} entry`}
-              onClick={onAdd}
-            >
+            <Button variant='outline' size='sm' onClick={onAdd}>
               <Icons.add />
+              {addLabel}
             </Button>
           )}
           {onEdit && !isEmpty && (
@@ -75,7 +73,7 @@ export function SectionCard({
             {(onAdd ?? onEdit) && (
               <Button variant='outline' size='sm' onClick={onAdd ?? onEdit}>
                 <Icons.add />
-                Add {title.toLowerCase()}
+                {addLabel}
               </Button>
             )}
           </div>
