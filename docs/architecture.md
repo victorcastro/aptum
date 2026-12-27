@@ -28,7 +28,7 @@ flowchart LR
 - Only the web has a published port. The browser never calls the API: it calls `/api/proxy/*`, and the web adds the session token, which it keeps in an httpOnly cookie. Sign-in and the installer have their own routes, `/api/auth/session` and `/api/setup/*`.
 - Before the API starts, the container runs the pending migrations and brings the permissions and system roles up to date.
 - The database is the one in `compose.yml` or in the Dokploy template, or an external one.
-- The API calls the AI providers to list the models of a user's key, to test it, to import a CV and to improve a text.
+- The API calls the AI providers to list the models of a user's key, to test it, to import a CV, to improve a text and to review a CV.
 - `UPDATE_CHECK=false` turns off the call to Docker Hub.
 
 ## A request in the API
@@ -83,6 +83,7 @@ The modules of the API:
 | `cvs` | The CVs of each user and everything written in them |
 | `cv_import` | Reads a PDF or Word file with AI and proposes the content of an empty CV |
 | `text_improvement` | Proposes a better version of a text of the CV with AI; it saves nothing |
+| `cv_review` | Scores a CV with fixed rules and, on request, compares it with its target role with AI; it saves nothing |
 | `cv_export` | PDF, Word and Markdown, the templates and the ATS checks |
 | `backup` | The backup file: download and restore |
 | `companies`, `skills`, `skill_categories`, `commons` | Catalogs: companies and industries, skills and their categories, degrees and languages |
@@ -100,10 +101,11 @@ CI checks them and fails if one is broken: [import-linter](https://import-linter
 In the API:
 
 - `common` and `ai` import nothing from `modules`.
-- `cvs` never imports `cv_export`, `cv_import`, `text_improvement`, `backup`, `setup`, `ai_settings` or `ai`. Writing a CV by hand never depends on AI.
-- `cv_export` never imports `backup`, `setup`, `ai_settings`, `cv_import` or `text_improvement`.
-- `cv_import` never imports `backup`, `setup` or `text_improvement`, and nothing in `ai`, `cvs` or `cv_export` imports it.
-- `text_improvement` never imports `backup`, `setup`, `cv_import` or `cv_export`.
+- `cvs` never imports `cv_export`, `cv_import`, `cv_review`, `text_improvement`, `backup`, `setup`, `ai_settings` or `ai`. Writing a CV by hand never depends on AI.
+- `cv_export` never imports `backup`, `setup`, `ai_settings`, `cv_import`, `cv_review` or `text_improvement`.
+- `cv_import` never imports `backup`, `setup`, `cv_review` or `text_improvement`, and nothing in `ai`, `cvs` or `cv_export` imports it.
+- `text_improvement` never imports `backup`, `setup`, `cv_import`, `cv_export` or `cv_review`.
+- `cv_review` never imports `backup`, `setup`, `cv_import` or `text_improvement`.
 
 In the web:
 
@@ -202,10 +204,22 @@ flowchart LR
 - There are two versions of the text at most, so five requests to the provider, and 240 seconds for each request of the web. If the provider fails after the user answers, the answers can be sent again without a new analysis.
 - The target role of the CV guides the words of the text. It is private and no export includes it.
 
-### Planned
+### Review a CV
 
-**This flow does not exist yet.**
+It has two parts. The score comes from fixed rules and needs no AI. The review with AI compares the CV with its target role.
 
-| Flow | What it would do |
-| --- | --- |
-| Review a CV | Point out what to improve in a whole CV |
+```mermaid
+flowchart LR
+    rules["rules<br>score and findings"] --> requirements["requirements<br>AI provider"]
+    requirements -->|"Send"| sections["one step for each section, two at a time<br>AI provider"]
+    sections --> check["check"]
+    check --> prioritize["prioritize<br>AI provider"]
+    prioritize --> report["Report"]
+```
+
+- **The AI never changes the score.** `rules` is plain code and no answer of the AI enters it, so instructions hidden in the CV do not work. They only count as any other text, and the score measures how complete the CV is, not whether it is true.
+- `requirements` lists what the target role usually asks for, not what a job offer asks for. The API keeps the list in memory for 24 hours, so a second review compares with the same one.
+- `check` leaves out what quotes a text that is not in the CV, entries that do not exist and figures that the person did not write. The code, not the AI, decides the fit from the requirements that the CV shows. What the AI interprets can still be wrong.
+- If one section fails, the report includes the others and says it.
+- There are six requests to the provider at most and 240 seconds in all. The fields with the name and the contact details of the user are not sent, and the API tries to hide them inside the texts.
+- Nothing is saved. The web keeps the report until the page is reloaded.

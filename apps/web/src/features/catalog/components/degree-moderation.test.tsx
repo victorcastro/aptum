@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { DegreeGroupRead } from '@/lib/api/generated/models';
 import { moderatorFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch, type Routes } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { DegreeModeration } from './degree-moderation';
 
 const groups: DegreeGroupRead[] = [
@@ -15,7 +16,7 @@ const groups: DegreeGroupRead[] = [
 
 const created = { id: 3, name: 'PhD', level: 'Doctorate', rank: 1 };
 
-function setup(routes: Parameters<typeof stubFetch>[0] = {}) {
+function setup(routes: Routes = {}) {
   return stubFetch({
     'GET /api/proxy/users/me': () => json(moderatorFixture),
     'GET /api/proxy/commons/degrees': () => json(groups),

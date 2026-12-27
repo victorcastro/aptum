@@ -4,14 +4,12 @@ import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
 import { skillCategoriesFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, requestsOf, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { AddCategoryButton } from './add-category-button';
 
 const URL = '/api/proxy/cvs/current/skill-categories';
 const CATEGORIES = `GET ${URL}`;
-
-const callsTo = (fetchMock: ReturnType<typeof stubFetch>, method: string) =>
-  fetchMock.mock.calls.filter(([, init]) => init?.method === method);
 
 describe('AddCategoryButton', () => {
   it('opens a dialog, creates the category and closes', async () => {
@@ -24,8 +22,8 @@ describe('AddCategoryButton', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add category' }));
     await userEvent.type(await screen.findByLabelText('New category name'), 'Data{Enter}');
 
-    await waitFor(() => expect(callsTo(fetchMock, 'POST')).toHaveLength(1));
-    expect(JSON.parse(String(callsTo(fetchMock, 'POST')[0][1]?.body))).toEqual({ name: 'Data' });
+    await waitFor(() => expect(requestsOf(fetchMock, 'POST')).toHaveLength(1));
+    expect(JSON.parse(String(requestsOf(fetchMock, 'POST')[0][1]?.body))).toEqual({ name: 'Data' });
     await waitFor(() => expect(screen.queryByLabelText('New category name')).toBeNull());
   });
 

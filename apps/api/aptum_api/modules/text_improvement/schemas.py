@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from aptum_api.common.enums import TextKind, TextLanguage
+
 MAX_QUESTIONS = 4
 MAX_ITEMS = 15
 MAX_ITEM_LENGTH = 300
@@ -12,18 +14,6 @@ MAX_TEXT_LENGTH = 6000
 QuestionId = Annotated[str, Field(max_length=64)]
 ItemText = Annotated[str, Field(max_length=MAX_ITEM_LENGTH)]
 ContextText = Annotated[str, Field(max_length=255)]
-
-
-class TextKind(StrEnum):
-    summary = "summary"
-    experience_description = "experience_description"
-    responsibilities = "responsibilities"
-    project_description = "project_description"
-
-
-class TextLanguage(StrEnum):
-    es = "es"
-    en = "en"
 
 
 class TextImprovementStatus(StrEnum):

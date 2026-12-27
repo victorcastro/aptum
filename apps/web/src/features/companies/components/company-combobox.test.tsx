@@ -3,25 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { CompanyRead, CompanySummary } from '@/lib/api/generated/models';
-import { countriesFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import type { CompanyRead } from '@/lib/api/generated/models';
+import { companySummary, countriesFixture } from '@/test/fixtures';
+import { json, stubFetch, type Routes } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { CompanyCombobox } from './company-combobox';
 
-const summary: CompanySummary = {
-  id: 7,
-  name: 'Acme',
-  industry: null,
-  city: null,
-  country_code: null,
-  website: null,
-  logo_url: null,
-  is_consultancy: false
-};
+const summary = companySummary(7, 'Acme');
 
 const company = (canEdit: boolean): CompanyRead => ({ ...summary, can_edit: canEdit });
 
-function stubCatalog(routes: Parameters<typeof stubFetch>[0] = {}) {
+function stubCatalog(routes: Routes = {}) {
   return stubFetch({
     'GET /api/proxy/commons/countries': () => json(countriesFixture),
     'GET /api/proxy/companies/industries': () => json([]),

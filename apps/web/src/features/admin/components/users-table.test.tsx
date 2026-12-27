@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { toast } from 'sonner';
@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AdminUserRead, CurrentUserRead, RoleRead } from '@/lib/api/generated/models';
 import { adminFixture, moderatorFixture, userFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { isDisabled, rowOf } from '@/test/dom';
+import { json, stubFetch, type Routes } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { UsersTable } from './users-table';
 
 const row = (user: CurrentUserRead): AdminUserRead => ({
@@ -44,7 +46,7 @@ const rolesFixture: RoleRead[] = [
   role(4, 'user', [])
 ];
 
-function renderAs(me: CurrentUserRead, routes: Parameters<typeof stubFetch>[0] = {}) {
+function renderAs(me: CurrentUserRead, routes: Routes = {}) {
   const fetchMock = stubFetch({
     'GET /api/proxy/users/me': () => json(me),
     [LIST]: () => json({ items: [row(me), other], total: 2 }),
@@ -59,19 +61,7 @@ function renderAs(me: CurrentUserRead, routes: Parameters<typeof stubFetch>[0] =
   return fetchMock;
 }
 
-const isDisabled = (element: HTMLElement) =>
-  element.hasAttribute('disabled') ||
-  element.getAttribute('aria-disabled') === 'true' ||
-  element.hasAttribute('data-disabled');
-
 const option = (name: string) => screen.findByRole('option', { name });
-
-const rowOf = async (email: string) => {
-  const cell = await screen.findByText(email);
-  const tr = cell.closest('tr');
-  if (!tr) throw new Error(`No row for ${email}`);
-  return within(tr);
-};
 
 describe('UsersTable', () => {
   it('lets an admin change roles and status, except on their own row', async () => {

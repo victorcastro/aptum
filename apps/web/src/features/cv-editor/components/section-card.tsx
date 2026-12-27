@@ -15,9 +15,9 @@ interface SectionCardProps {
   icon: Icon;
   isEmpty: boolean;
   emptyText: string;
-  id?: string;
-  diagnostic?: React.ReactNode;
+  id: string;
   onAdd?: () => void;
+  addLabel?: string;
   onEdit?: () => void;
   children: React.ReactNode;
 }
@@ -28,29 +28,30 @@ export function SectionCard({
   isEmpty,
   emptyText,
   id,
-  diagnostic,
   onAdd,
+  addLabel = `Add ${title.toLowerCase()}`,
   onEdit,
   children
 }: SectionCardProps) {
   const headingId = useId();
   return (
-    <Card id={id} aria-labelledby={headingId} role='region' className='scroll-mt-20'>
+    <Card
+      id={id}
+      tabIndex={-1}
+      aria-labelledby={headingId}
+      role='region'
+      className='focus-visible:ring-ring/50 scroll-mt-20 outline-none focus-visible:ring-3'
+    >
       <CardHeader className='flex flex-row items-center justify-between gap-4'>
         <CardTitle id={headingId} className='flex items-center gap-2 text-lg'>
           <SectionIcon className='text-muted-foreground size-5' />
           {title}
         </CardTitle>
         <div className='flex items-center gap-1'>
-          {diagnostic}
           {onAdd && !isEmpty && (
-            <Button
-              variant='ghost'
-              size='icon'
-              aria-label={`Add ${title.toLowerCase()} entry`}
-              onClick={onAdd}
-            >
+            <Button variant='outline' size='sm' onClick={onAdd}>
               <Icons.add />
+              {addLabel}
             </Button>
           )}
           {onEdit && !isEmpty && (
@@ -72,7 +73,7 @@ export function SectionCard({
             {(onAdd ?? onEdit) && (
               <Button variant='outline' size='sm' onClick={onAdd ?? onEdit}>
                 <Icons.add />
-                Add {title.toLowerCase()}
+                {addLabel}
               </Button>
             )}
           </div>

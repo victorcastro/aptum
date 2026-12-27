@@ -4,7 +4,8 @@ import { expect, it } from 'vitest';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
 import { adminFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { UpdateNotice } from '../components/update-notice';
 import { useCheckForUpdates } from './use-check-for-updates';
 

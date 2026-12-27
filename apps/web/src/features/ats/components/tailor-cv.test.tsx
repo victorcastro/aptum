@@ -1,9 +1,12 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { existsSync } from 'node:fs';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { stubDownloads } from '@/test/dom';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { reportFixture } from '../test/report-fixture';
 import { TailorCv, jobDescriptionLength } from './tailor-cv';
 
@@ -24,22 +27,11 @@ const typeOffer = (text: string) =>
   fireEvent.change(screen.getByLabelText('Job description'), { target: { value: text } });
 
 describe('TailorCv', () => {
-  let downloads: Array<{ href: string; download: string }>;
+  let downloads: ReturnType<typeof stubDownloads>['downloads'];
   let blobs: Blob[];
 
   beforeEach(() => {
-    downloads = [];
-    blobs = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
-      function (this: HTMLAnchorElement) {
-        downloads.push({ href: this.href, download: this.download });
-      }
-    );
-    URL.createObjectURL = vi.fn((blob: Blob) => {
-      blobs.push(blob);
-      return `blob:test/${blobs.length}`;
-    });
-    URL.revokeObjectURL = vi.fn();
+    ({ downloads, blobs } = stubDownloads());
   });
 
   it('downloads the PDF with a POST, as a blob, named from Content-Disposition', async () => {
@@ -205,5 +197,9 @@ describe('TailorCv', () => {
     expect(screen.getByRole('button', { name: /Download ATS PDF/ }).hasAttribute('disabled')).toBe(
       true
     );
+  });
+
+  it('keeps the Tailor CV page disabled', () => {
+    expect(existsSync('src/app/dashboard/tailor/page.tsx')).toBe(false);
   });
 });

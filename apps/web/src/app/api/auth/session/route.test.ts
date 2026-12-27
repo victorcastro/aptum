@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubServerEnv, TEST_API_URL } from '@/test/server-env';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
 
 const jar = vi.hoisted(() => ({
   get: vi.fn<(name: string) => { value: string } | undefined>(),

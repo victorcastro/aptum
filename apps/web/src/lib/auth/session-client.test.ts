@@ -5,7 +5,7 @@ import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { bindAccount, getBoundAccount, resetAccountBinding } from '@/lib/auth/account-binding';
 import { cvExportPath } from '@/lib/cvs/paths';
 import { bindCv, getBoundCv } from '@/lib/cvs/cv-binding';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
 import { cvId } from '@/test/fixtures';
 
 vi.unmock('@/lib/auth/session-client');

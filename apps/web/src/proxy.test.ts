@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetSetupStateCache } from '@/lib/server/setup-state';
 import { stubServerEnv, TEST_API_URL } from '@/test/server-env';
-import { json, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
 import proxy from './proxy';
 
 const status = (state: string) => () =>

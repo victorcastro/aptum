@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.0] - 2026-12-27
+
+- **CV review:** each CV shows a score from 0 to 100, what it is made of and what to improve, with a button that takes you there. Fixed rules calculate it, without AI. It replaces the list of missing sections.
+- **What the score means:** how complete and detailed the CV is. It does not judge the writing or the spelling, and it does not predict the answer of a company or a filter.
+- **Review with AI:** compares your CV with the job you want, in Spanish or English. It says how well they fit, what already helps you, what the job usually asks for and what to improve first. It never changes the score, and it can make mistakes.
+- **What you need for the review with AI:** your own AI API key, saved in **Settings**. The texts of your CV are sent to that provider, which charges for up to six requests. The fields with your name and contact details are not sent, and Aptum tries to hide them inside the texts, but it can miss some. The result is lost when you reload the page.
+- **CV page:** each job shows its edit button and has its dates next to its duration. The buttons to add say what they add, such as **Add experience**.
+- **Development:** the demo accounts of the sign-in page are grouped by type of user. The tests of the API and the web are reorganised, and each README says where a new one goes.
+
 ## [0.9.0] - 2026-12-26
 
 - **Improve with AI:** describe what you did in your own words and get a clearer text for your summary, a job, its responsibilities or a project, in Spanish or English. You compare it with your text, change what you want and decide whether to use it. Nothing is saved until you save the form.

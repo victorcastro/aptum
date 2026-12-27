@@ -1,4 +1,13 @@
-import type { CurrentUserRead, CVRead, SkillCategoryRead } from '@/lib/api/generated/models';
+import type {
+  CompanySummary,
+  CurrentUserRead,
+  CVRead,
+  CVSummary,
+  ExperienceRead,
+  ReviewFinding,
+  ReviewRead,
+  SkillCategoryRead
+} from '@/lib/api/generated/models';
 
 export function cvId(number: number): string {
   return `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
@@ -30,6 +39,73 @@ export const emptyCvFixture: CVRead = {
   headline: null,
   contact_email: null,
   based_in: null
+};
+
+export const cvSummary = (id: number, name: string, is_default = false): CVSummary => ({
+  id: cvId(id),
+  name,
+  is_default,
+  headline: null,
+  created_at: '2026-12-22T12:00:00Z'
+});
+
+export const companySummary = (id: number, name: string): CompanySummary => ({
+  id,
+  name,
+  industry: null,
+  city: null,
+  country_code: null,
+  website: null,
+  logo_url: null,
+  is_consultancy: false
+});
+
+export const experienceRead = (overrides: Partial<ExperienceRead> = {}): ExperienceRead => ({
+  id: 1,
+  position: 'Shop assistant',
+  employer: companySummary(1, 'Comercial Ejemplo'),
+  client: null,
+  employment_type: null,
+  work_mode: null,
+  location_city: null,
+  location_country_code: null,
+  start_date: '2020-01',
+  end_date: null,
+  is_current: true,
+  is_active: true,
+  description: null,
+  ...overrides
+});
+
+export const reviewFixture: ReviewRead = {
+  score: 72,
+  level: 'good',
+  categories: [
+    { code: 'evidence', score: 60, weight: 40, findings_count: 0 },
+    { code: 'presentation', score: 88, weight: 25, findings_count: 0 },
+    { code: 'background', score: 75, weight: 20, findings_count: 0 },
+    { code: 'clarity', score: 73, weight: 15, findings_count: 0 }
+  ],
+  findings: [],
+  target_role: null,
+  suggested_target_role: 'Backend Engineer',
+  rules_version: '1'
+};
+
+export const findingFixture: ReviewFinding = {
+  id: 'missing_summary',
+  source: 'rules',
+  code: 'missing_summary',
+  severity: 'warning',
+  category: 'presentation',
+  section: 'summary',
+  entry_id: null,
+  field: 'summary',
+  text_kind: 'summary',
+  title: 'The summary is missing',
+  detail: 'Write two or three sentences.',
+  quote: null,
+  affects_score: true
 };
 
 export const countriesFixture = [

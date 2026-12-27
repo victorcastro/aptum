@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 
 import { ActiveField, MonthField, RichTextField, TextField } from '@/components/forms/form-fields';
 import { Icons } from '@/components/icons';
+import type { FormFocus } from '@/components/section/form-focus';
 import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
@@ -31,10 +32,11 @@ const blankValues: ProjectFormInput = {
 
 interface ProjectFormSheetProps {
   project?: ProjectRead;
+  focus?: FormFocus;
   onOpenChange: (open: boolean) => void;
 }
 
-export function ProjectFormSheet({ project, onOpenChange }: ProjectFormSheetProps) {
+export function ProjectFormSheet({ project, focus, onOpenChange }: ProjectFormSheetProps) {
   const save = useSectionSave('Project', () => onOpenChange(false));
   const [hasNewText, setHasNewText] = useState(false);
   const defaultValues: ProjectFormInput = project
@@ -64,6 +66,7 @@ export function ProjectFormSheet({ project, onOpenChange }: ProjectFormSheetProp
   return (
     <FormSheet
       open
+      focus={focus}
       onOpenChange={onOpenChange}
       title={project ? 'Edit project' : 'Add project'}
       description='Something you built or contributed to. Dates are month and year only.'
@@ -87,6 +90,7 @@ export function ProjectFormSheet({ project, onOpenChange }: ProjectFormSheetProp
             <ImproveTextButton
               kind='project_description'
               label='Description'
+              highlighted={focus?.textKind === 'project_description'}
               getSource={() => {
                 const { name, description } = form.getValues();
                 return { current: [description ?? ''], role: name };

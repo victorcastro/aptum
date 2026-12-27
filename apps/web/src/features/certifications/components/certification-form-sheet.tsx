@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 
 import { ActiveField, MonthField, SwitchField, TextField } from '@/components/forms/form-fields';
 import { Icons } from '@/components/icons';
+import type { FormFocus } from '@/components/section/form-focus';
 import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
@@ -32,11 +33,13 @@ const blankValues: CertificationFormInput = {
 
 interface CertificationFormSheetProps {
   certification?: CertificationRead;
+  focus?: FormFocus;
   onOpenChange: (open: boolean) => void;
 }
 
 export function CertificationFormSheet({
   certification,
+  focus,
   onOpenChange
 }: CertificationFormSheetProps) {
   const save = useSectionSave('Certification', () => onOpenChange(false));
@@ -69,6 +72,7 @@ export function CertificationFormSheet({
   return (
     <FormSheet
       open
+      focus={focus}
       onOpenChange={onOpenChange}
       title={certification ? 'Edit certification' : 'Add certification'}
       description='A certificate or credential. Dates are month and year only.'

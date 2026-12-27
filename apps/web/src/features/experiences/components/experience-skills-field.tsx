@@ -23,7 +23,7 @@ export function ExperienceSkillsField({ value, onChange }: ExperienceSkillsField
   const full = value.length >= MAX_EXPERIENCE_SKILLS;
 
   return (
-    <Field>
+    <Field data-field='skill_ids'>
       <FieldLabel htmlFor={id}>Technologies</FieldLabel>
       <SkillCombobox
         id={id}

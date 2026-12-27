@@ -3,7 +3,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { cvPath } from '@/lib/cvs/paths';
 import { cvId, cvFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { OpenCurrentCv } from './open-current-cv';
 
 const navigation = vi.hoisted(() => ({ query: '', router: { replace: vi.fn() } }));

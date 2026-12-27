@@ -123,7 +123,12 @@ export function ResponsibilitiesEditor({
   };
 
   return (
-    <Field role='group' aria-labelledby={labelId} data-invalid={Boolean(listError)}>
+    <Field
+      role='group'
+      aria-labelledby={labelId}
+      data-field='functions'
+      data-invalid={Boolean(listError)}
+    >
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <FieldLabel id={labelId}>Responsibilities</FieldLabel>
         {action}

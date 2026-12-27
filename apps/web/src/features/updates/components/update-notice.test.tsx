@@ -4,7 +4,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import type { CurrentUserRead } from '@/lib/api/generated/models';
 import { adminFixture, moderatorFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { UpdateNotice } from './update-notice';
 
 const UPDATES = 'GET /api/updates';

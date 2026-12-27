@@ -41,7 +41,7 @@ export function DegreeField<TValues extends FieldValues>({
   const selected = groups.flatMap((group) => group.options).find((option) => option.id === value);
 
   return (
-    <Field data-invalid={fieldState.invalid}>
+    <Field data-field={name} data-invalid={fieldState.invalid}>
       <FieldLabel htmlFor={id}>
         {label}
         {required && (

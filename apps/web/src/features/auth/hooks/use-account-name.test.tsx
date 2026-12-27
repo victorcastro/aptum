@@ -3,7 +3,8 @@ import { beforeEach, expect, it } from 'vitest';
 
 import { bindCv } from '@/lib/cvs/cv-binding';
 import { cvId, cvFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { useAccountName } from './use-account-name';
 
 const NAMES: Record<string, string> = { '1': 'Old', '2': 'Open', '3': 'Default' };

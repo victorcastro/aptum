@@ -1,7 +1,7 @@
 """Copies a whole CV into another. The copy shares only catalog rows (companies,
 skills, degrees, languages) with the original, so editing one never changes the other.
 
-A new CV table must be added here: tests/test_cvs.py fails when one is missing.
+A new CV table must be added here: tests/modules/cvs/test_duplicate.py fails when one is missing.
 """
 
 from collections.abc import Iterable

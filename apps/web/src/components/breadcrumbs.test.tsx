@@ -3,7 +3,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { cvExportPath, cvPath } from '@/lib/cvs/paths';
 import { cvId, cvFixture, userFixture } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { Breadcrumbs } from './breadcrumbs';
 
 const page = vi.hoisted(() => ({ pathname: '' }));

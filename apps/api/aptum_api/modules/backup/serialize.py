@@ -1,5 +1,5 @@
 """A CV as the backup file stores it. A new CV column or table must be added here:
-tests/test_backup.py fails when one is missing."""
+tests/modules/backup/test_backup.py fails when one is missing."""
 
 from pydantic import BaseModel
 

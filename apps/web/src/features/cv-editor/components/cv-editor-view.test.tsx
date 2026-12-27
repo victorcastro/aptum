@@ -2,48 +2,35 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { CompanySummary, ExperienceRead, CVRead } from '@/lib/api/generated/models';
+import type { ExperienceRead, CVRead } from '@/lib/api/generated/models';
 import {
+  companySummary,
   countriesFixture,
+  experienceRead,
   languageLevelsFixture,
   languagesFixture,
-  cvFixture
+  cvFixture,
+  reviewFixture
 } from '@/test/fixtures';
-import { json, renderWithQuery, stubFetch } from '@/test/utils';
+import { json, stubFetch } from '@/test/http';
+import { renderWithQuery } from '@/test/render';
 import { CvEditorView } from './cv-editor-view';
 
-const company = (id: number, name: string): CompanySummary => ({
-  id,
-  name,
-  industry: null,
-  city: null,
-  country_code: null,
-  website: null,
-  logo_url: null,
-  is_consultancy: false
-});
-
-const experience = (
+const pastExperience = (
   id: number,
   position: string,
   start_date: string,
   overrides: Partial<ExperienceRead> = {}
-): ExperienceRead => ({
-  id,
-  position,
-  employer: company(id, `Company ${id}`),
-  client: null,
-  employment_type: null,
-  work_mode: null,
-  location_city: null,
-  location_country_code: null,
-  start_date,
-  end_date: '2020-12',
-  is_current: false,
-  is_active: true,
-  description: null,
-  ...overrides
-});
+) =>
+  experienceRead({
+    id,
+    position,
+    employer: companySummary(id, `Company ${id}`),
+    start_date,
+    end_date: '2020-12',
+    is_current: false,
+    ...overrides
+  });
 
 const fullCv: CVRead = {
   ...cvFixture,
@@ -53,9 +40,9 @@ const fullCv: CVRead = {
   ],
   summary: 'Builds reliable APIs.',
   experiences: [
-    experience(1, 'Junior Developer', '2016-01'),
-    experience(2, 'Staff Engineer', '2021-03', { is_current: true, end_date: null }),
-    experience(3, 'Hidden Role', '2019-01', { is_active: false })
+    pastExperience(1, 'Junior Developer', '2016-01'),
+    pastExperience(2, 'Staff Engineer', '2021-03', { is_current: true, end_date: null }),
+    pastExperience(3, 'Hidden Role', '2019-01', { is_active: false })
   ],
   educations: [
     {
@@ -90,6 +77,7 @@ const fullCv: CVRead = {
 function setup(cv: CVRead, groups = [{ category: 'Backend', skills: [] }], searchParams = '') {
   stubFetch({
     'GET /api/proxy/cvs/current': () => json(cv),
+    'GET /api/proxy/cvs/current/review': () => json(reviewFixture),
     'GET /api/proxy/cvs/current/skills/grouped': () =>
       json({
         total: 1,
@@ -151,20 +139,20 @@ describe('CV editor view', () => {
     expect(experience.getByRole('heading', { name: 'Hidden Role' })).toBeTruthy();
     expect(experience.getByRole('button', { name: 'Collapse Hidden Role' })).toBeTruthy();
     expect(screen.queryByText('Hidden Cert')).toBeNull();
-    expect(within(section('Certifications')).getByRole('button', { name: /Add certifications/ }));
+    expect(within(section('Certifications')).getByRole('button', { name: /Add certification/ }));
   });
 
   it('lists the technologies of an experience under its responsibilities', async () => {
     setup({
       ...fullCv,
       experiences: [
-        experience(1, 'Staff Engineer', '2021-03', {
+        pastExperience(1, 'Staff Engineer', '2021-03', {
           skills: [
             { id: 1, name: 'Python', slug: 'python' },
             { id: 2, name: 'FastAPI', slug: 'fastapi' }
           ]
         }),
-        experience(2, 'Junior Developer', '2016-01')
+        pastExperience(2, 'Junior Developer', '2016-01')
       ]
     });
 
@@ -215,7 +203,7 @@ describe('CV editor view', () => {
     expect(screen.queryByLabelText('Headline')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
-    await user.click(screen.getByRole('button', { name: 'Add languages entry' }));
+    await user.click(screen.getByRole('button', { name: 'Add language' }));
     expect(await screen.findByRole('heading', { name: 'Add language' })).toBeTruthy();
   });
 
@@ -231,24 +219,11 @@ describe('CV editor view', () => {
     ).toBeTruthy();
   });
 
-  it('lists what the CV lacks and opens the form that fixes it', async () => {
-    const user = userEvent.setup();
-    setup(cvFixture, []);
-
-    const card = within(await screen.findByRole('region', { name: 'Complete your CV' }));
-    expect(card.getByText('2 of 9 done')).toBeTruthy();
-    await user.click(card.getByRole('button', { name: 'At least 5 skills' }));
-    const skills = within(await screen.findByRole('dialog', { name: 'Skills' }));
-    await user.click(skills.getByRole('button', { name: 'Close' }));
-    await user.click(card.getByRole('button', { name: 'Professional summary' }));
-    expect(await screen.findByText('About', { selector: 'label' })).toBeTruthy();
-  });
-
   it('splits the experience form into tabs and opens the one with an error on save', async () => {
     const user = userEvent.setup();
     setup(fullCv);
 
-    await user.click(await screen.findByRole('button', { name: 'Add experience entry' }));
+    await user.click(await screen.findByRole('button', { name: 'Add experience' }));
     expect((await screen.findByRole('tab', { name: 'Experience' })).ariaSelected).toBe('true');
     const position = screen.getByRole('textbox', { name: /Position/ });
     await waitFor(() => expect(document.activeElement).toBe(position));
@@ -269,15 +244,6 @@ describe('CV editor view', () => {
     expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('opens the header form on the tab of the pending check', async () => {
-    const user = userEvent.setup();
-    setup(cvFixture, []);
-
-    await user.click(await screen.findByRole('button', { name: 'LinkedIn URL' }));
-    expect((await screen.findByRole('tab', { name: 'Links' })).ariaSelected).toBe('true');
-    expect(screen.getByRole('textbox', { name: 'LinkedIn' })).toBeTruthy();
-  });
-
   it('edits and deletes a language from the CV', async () => {
     const user = userEvent.setup();
     setup(fullCv);
@@ -293,29 +259,33 @@ describe('CV editor view', () => {
     setup(fullCv);
 
     await screen.findByRole('heading', { name: 'Jane Example' });
-    await user.click(screen.getByRole('button', { name: 'Add experience entry' }));
+    await user.click(screen.getByRole('button', { name: 'Add experience' }));
     expect(await screen.findByRole('heading', { name: 'Add experience' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     await user.click(
       screen.getByRole('button', { name: 'Open actions for Staff Engineer at Company 2' })
     );
-    await user.click(await screen.findByRole('menuitem', { name: /Edit/ }));
+    expect(await screen.findByRole('menuitem', { name: /Delete/ })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /Edit/ })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Staff Engineer at Company 2' }));
     expect(await screen.findByRole('heading', { name: 'Edit experience' })).toBeTruthy();
   });
 
   it.each([
     [
       'Education',
-      'Add education entry',
+      'Add education',
       'Add education',
       'Open actions for BSc at University of Toronto',
       'Edit education'
     ],
-    ['Projects', 'Add projects entry', 'Add project', 'Open actions for Aptum', 'Edit project'],
+    ['Projects', 'Add project', 'Add project', 'Open actions for Aptum', 'Edit project'],
     [
       'Certifications',
-      'Add certifications entry',
+      'Add certification',
       'Add certification',
       'Open actions for AWS SAA',
       'Edit certification'

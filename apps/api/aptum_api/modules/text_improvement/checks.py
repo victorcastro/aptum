@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
 
+from aptum_api.common.enums import TextKind
 from aptum_api.common.figures import KnownFigures, unsupported_figures
 from aptum_api.common.richtext import to_plain
 from aptum_api.common.utils import clean_line, clean_text
@@ -10,7 +11,6 @@ from aptum_api.modules.text_improvement.schemas import (
     MAX_ITEM_LENGTH,
     MAX_ITEMS,
     MAX_TEXT_LENGTH,
-    TextKind,
 )
 
 RECOMMENDED_TEXT_LENGTH = 1200

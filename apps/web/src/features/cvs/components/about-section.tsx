@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import type * as z from 'zod';
 
 import { RichTextField, TextField } from '@/components/forms/form-fields';
+import type { FormFocus } from '@/components/section/form-focus';
 import { FormSection } from '@/components/section/form-sections';
 import { FormSheet } from '@/components/section/form-sheet';
 import { FieldGroup } from '@/components/ui/field';
@@ -22,10 +23,8 @@ type AboutValues = z.output<typeof aboutFormSchema>;
 type IdentityInput = z.input<typeof identityFormSchema>;
 type IdentityValues = z.output<typeof identityFormSchema>;
 
-export type IdentitySection = 'identity' | 'contact' | 'links' | 'availability';
-
 const IDENTITY_SECTIONS: ReadonlyArray<{
-  id: IdentitySection;
+  id: string;
   title: string;
   fields: ReadonlyArray<keyof IdentityInput>;
 }> = [
@@ -52,9 +51,11 @@ const IDENTITY_SECTIONS: ReadonlyArray<{
 
 export function AboutSheet({
   cv,
+  focus,
   onOpenChange
 }: {
   cv: CVRead;
+  focus?: FormFocus;
   onOpenChange: (open: boolean) => void;
 }) {
   const save = useSaveCurrentCv('About', () => onOpenChange(false));
@@ -67,6 +68,7 @@ export function AboutSheet({
   return (
     <FormSheet
       open
+      focus={focus}
       onOpenChange={onOpenChange}
       title='Edit about'
       description='A short summary that sits below your name on your CV.'
@@ -88,6 +90,7 @@ export function AboutSheet({
             <ImproveTextButton
               kind='summary'
               label='About'
+              highlighted={focus?.textKind === 'summary'}
               getSource={() => ({ current: [form.getValues('summary') ?? ''] })}
               onUse={([text]) => {
                 form.setValue('summary', text, { shouldDirty: true });
@@ -112,11 +115,11 @@ export function AboutSheet({
 
 export function IdentitySheet({
   cv,
-  section,
+  focus,
   onOpenChange
 }: {
   cv: CVRead;
-  section?: IdentitySection;
+  focus?: FormFocus;
   onOpenChange: (open: boolean) => void;
 }) {
   const save = useSaveCurrentCv('Header', () => onOpenChange(false));
@@ -137,6 +140,7 @@ export function IdentitySheet({
   const sections = IDENTITY_SECTIONS.map(({ id, title, fields }) => ({
     id,
     title,
+    fields,
     invalid: fields.some((field) => errors[field])
   }));
 
@@ -144,7 +148,7 @@ export function IdentitySheet({
     <FormSheet
       open
       sections={sections}
-      defaultSection={section}
+      focus={focus}
       onOpenChange={onOpenChange}
       title='Edit header'
       description='Your name, headline, contact details, links and availability open your CV.'

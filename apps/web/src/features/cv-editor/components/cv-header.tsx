@@ -52,7 +52,7 @@ function ExternalLink({
   );
 }
 
-export function CvHeader({ cv, onEdit }: { cv: CVRead; onEdit?: () => void }) {
+export function CvHeader({ cv, onEdit }: { cv: CVRead; onEdit: () => void }) {
   const links = headerLinks(cv.links);
   const countryName = useCountryName();
   const name = fullName(cv);
@@ -82,12 +82,10 @@ export function CvHeader({ cv, onEdit }: { cv: CVRead; onEdit?: () => void }) {
               </p>
             </div>
           </div>
-          {onEdit && (
-            <Button variant='outline' size='sm' onClick={onEdit}>
-              <Icons.edit />
-              Edit header
-            </Button>
-          )}
+          <Button variant='outline' size='sm' onClick={onEdit}>
+            <Icons.edit />
+            Edit header
+          </Button>
         </div>
 
         <ul className='text-muted-foreground flex flex-wrap gap-x-5 gap-y-1 text-sm'>
