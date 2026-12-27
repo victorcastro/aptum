@@ -16,6 +16,7 @@ import {
   SheetTitle
 } from '@/components/ui/sheet';
 import { Tabs } from '@/components/ui/tabs';
+import { fieldControl, type FormFocus } from './form-focus';
 import { FormSectionTabs, type FormSectionTab } from './form-sections';
 import { SIDE_PANEL_CLASS } from './side-panel';
 
@@ -30,7 +31,7 @@ interface FormSheetProps {
   hasNewText?: boolean;
   footerStart?: React.ReactNode;
   sections?: readonly FormSectionTab[];
-  defaultSection?: string;
+  focus?: FormFocus;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void | Promise<void>;
   children: React.ReactNode;
 }
@@ -50,7 +51,7 @@ export function FormSheet({
   hasNewText = false,
   footerStart,
   sections = NO_SECTIONS,
-  defaultSection,
+  focus,
   onSubmit,
   children
 }: FormSheetProps) {
@@ -60,7 +61,9 @@ export function FormSheet({
   const [isLeaving, setIsLeaving] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const hasTabs = sections.length > 0;
-  const [section, setSection] = useState(defaultSection ?? sections[0]?.id);
+  const [section, setSection] = useState(
+    () => (sections.find((item) => focus && item.fields.includes(focus.field)) ?? sections[0])?.id
+  );
 
   const [submits, setSubmits] = useState(0);
   const [checkedSubmits, setCheckedSubmits] = useState(0);
@@ -77,6 +80,13 @@ export function FormSheet({
       ?.querySelector<HTMLElement>('[data-form-section]:not([hidden]) [aria-invalid=true]')
       ?.focus();
   }, [submits]);
+
+  const initialFocus = (openType: string) => {
+    const control = focus && bodyRef.current && fieldControl(bodyRef.current, focus);
+    control?.scrollIntoView({ block: 'center' });
+    if (openType === 'touch') return true;
+    return control || (hasTabs && findInSection(TEXT_INPUT)) || true;
+  };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     try {
@@ -126,12 +136,7 @@ export function FormSheet({
 
   return (
     <Sheet open={open} onOpenChange={changeOpen}>
-      <SheetContent
-        initialFocus={(openType) =>
-          (hasTabs && openType !== 'touch' && findInSection(TEXT_INPUT)) || true
-        }
-        className={SIDE_PANEL_CLASS}
-      >
+      <SheetContent initialFocus={initialFocus} className={SIDE_PANEL_CLASS}>
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>{description}</SheetDescription>

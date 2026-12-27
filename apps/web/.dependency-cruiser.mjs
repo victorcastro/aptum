@@ -9,6 +9,7 @@ const FEATURE_LAYERS = [
     'certifications',
     'companies',
     'cv-import',
+    'cv-review',
     'educations',
     'languages',
     'projects',

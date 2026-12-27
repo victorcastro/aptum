@@ -5,6 +5,7 @@ import { TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 export interface FormSectionTab {
   id: string;
   title: string;
+  fields: readonly string[];
   invalid?: boolean;
 }
 

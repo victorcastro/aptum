@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { features } from '@/config/features';
 import { CvEditorView } from '@/features/cv-editor/components/cv-editor-view';
 import type { CVImportRead, CVRead } from '@/lib/api/generated/models';
-import { countriesFixture, cvFixture, cvId, emptyCvFixture } from '@/test/fixtures';
+import { countriesFixture, cvFixture, cvId, emptyCvFixture, reviewFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { MAX_CV_BYTES } from '../lib/cv-file';
 
@@ -109,6 +109,7 @@ function setup({
     'GET /api/proxy/cvs/current': () => json(readCv?.() ?? current),
     'GET /api/proxy/users/me/ai-settings': () =>
       json({ provider, model: provider && 'model-1', api_key_hint: provider && 'abcd' }),
+    'GET /api/proxy/cvs/current/review': () => json(reviewFixture),
     'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
     'GET /api/proxy/commons/countries': () => json(countriesFixture),
     [`POST ${IMPORTS}`]: start,

@@ -11,6 +11,7 @@ import {
   TextField
 } from '@/components/forms/form-fields';
 import { Icons } from '@/components/icons';
+import type { FormFocus } from '@/components/section/form-focus';
 import { FormSection } from '@/components/section/form-sections';
 import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
@@ -66,10 +67,11 @@ const SECTIONS: ReadonlyArray<{
 
 interface ExperienceFormSheetProps {
   experience?: ExperienceRead;
+  focus?: FormFocus;
   onOpenChange: (open: boolean) => void;
 }
 
-export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceFormSheetProps) {
+export function ExperienceFormSheet({ experience, focus, onOpenChange }: ExperienceFormSheetProps) {
   const clientId = useId();
   const hasClientId = useId();
   const {
@@ -97,6 +99,7 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
   const sections = SECTIONS.map(({ id, title, fields }) => ({
     id,
     title,
+    fields,
     invalid: fields.some((field) => errors[field])
   }));
 
@@ -104,6 +107,7 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
     <FormSheet
       open
       sections={sections}
+      focus={focus}
       onOpenChange={onOpenChange}
       title={experience ? 'Edit experience' : 'Add experience'}
       description='A position you held. Dates are month and year only.'
@@ -230,6 +234,7 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
               <ImproveTextButton
                 kind='experience_description'
                 label='Description'
+                highlighted={focus?.textKind === 'experience_description'}
                 getSource={() => ({
                   ...writingContext(),
                   current: [form.getValues('description') ?? '']
@@ -255,6 +260,7 @@ export function ExperienceFormSheet({ experience, onOpenChange }: ExperienceForm
                   <ImproveTextButton
                     kind='responsibilities'
                     label='Responsibilities'
+                    highlighted={focus?.textKind === 'responsibilities'}
                     getSource={() => ({
                       ...writingContext(),
                       current: form.getValues('functions') ?? []

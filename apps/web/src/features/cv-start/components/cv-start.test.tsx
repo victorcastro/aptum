@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CvEditorView } from '@/features/cv-editor/components/cv-editor-view';
 import type { CVRead } from '@/lib/api/generated/models';
-import { countriesFixture, emptyCvFixture } from '@/test/fixtures';
+import { countriesFixture, emptyCvFixture, reviewFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 
 const flags = vi.hoisted(() => ({ cvImport: true }));
@@ -47,6 +47,7 @@ function setup({ searchParams = '', failSave = false } = {}) {
       cv = { ...cv, educations: [education] };
       return json(education, 201);
     },
+    'GET /api/proxy/cvs/current/review': () => json(reviewFixture),
     'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
     'GET /api/proxy/cvs/current/skill-categories': () => json([]),
     'GET /api/proxy/commons/countries': () => json(countriesFixture),
@@ -62,7 +63,7 @@ function setup({ searchParams = '', failSave = false } = {}) {
 
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const step = (name: string) => screen.findByRole('heading', { name });
-const fullView = () => screen.findByRole('region', { name: 'Complete your CV' });
+const fullView = () => screen.findByRole('region', { name: 'CV review' });
 
 describe('empty CV', () => {
   beforeEach(() => {

@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { CVRead } from '@/lib/api/generated/models';
-import { countriesFixture, cvFixture } from '@/test/fixtures';
+import { countriesFixture, cvFixture, reviewFixture } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { CvEditorView } from './cv-editor-view';
 
 function setup(cv: CVRead = cvFixture) {
   const fetchMock = stubFetch({
     'GET /api/proxy/cvs/current': () => json(cv),
+    'GET /api/proxy/cvs/current/review': () => json(reviewFixture),
     'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
     'GET /api/proxy/commons/countries': () => json(countriesFixture),
     'PATCH /api/proxy/cvs/current': (init) => json({ ...cv, ...JSON.parse(String(init?.body)) })

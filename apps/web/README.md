@@ -83,9 +83,15 @@ Features about the CV:
 | `cv-start` | The first steps of an empty CV. |
 | `cv-import` | Fills an empty CV from a PDF or Word file, with the user’s AI provider. |
 | `cv-export` | The export page. |
+| `cv-review` | The **CV review** panel: the score, the points to improve and the review with AI. |
 | `ai-writing` | The **Improve with AI** button and its dialog, for the summary, the experiences and the projects. |
 
 `ai-writing` knows nothing about the CV: each form passes its current text and receives the new one. The dialog never saves. The form does, with its own button, and `FormSheet` asks before it closes with a new text that is not saved (`hasNewText`).
+
+`cv-review` shows what the API answers and has no rules of its own. It does not know the forms: `cv-editor` gives it one action for each finding. `findingTarget`, in `cv-editor/lib/entry-form.ts`, chooses the form, the entry and the field, or the section when the finding is about all of it. The form receives them in `focus`, and `FormSheet` looks for the field by its `data-field`.
+
+- The score is refreshed with the CV. A new hook that saves a part of the CV calls `useInvalidateCurrentCv` or `useStoreCurrentCv`, which already do it.
+- The review with AI is not saved in the server. It stays in the query cache, one for each CV, until the page is reloaded. If the content of the CV changes, the panel says so and keeps it.
 
 ## Module boundaries
 

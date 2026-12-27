@@ -101,17 +101,7 @@ function ExperienceActions({ experience }: { experience: ExperienceRead }) {
   );
 }
 
-function ExperienceEntry({
-  experience,
-  now,
-  rowBadge,
-  editable
-}: {
-  experience: ExperienceRead;
-  now: Date;
-  rowBadge?: (id: number) => React.ReactNode;
-  editable: boolean;
-}) {
+function ExperienceEntry({ experience, now }: { experience: ExperienceRead; now: Date }) {
   const countryName = useCountryName();
   const [expanded, setExpanded] = useState(false);
   const hidden = experience.is_active === false;
@@ -148,7 +138,7 @@ function ExperienceEntry({
             {duration && ` · ${duration}`}
           </span>
           {expandToggle}
-          {editable && <ExperienceActions experience={experience} />}
+          <ExperienceActions experience={experience} />
         </div>
       </li>
     );
@@ -162,7 +152,6 @@ function ExperienceEntry({
           <div className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
             <h3 className='text-base font-semibold'>{experience.position}</h3>
             {hidden && <Badge variant='outline'>Hidden</Badge>}
-            {rowBadge?.(experience.id)}
             {duration && <span className='text-muted-foreground text-sm'>· {duration}</span>}
           </div>
           <div className='flex items-center gap-1'>
@@ -170,7 +159,7 @@ function ExperienceEntry({
               {formatMonthRange(experience.start_date, end)}
             </p>
             {expandToggle}
-            {editable && <ExperienceActions experience={experience} />}
+            <ExperienceActions experience={experience} />
           </div>
         </div>
         <p className='text-sm'>
@@ -213,26 +202,12 @@ function ExperienceEntry({
   );
 }
 
-export function ExperienceEntries({
-  experiences,
-  rowBadge,
-  editable = false
-}: {
-  experiences: ExperienceRead[];
-  rowBadge?: (id: number) => React.ReactNode;
-  editable?: boolean;
-}) {
+export function ExperienceEntries({ experiences }: { experiences: ExperienceRead[] }) {
   const [now] = useState(() => new Date());
   return (
     <EntryList>
       {experiences.map((experience) => (
-        <ExperienceEntry
-          key={experience.id}
-          experience={experience}
-          now={now}
-          rowBadge={rowBadge}
-          editable={editable}
-        />
+        <ExperienceEntry key={experience.id} experience={experience} now={now} />
       ))}
     </EntryList>
   );
@@ -245,15 +220,7 @@ function educationDates(education: EducationRead): string | null {
   return null;
 }
 
-export function EducationEntries({
-  educations,
-  rowBadge,
-  editable = false
-}: {
-  educations: EducationRead[];
-  rowBadge?: (id: number) => React.ReactNode;
-  editable?: boolean;
-}) {
+export function EducationEntries({ educations }: { educations: EducationRead[] }) {
   const countryName = useCountryName();
   return (
     <EntryList>
@@ -261,19 +228,16 @@ export function EducationEntries({
         <li key={education.id} className='flex min-w-0 flex-col gap-1'>
           <div className='flex items-center gap-2'>
             <h3 className='text-base font-semibold'>{education.institution}</h3>
-            {rowBadge?.(education.id)}
-            {editable && (
-              <div className='ml-auto'>
-                <RowActions
-                  noun='education'
-                  label={`${education.degree.name} at ${education.institution}`}
-                  onDelete={() => deleteEducation(education.id)}
-                  renderEdit={(onOpenChange) => (
-                    <EducationFormSheet education={education} onOpenChange={onOpenChange} />
-                  )}
-                />
-              </div>
-            )}
+            <div className='ml-auto'>
+              <RowActions
+                noun='education'
+                label={`${education.degree.name} at ${education.institution}`}
+                onDelete={() => deleteEducation(education.id)}
+                renderEdit={(onOpenChange) => (
+                  <EducationFormSheet education={education} onOpenChange={onOpenChange} />
+                )}
+              />
+            </div>
           </div>
           <p className='text-sm'>
             {[education.degree.name, education.field_of_study].filter(Boolean).join(', ')}
@@ -290,13 +254,7 @@ export function EducationEntries({
   );
 }
 
-export function SkillEntries({
-  groups,
-  rowBadge
-}: {
-  groups: CVSkillGroup[];
-  rowBadge?: (id: number) => React.ReactNode;
-}) {
+export function SkillEntries({ groups }: { groups: CVSkillGroup[] }) {
   return (
     <div className='flex flex-col gap-5'>
       {groups.map((group) => (
@@ -308,9 +266,6 @@ export function SkillEntries({
             {group.skills.map((skill, index) => (
               <li key={skill.id} className='flex items-center'>
                 <span className='font-medium'>{skill.name}</span>
-                {rowBadge && (
-                  <span className='ml-1 inline-flex empty:hidden'>{rowBadge(skill.id)}</span>
-                )}
                 {index < group.skills.length - 1 && <span aria-hidden>,</span>}
               </li>
             ))}
@@ -321,15 +276,7 @@ export function SkillEntries({
   );
 }
 
-export function LanguageEntries({
-  languages,
-  rowBadge,
-  editable = false
-}: {
-  languages: LanguageRead[];
-  rowBadge?: (id: number) => React.ReactNode;
-  editable?: boolean;
-}) {
+export function LanguageEntries({ languages }: { languages: LanguageRead[] }) {
   const levelLabel = useLanguageLevelLabel();
   return (
     <ul className='flex flex-col gap-2'>
@@ -344,55 +291,41 @@ export function LanguageEntries({
             <span className='text-muted-foreground text-sm'>
               {levelLabel(language.proficiency)}
             </span>
-            {rowBadge?.(language.id)}
           </div>
-          {editable && (
-            <RowActions
-              noun='language'
-              label={language.language_name || 'Unnamed language'}
-              onDelete={() => deleteLanguage(language.id)}
-              renderEdit={(onOpenChange) => (
-                <LanguageFormSheet language={language} onOpenChange={onOpenChange} />
-              )}
-            />
-          )}
+          <RowActions
+            noun='language'
+            label={language.language_name || 'Unnamed language'}
+            onDelete={() => deleteLanguage(language.id)}
+            renderEdit={(onOpenChange) => (
+              <LanguageFormSheet language={language} onOpenChange={onOpenChange} />
+            )}
+          />
         </li>
       ))}
     </ul>
   );
 }
 
-export function CertificationEntries({
-  certifications,
-  rowBadge,
-  editable = false
-}: {
-  certifications: CertificationRead[];
-  rowBadge?: (id: number) => React.ReactNode;
-  editable?: boolean;
-}) {
+export function CertificationEntries({ certifications }: { certifications: CertificationRead[] }) {
   return (
     <EntryList>
       {certifications.map((certification) => (
         <li key={certification.id} className='flex min-w-0 flex-col gap-1'>
           <div className='flex items-center gap-2'>
             <h3 className='text-base font-semibold'>{certification.name}</h3>
-            {rowBadge?.(certification.id)}
-            {editable && (
-              <div className='ml-auto'>
-                <RowActions
-                  noun='certification'
-                  label={certification.name}
-                  onDelete={() => deleteCertification(certification.id)}
-                  renderEdit={(onOpenChange) => (
-                    <CertificationFormSheet
-                      certification={certification}
-                      onOpenChange={onOpenChange}
-                    />
-                  )}
-                />
-              </div>
-            )}
+            <div className='ml-auto'>
+              <RowActions
+                noun='certification'
+                label={certification.name}
+                onDelete={() => deleteCertification(certification.id)}
+                renderEdit={(onOpenChange) => (
+                  <CertificationFormSheet
+                    certification={certification}
+                    onOpenChange={onOpenChange}
+                  />
+                )}
+              />
+            </div>
           </div>
           <p className='text-sm'>{certification.issuing_organization}</p>
           <Meta
@@ -414,34 +347,23 @@ export function CertificationEntries({
   );
 }
 
-export function ProjectEntries({
-  projects,
-  rowBadge,
-  editable = false
-}: {
-  projects: ProjectRead[];
-  rowBadge?: (id: number) => React.ReactNode;
-  editable?: boolean;
-}) {
+export function ProjectEntries({ projects }: { projects: ProjectRead[] }) {
   return (
     <EntryList>
       {projects.map((project) => (
         <li key={project.id} className='flex flex-col gap-1'>
           <div className='flex items-center gap-2'>
             <h3 className='text-base font-semibold'>{project.name}</h3>
-            {rowBadge?.(project.id)}
-            {editable && (
-              <div className='ml-auto'>
-                <RowActions
-                  noun='project'
-                  label={project.name}
-                  onDelete={() => deleteProject(project.id)}
-                  renderEdit={(onOpenChange) => (
-                    <ProjectFormSheet project={project} onOpenChange={onOpenChange} />
-                  )}
-                />
-              </div>
-            )}
+            <div className='ml-auto'>
+              <RowActions
+                noun='project'
+                label={project.name}
+                onDelete={() => deleteProject(project.id)}
+                renderEdit={(onOpenChange) => (
+                  <ProjectFormSheet project={project} onOpenChange={onOpenChange} />
+                )}
+              />
+            </div>
           </div>
           <Meta
             parts={[

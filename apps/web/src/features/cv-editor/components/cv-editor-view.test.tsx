@@ -7,7 +7,8 @@ import {
   countriesFixture,
   languageLevelsFixture,
   languagesFixture,
-  cvFixture
+  cvFixture,
+  reviewFixture
 } from '@/test/fixtures';
 import { json, renderWithQuery, stubFetch } from '@/test/utils';
 import { CvEditorView } from './cv-editor-view';
@@ -90,6 +91,7 @@ const fullCv: CVRead = {
 function setup(cv: CVRead, groups = [{ category: 'Backend', skills: [] }], searchParams = '') {
   stubFetch({
     'GET /api/proxy/cvs/current': () => json(cv),
+    'GET /api/proxy/cvs/current/review': () => json(reviewFixture),
     'GET /api/proxy/cvs/current/skills/grouped': () =>
       json({
         total: 1,
@@ -231,19 +233,6 @@ describe('CV editor view', () => {
     ).toBeTruthy();
   });
 
-  it('lists what the CV lacks and opens the form that fixes it', async () => {
-    const user = userEvent.setup();
-    setup(cvFixture, []);
-
-    const card = within(await screen.findByRole('region', { name: 'Complete your CV' }));
-    expect(card.getByText('2 of 9 done')).toBeTruthy();
-    await user.click(card.getByRole('button', { name: 'At least 5 skills' }));
-    const skills = within(await screen.findByRole('dialog', { name: 'Skills' }));
-    await user.click(skills.getByRole('button', { name: 'Close' }));
-    await user.click(card.getByRole('button', { name: 'Professional summary' }));
-    expect(await screen.findByText('About', { selector: 'label' })).toBeTruthy();
-  });
-
   it('splits the experience form into tabs and opens the one with an error on save', async () => {
     const user = userEvent.setup();
     setup(fullCv);
@@ -267,15 +256,6 @@ describe('CV editor view', () => {
       'Tech Lead'
     );
     expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
-  });
-
-  it('opens the header form on the tab of the pending check', async () => {
-    const user = userEvent.setup();
-    setup(cvFixture, []);
-
-    await user.click(await screen.findByRole('button', { name: 'LinkedIn URL' }));
-    expect((await screen.findByRole('tab', { name: 'Links' })).ariaSelected).toBe('true');
-    expect(screen.getByRole('textbox', { name: 'LinkedIn' })).toBeTruthy();
   });
 
   it('edits and deletes a language from the CV', async () => {

@@ -3,18 +3,11 @@
 import { useId } from 'react';
 
 import { RichText } from '@/components/rich-text';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldLegend,
-  FieldSet
-} from '@/components/ui/field';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import type { TextKind, TextLanguage } from '@/lib/api/generated/models';
 import { joinedText, MAX_CURRENT_TEXT_LENGTH } from '../lib/text-improvement';
+import { TextLanguageField } from './text-language-field';
 
 const PROMPTS: Record<TextKind, { label: string; placeholder: string }> = {
   summary: {
@@ -34,11 +27,6 @@ const PROMPTS: Record<TextKind, { label: string; placeholder: string }> = {
     placeholder: 'A website for a local bakery. I built the page for orders.'
   }
 };
-
-const LANGUAGES: ReadonlyArray<{ value: TextLanguage; label: string }> = [
-  { value: 'es', label: 'Spanish' },
-  { value: 'en', label: 'English' }
-];
 
 interface DescribeStepProps {
   kind: TextKind;
@@ -107,27 +95,12 @@ export function DescribeStep({
         />
         <FieldError errors={[error ? { message: error } : undefined]} />
       </Field>
-      <FieldSet className='gap-2'>
-        <FieldLegend id={`${id}-language`} variant='label'>
-          Language of the new text
-        </FieldLegend>
-        <RadioGroup
-          className='flex gap-6'
-          aria-labelledby={`${id}-language`}
-          value={language}
-          disabled={disabled}
-          onValueChange={onLanguage}
-        >
-          {LANGUAGES.map((option) => (
-            <Field key={option.value} orientation='horizontal' className='w-auto'>
-              <RadioGroupItem id={`${id}-${option.value}`} value={option.value} />
-              <FieldLabel htmlFor={`${id}-${option.value}`} className='font-normal'>
-                {option.label}
-              </FieldLabel>
-            </Field>
-          ))}
-        </RadioGroup>
-      </FieldSet>
+      <TextLanguageField
+        label='Language of the new text'
+        value={language}
+        disabled={disabled}
+        onChange={onLanguage}
+      />
     </>
   );
 }

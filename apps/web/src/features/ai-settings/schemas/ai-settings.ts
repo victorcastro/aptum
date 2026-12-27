@@ -7,6 +7,9 @@ export const AI_PROVIDERS = [
   { value: 'deepseek', label: 'DeepSeek' }
 ] as const;
 
+export const providerName = (provider: string | null | undefined): string =>
+  AI_PROVIDERS.find((option) => option.value === provider)?.label ?? provider ?? '';
+
 export const aiSettingsSchema = z.object({
   provider: z.enum(['openai', 'anthropic', 'google', 'deepseek'], { error: 'Choose a provider' }),
   api_key: z.union([

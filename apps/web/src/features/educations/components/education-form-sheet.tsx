@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { ActiveField, CountryField, NumberField, TextField } from '@/components/forms/form-fields';
 import { Icons } from '@/components/icons';
+import type { FormFocus } from '@/components/section/form-focus';
 import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
@@ -14,10 +15,11 @@ import { DegreeField } from './degree-field';
 
 interface EducationFormSheetProps {
   education?: EducationRead;
+  focus?: FormFocus;
   onOpenChange: (open: boolean) => void;
 }
 
-export function EducationFormSheet({ education, onOpenChange }: EducationFormSheetProps) {
+export function EducationFormSheet({ education, focus, onOpenChange }: EducationFormSheetProps) {
   const { form, onSubmit } = useEducationForm({
     education,
     onDone: () => onOpenChange(false)
@@ -26,6 +28,7 @@ export function EducationFormSheet({ education, onOpenChange }: EducationFormShe
   return (
     <FormSheet
       open
+      focus={focus}
       onOpenChange={onOpenChange}
       title={education ? 'Edit education' : 'Add education'}
       description='A degree or course of study.'

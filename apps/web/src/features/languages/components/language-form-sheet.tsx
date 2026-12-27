@@ -6,6 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 
 import { ActiveField, SelectField } from '@/components/forms/form-fields';
 import { Icons } from '@/components/icons';
+import type { FormFocus } from '@/components/section/form-focus';
 import { FormSheet } from '@/components/section/form-sheet';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
@@ -21,10 +22,11 @@ import {
 
 interface LanguageFormSheetProps {
   language?: LanguageRead;
+  focus?: FormFocus;
   onOpenChange: (open: boolean) => void;
 }
 
-export function LanguageFormSheet({ language, onOpenChange }: LanguageFormSheetProps) {
+export function LanguageFormSheet({ language, focus, onOpenChange }: LanguageFormSheetProps) {
   const save = useSectionSave('Language', () => onOpenChange(false));
   const languages = useLanguages();
   const levels = useLanguageLevels();
@@ -66,6 +68,7 @@ export function LanguageFormSheet({ language, onOpenChange }: LanguageFormSheetP
   return (
     <FormSheet
       open
+      focus={focus}
       onOpenChange={onOpenChange}
       title={language ? 'Edit language' : 'Add language'}
       description='A language you speak and how well you speak it.'

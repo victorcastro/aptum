@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { ExternalLink } from '@/components/external-link';
 import { AlertModal } from '@/components/modal/alert-modal';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -15,11 +14,11 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { LoadingButton } from '@/components/ui/loading-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { settingsNavItem } from '@/config/nav-config';
-import { AI_PROVIDERS } from '@/features/ai-settings/schemas/ai-settings';
+import { AiKeyMissing } from '@/features/ai-settings/components/ai-key-missing';
+import { useFreshAiSettings } from '@/features/ai-settings/hooks/use-fresh-ai-settings';
+import { providerName } from '@/features/ai-settings/schemas/ai-settings';
 import { useLeaveWarning } from '@/hooks/use-leave-warning';
 import { errorMessage } from '@/lib/api/errors';
 import { ApiError } from '@/lib/api/fetcher';
@@ -28,7 +27,6 @@ import {
   discardTextImprovement,
   startTextImprovement
 } from '@/lib/api/generated/endpoints/text-improvement/text-improvement';
-import { useReadMyAiSettings } from '@/lib/api/generated/endpoints/users/users';
 import type {
   TextImprovementQuestion,
   TextImprovementRead,
@@ -133,9 +131,7 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
   const [interrupted, setInterrupted] = useState<Step | 'working'>('describe');
   const [showsMissing, setShowsMissing] = useState(false);
   const [error, setError] = useState<string>();
-  const settings = useReadMyAiSettings({
-    query: { refetchOnMount: 'always', refetchOnWindowFocus: 'always' }
-  });
+  const settings = useFreshAiSettings();
   const request = useRef<AbortController>(null);
   const pendingDraft = useRef<PendingDraft>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -229,8 +225,6 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
 
   const chosen = passages.map(({ text }) => text.trim()).filter(Boolean);
   const provider = settings.data?.provider;
-  const providerName =
-    AI_PROVIDERS.find((option) => option.value === provider)?.label ?? provider ?? '';
   const problem = descriptionError(description, source.current);
   const { title, description: help } = STEP_TEXT[step];
 
@@ -261,29 +255,16 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
             <SectionLoadError error={settings.error} onRetry={() => void settings.refetch()} />
           )}
           {step !== 'review' && settings.data && !provider && (
-            <div className='flex flex-col items-start gap-3'>
-              <p>
-                To use AI, first add your AI key in Settings. This form stays open here, so you lose
-                nothing. Come back to this tab when you finish.
-              </p>
-              <ExternalLink href={new URL(settingsNavItem.url, window.location.origin).href}>
-                Open Settings
-              </ExternalLink>
-              <LoadingButton
-                type='button'
-                variant='outline'
-                loading={settings.isFetching}
-                onClick={() => void settings.refetch()}
-              >
-                I added my key
-              </LoadingButton>
-            </div>
+            <AiKeyMissing
+              isChecking={settings.isFetching}
+              onCheck={() => void settings.refetch()}
+            />
           )}
           {step === 'describe' && provider && (
             <DescribeStep
               kind={kind}
               current={source.current}
-              providerName={providerName}
+              providerName={providerName(provider)}
               description={description}
               language={language}
               error={showsMissing || description.trim() ? problem : undefined}

@@ -86,7 +86,7 @@ export function TextField<TValues extends FieldValues>({
   };
 
   return (
-    <Field data-invalid={fieldState.invalid}>
+    <Field data-field={name} data-invalid={fieldState.invalid}>
       <FieldLabel htmlFor={id}>
         {label}
         <RequiredMark required={required} />
@@ -124,7 +124,7 @@ export function NumberField<TValues extends FieldValues>({
   const { field, fieldState } = useController({ control, name });
 
   return (
-    <Field data-invalid={fieldState.invalid}>
+    <Field data-field={name} data-invalid={fieldState.invalid}>
       <FieldLabel htmlFor={id}>
         {label}
         <RequiredMark required={required} />
@@ -173,7 +173,7 @@ export function TextareaField<TValues extends FieldValues>({
   const { field, fieldState } = useController({ control, name });
 
   return (
-    <Field data-invalid={fieldState.invalid}>
+    <Field data-field={name} data-invalid={fieldState.invalid}>
       <FieldLabel htmlFor={id}>
         {label}
         <RequiredMark required={required} />
@@ -220,7 +220,7 @@ export function RichTextField<TValues extends FieldValues>({
   const { field, fieldState } = useController({ control, name });
 
   return (
-    <Field data-invalid={fieldState.invalid}>
+    <Field data-field={name} data-invalid={fieldState.invalid}>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <FieldLabel id={labelId}>
           {label}
@@ -287,7 +287,7 @@ export function SelectField<TValues extends FieldValues, TValue extends string |
     : null;
 
   return (
-    <Field data-invalid={fieldState.invalid}>
+    <Field data-field={name} data-invalid={fieldState.invalid}>
       <FieldLabel htmlFor={id}>
         {label}
         <RequiredMark required={required} />
@@ -356,7 +356,7 @@ export function MonthField<TValues extends FieldValues>({
   const { field, fieldState } = useController({ control, name });
 
   return (
-    <Field data-invalid={fieldState.invalid}>
+    <Field data-field={name} data-invalid={fieldState.invalid}>
       <FieldLabel htmlFor={id}>
         {label}
         <RequiredMark required={required} />
@@ -445,7 +445,7 @@ export function CountryField<TValues extends FieldValues>({
   const { field, fieldState } = useController({ control, name });
 
   return (
-    <Field data-invalid={fieldState.invalid}>
+    <Field data-field={name} data-invalid={fieldState.invalid}>
       <FieldLabel htmlFor={id}>
         {label}
         <RequiredMark required={required} />

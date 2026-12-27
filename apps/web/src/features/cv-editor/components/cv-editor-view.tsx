@@ -8,35 +8,19 @@ import { SectionLoadError } from '@/components/section/section-table';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CertificationFormSheet } from '@/features/certifications/components/certification-form-sheet';
+import { CvReviewCard } from '@/features/cv-review/components/cv-review-card';
+import type { FindingAction } from '@/features/cv-review/components/finding-list';
 import { CvGuide } from '@/features/cv-start/components/cv-guide';
 import { CvStart } from '@/features/cv-start/components/cv-start';
-import { EducationFormSheet } from '@/features/educations/components/education-form-sheet';
-import { ExperienceFormSheet } from '@/features/experiences/components/experience-form-sheet';
-import { LanguageFormSheet } from '@/features/languages/components/language-form-sheet';
-import {
-  AboutSheet,
-  IdentitySheet,
-  type IdentitySection
-} from '@/features/cvs/components/about-section';
-import { ProjectFormSheet } from '@/features/projects/components/project-form-sheet';
+import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
 import { SkillsSheet } from '@/features/skills/components/skills-sheet';
 import { useListSkillsGrouped, useReadMyCv } from '@/lib/api/generated/endpoints/cvs/cvs';
-import type { CVRead, CVSkillGroup } from '@/lib/api/generated/models';
+import type { CVRead, ReviewFinding, ReviewSection } from '@/lib/api/generated/models';
 import { cvExportPath } from '@/lib/cvs/paths';
-import { buildDiagnosticMock } from '../lib/cv-diagnostic-mock';
-import {
-  diagnoseCv,
-  forSection,
-  SECTION_LABELS,
-  type Diagnostic,
-  type DiagnosticSection
-} from '../lib/cv-diagnostics';
-import type { CompletenessTarget } from '../lib/completeness';
 import { sortExperiences, visibleRows } from '../lib/cv-entries';
-import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
+import { findingTarget, isListSection, type EntryForm } from '../lib/entry-form';
 import { CvActions } from './cv-actions';
-import { CompletenessCard } from './completeness-card';
+import { CvHeader } from './cv-header';
 import {
   CertificationEntries,
   EducationEntries,
@@ -45,11 +29,8 @@ import {
   ProjectEntries,
   SkillEntries
 } from './cv-sections';
-import { DiagnosticBubble, DiagnosticPanel, sectionAnchor } from './diagnostic-panel';
-import { CvHeader } from './cv-header';
+import { EntryFormSheet } from './entry-form-sheet';
 import { ExpandableText, SectionCard } from './section-card';
-
-const EXPERIENCE_ID = 'experience';
 
 const editParser = parseAsStringLiteral(['skills']).withOptions({ history: 'push' });
 
@@ -75,39 +56,25 @@ function CvSkeleton() {
   );
 }
 
-function SkillsCard({
-  isEmpty,
-  onEdit,
-  extra,
-  children
-}: {
-  isEmpty: boolean;
-  onEdit?: () => void;
-  extra: SectionExtra;
-  children: React.ReactNode;
-}) {
-  return (
-    <SectionCard
-      title='Skills'
-      icon={Icons.skills}
-      onEdit={onEdit}
-      isEmpty={isEmpty}
-      emptyText='List the skills you want recruiters to see.'
-      {...extra}
-    >
-      {children}
-    </SectionCard>
-  );
+const sectionId = (section: ReviewSection) => `cv-${section}`;
+
+function showSection(section: ReviewSection) {
+  const element = document.getElementById(sectionId(section));
+  element?.scrollIntoView({ block: 'start' });
+  element?.focus({ preventScroll: true });
 }
 
-function SkillsSection({ onEdit, extra }: { onEdit?: () => void; extra: SectionExtra }) {
+function SkillsSection({ onEdit }: { onEdit: () => void }) {
   const skills = useListSkillsGrouped();
   const groups = skills.data?.groups ?? [];
   return (
-    <SkillsCard
-      isEmpty={!skills.isPending && !skills.error && groups.length === 0}
+    <SectionCard
+      id={sectionId('skills')}
+      title='Skills'
+      icon={Icons.skills}
       onEdit={onEdit}
-      extra={extra}
+      isEmpty={!skills.isPending && !skills.error && groups.length === 0}
+      emptyText='List the skills you want recruiters to see.'
     >
       {skills.isPending ? (
         <Skeleton className='h-24 w-full' role='status' aria-label='Loading skills' />
@@ -116,310 +83,133 @@ function SkillsSection({ onEdit, extra }: { onEdit?: () => void; extra: SectionE
       ) : (
         <SkillEntries groups={groups} />
       )}
-    </SkillsCard>
+    </SectionCard>
   );
 }
 
-interface SectionExtra {
-  id?: string;
-  diagnostic?: React.ReactNode;
+function AboutCard({ summary, onEdit }: { summary: string | null; onEdit: () => void }) {
+  return (
+    <Card role='region' aria-label='About'>
+      <CardHeader className='flex flex-row items-center justify-between gap-4'>
+        <CardTitle className='text-lg'>About</CardTitle>
+        {summary && (
+          <Button variant='ghost' size='icon' aria-label='Edit about' onClick={onEdit}>
+            <Icons.edit />
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent>
+        {summary ? (
+          <ExpandableText text={summary} clamp='long' />
+        ) : (
+          <div className='flex flex-wrap items-center justify-between gap-3'>
+            <p className='text-muted-foreground text-sm'>
+              Sum up your experience and what you do best.
+            </p>
+            <Button variant='outline' size='sm' onClick={onEdit}>
+              <Icons.add />
+              Add summary
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
-function CvContent({
-  cv,
-  diagnostics,
-  skillGroups,
-  editable = false
-}: {
-  cv: CVRead;
-  diagnostics?: Diagnostic[];
-  skillGroups?: CVSkillGroup[];
-  editable?: boolean;
-}) {
-  const [addingExperience, setAddingExperience] = useState(false);
-  const [addingProject, setAddingProject] = useState(false);
-  const [addingEducation, setAddingEducation] = useState(false);
-  const [addingCertification, setAddingCertification] = useState(false);
-  const [addingLanguage, setAddingLanguage] = useState(false);
-  const [editingAbout, setEditingAbout] = useState(false);
-  const [editingIdentity, setEditingIdentity] = useState<IdentitySection | null>(null);
+function CvContent({ cv }: { cv: CVRead }) {
+  const [form, setForm] = useState<EntryForm | null>(null);
   const [editing, setEditing] = useQueryState('edit', editParser);
-  const editSkills = () => void setEditing('skills');
-  const extraFor = (section: DiagnosticSection): SectionExtra =>
-    diagnostics
-      ? {
-          id: sectionAnchor(section),
-          diagnostic: (
-            <DiagnosticBubble
-              diagnostics={forSection(diagnostics, section).filter((item) => !item.entryIds)}
-              title={SECTION_LABELS[section]}
-            />
-          )
-        }
-      : {};
-
-  const rowBadgeFor = (section: DiagnosticSection) =>
-    diagnostics
-      ? (id: number) => (
-          <DiagnosticBubble
-            compact
-            diagnostics={forSection(diagnostics, section).filter((item) =>
-              item.entryIds?.includes(id)
-            )}
-            title='Needs review'
-          />
-        )
-      : undefined;
-
-  const experiences = sortExperiences(
-    editable ? (cv.experiences ?? []) : visibleRows(cv.experiences)
-  );
+  const experiences = sortExperiences(cv.experiences ?? []);
   const educations = visibleRows(cv.educations);
   const certifications = visibleRows(cv.certifications);
   const projects = visibleRows(cv.projects);
   const languages = visibleRows(cv.languages);
-  const headerExtra = extraFor('header');
-  const flattenedSkills = skillGroups?.flatMap((group) => group.skills) ?? [];
 
-  const header = (
-    <>
-      {editable && <CvActions exportHref={cvExportPath(cv.id)} />}
-      <CvHeader cv={cv} onEdit={editable ? () => setEditingIdentity('identity') : undefined} />
-      {editingIdentity && (
-        <IdentitySheet
-          cv={cv}
-          section={editingIdentity}
-          onOpenChange={(open) => !open && setEditingIdentity(null)}
-        />
-      )}
-    </>
-  );
+  const open = (next: EntryForm) =>
+    next.section === 'skills' ? void setEditing('skills') : setForm(next);
+  const edit = (section: ReviewSection) => () => open({ section });
 
-  const about = (
-    <>
-      <Card role='region' aria-label='About' id={headerExtra.id} className='scroll-mt-20'>
-        <CardHeader className='flex flex-row items-center justify-between gap-4'>
-          <CardTitle className='text-lg'>About</CardTitle>
-          <div className='flex items-center gap-1'>
-            {headerExtra.diagnostic}
-            {editable && cv.summary && (
-              <Button
-                variant='ghost'
-                size='icon'
-                aria-label='Edit about'
-                onClick={() => setEditingAbout(true)}
-              >
-                <Icons.edit />
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {cv.summary ? (
-            <ExpandableText text={cv.summary} clamp='long' />
-          ) : (
-            <div className='flex flex-wrap items-center justify-between gap-3'>
-              <p className='text-muted-foreground text-sm'>
-                Sum up your experience and what you do best.
-              </p>
-              {editable && (
-                <Button variant='outline' size='sm' onClick={() => setEditingAbout(true)}>
-                  <Icons.add />
-                  Add summary
-                </Button>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {editingAbout && <AboutSheet cv={cv} onOpenChange={setEditingAbout} />}
-    </>
-  );
-
-  const skills = (
-    <>
-      {skillGroups ? (
-        <SkillsCard isEmpty={flattenedSkills.length === 0} extra={extraFor('skills')}>
-          <SkillEntries groups={skillGroups} rowBadge={rowBadgeFor('skills')} />
-        </SkillsCard>
-      ) : (
-        <SkillsSection onEdit={editable ? editSkills : undefined} extra={extraFor('skills')} />
-      )}
-      {editable && (
-        <SkillsSheet
-          open={editing === 'skills'}
-          onOpenChange={(open) => void setEditing(open ? 'skills' : null)}
-        />
-      )}
-    </>
-  );
-
-  const experienceSection = (
-    <>
-      <SectionCard
-        title='Experience'
-        icon={Icons.experience}
-        isEmpty={experiences.length === 0}
-        emptyText='Add the roles you want on your CV.'
-        onAdd={editable ? () => setAddingExperience(true) : undefined}
-        id={EXPERIENCE_ID}
-        {...extraFor('experience')}
-      >
-        <ExperienceEntries
-          experiences={experiences}
-          rowBadge={rowBadgeFor('experience')}
-          editable={editable}
-        />
-      </SectionCard>
-      {addingExperience && <ExperienceFormSheet onOpenChange={setAddingExperience} />}
-    </>
-  );
-
-  const projectsSection = (
-    <>
-      <SectionCard
-        title='Projects'
-        icon={Icons.workspace}
-        isEmpty={projects.length === 0}
-        emptyText='Show projects you built or contributed to.'
-        onAdd={editable ? () => setAddingProject(true) : undefined}
-        {...extraFor('projects')}
-      >
-        <ProjectEntries
-          projects={projects}
-          rowBadge={rowBadgeFor('projects')}
-          editable={editable}
-        />
-      </SectionCard>
-      {addingProject && <ProjectFormSheet onOpenChange={setAddingProject} />}
-    </>
-  );
-
-  const educationSection = (
-    <>
-      <SectionCard
-        title='Education'
-        icon={Icons.education}
-        isEmpty={educations.length === 0}
-        emptyText='Add your degrees and studies.'
-        onAdd={editable ? () => setAddingEducation(true) : undefined}
-        {...extraFor('education')}
-      >
-        <EducationEntries
-          educations={educations}
-          rowBadge={rowBadgeFor('education')}
-          editable={editable}
-        />
-      </SectionCard>
-      {addingEducation && <EducationFormSheet onOpenChange={setAddingEducation} />}
-    </>
-  );
-
-  const certificationsSection = (
-    <>
-      <SectionCard
-        title='Certifications'
-        icon={Icons.certification}
-        isEmpty={certifications.length === 0}
-        emptyText='Add certifications that back up your skills.'
-        onAdd={editable ? () => setAddingCertification(true) : undefined}
-        {...extraFor('certifications')}
-      >
-        <CertificationEntries
-          certifications={certifications}
-          rowBadge={rowBadgeFor('certifications')}
-          editable={editable}
-        />
-      </SectionCard>
-      {addingCertification && <CertificationFormSheet onOpenChange={setAddingCertification} />}
-    </>
-  );
-
-  const languagesSection = (
-    <>
-      <SectionCard
-        title='Languages'
-        icon={Icons.languages}
-        isEmpty={languages.length === 0}
-        emptyText='Add the languages you speak.'
-        onAdd={editable ? () => setAddingLanguage(true) : undefined}
-        {...extraFor('languages')}
-      >
-        <LanguageEntries
-          languages={languages}
-          rowBadge={rowBadgeFor('languages')}
-          editable={editable}
-        />
-      </SectionCard>
-      {addingLanguage && <LanguageFormSheet onOpenChange={setAddingLanguage} />}
-    </>
-  );
-
-  if (diagnostics) {
-    return (
-      <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 lg:flex-row lg:items-start'>
-        <div className='flex min-w-0 flex-1 flex-col gap-4'>
-          {header}
-          {about}
-          {skills}
-          {experienceSection}
-          {projectsSection}
-          {educationSection}
-          {certificationsSection}
-          {languagesSection}
-        </div>
-        <aside className='w-full lg:sticky lg:top-4 lg:w-80 lg:shrink-0'>
-          <DiagnosticPanel diagnostics={diagnostics} />
-        </aside>
-      </div>
-    );
-  }
-
-  const openTarget: Record<CompletenessTarget, () => void> = {
-    identity: () => setEditingIdentity('identity'),
-    contact: () => setEditingIdentity('contact'),
-    links: () => setEditingIdentity('links'),
-    about: () => setEditingAbout(true),
-    experience: () => setAddingExperience(true),
-    'experience-list': () =>
-      document.getElementById(EXPERIENCE_ID)?.scrollIntoView({ block: 'start' }),
-    education: () => setAddingEducation(true),
-    skills: editSkills,
-    languages: () => setAddingLanguage(true)
+  const actionFor = (finding: ReviewFinding): FindingAction | null => {
+    const target = findingTarget(cv, finding);
+    if (!target) return null;
+    if ('section' in target) {
+      return { label: 'Show', open: () => showSection(target.section) };
+    }
+    const isNew = isListSection(target.form.section) && target.form.entryId === undefined;
+    return { label: isNew ? 'Add' : 'Edit', open: () => open(target.form) };
   };
 
   return (
     <div className='mx-auto flex w-full max-w-6xl flex-col gap-4'>
-      {header}
-      <CompletenessCard cv={cv} onOpen={(target) => openTarget[target]()} />
+      <CvActions exportHref={cvExportPath(cv.id)} />
+      <CvHeader cv={cv} onEdit={edit('header')} />
+      <CvReviewCard cv={cv} actionFor={actionFor} />
       <div className='grid items-start gap-4 lg:grid-cols-3'>
         <div className='flex min-w-0 flex-col gap-4 lg:col-span-2'>
-          {about}
-          {experienceSection}
-          {projectsSection}
+          <AboutCard summary={cv.summary} onEdit={edit('summary')} />
+          <SectionCard
+            id={sectionId('experience')}
+            title='Experience'
+            icon={Icons.experience}
+            isEmpty={experiences.length === 0}
+            emptyText='Add the roles you want on your CV.'
+            onAdd={edit('experience')}
+          >
+            <ExperienceEntries experiences={experiences} />
+          </SectionCard>
+          <SectionCard
+            id={sectionId('projects')}
+            title='Projects'
+            icon={Icons.workspace}
+            isEmpty={projects.length === 0}
+            emptyText='Show projects you built or contributed to.'
+            onAdd={edit('projects')}
+          >
+            <ProjectEntries projects={projects} />
+          </SectionCard>
         </div>
         <div className='flex min-w-0 flex-col gap-4'>
-          {skills}
-          {educationSection}
-          {certificationsSection}
-          {languagesSection}
+          <SkillsSection onEdit={edit('skills')} />
+          <SectionCard
+            id={sectionId('education')}
+            title='Education'
+            icon={Icons.education}
+            isEmpty={educations.length === 0}
+            emptyText='Add your degrees and studies.'
+            onAdd={edit('education')}
+          >
+            <EducationEntries educations={educations} />
+          </SectionCard>
+          <SectionCard
+            id={sectionId('certifications')}
+            title='Certifications'
+            icon={Icons.certification}
+            isEmpty={certifications.length === 0}
+            emptyText='Add certifications that back up your skills.'
+            onAdd={edit('certifications')}
+          >
+            <CertificationEntries certifications={certifications} />
+          </SectionCard>
+          <SectionCard
+            id={sectionId('languages')}
+            title='Languages'
+            icon={Icons.languages}
+            isEmpty={languages.length === 0}
+            emptyText='Add the languages you speak.'
+            onAdd={edit('languages')}
+          >
+            <LanguageEntries languages={languages} />
+          </SectionCard>
         </div>
       </div>
+      {form && <EntryFormSheet cv={cv} form={form} onClose={() => setForm(null)} />}
+      <SkillsSheet
+        open={editing === 'skills'}
+        onOpenChange={(isOpen) => void setEditing(isOpen ? 'skills' : null)}
+      />
     </div>
   );
-}
-
-function CvDiagnosticView() {
-  const [{ cv, skillGroups, diagnostics }] = useState(() => {
-    const now = new Date();
-    const mock = buildDiagnosticMock(now);
-    return {
-      ...mock,
-      diagnostics: diagnoseCv(mock.cv, mock.skillGroups, now)
-    };
-  });
-  return <CvContent cv={cv} skillGroups={skillGroups} diagnostics={diagnostics} />;
 }
 
 type CvStage = 'start' | 'guide' | 'full';
@@ -434,10 +224,10 @@ function CvEditor({ cv }: { cv: CVRead }) {
   if (!editing && stage === 'start' && isEmptyCv(cv)) {
     return <CvStart cv={cv} onManual={() => setStage('guide')} />;
   }
-  return <CvContent cv={cv} editable />;
+  return <CvContent cv={cv} />;
 }
 
-function CvLiveView() {
+export function CvEditorView() {
   const { data: cv, isPending, error, refetch } = useReadMyCv();
 
   if (isPending) return <CvSkeleton />;
@@ -446,8 +236,4 @@ function CvLiveView() {
   }
 
   return <CvEditor key={cv.id} cv={cv} />;
-}
-
-export function CvEditorView({ diagnostic = false }: { diagnostic?: boolean }) {
-  return diagnostic ? <CvDiagnosticView /> : <CvLiveView />;
 }

@@ -13,20 +13,39 @@ import {
   useReadMyCv,
   useUpdateMyCv
 } from '@/lib/api/generated/endpoints/cvs/cvs';
+import { getGetCvReviewQueryKey } from '@/lib/api/generated/endpoints/cv-review/cv-review';
 import type { LanguageRead, CVRead, CVUpdate } from '@/lib/api/generated/models';
 
 export function useCurrentCvSection<TItem>(select: (cv: CVRead) => TItem[]) {
   return useReadMyCv({ query: { select } });
 }
 
+export function useRefreshReview() {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: getGetCvReviewQueryKey() });
+}
+
 export function useInvalidateCurrentCv() {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
+  const refreshReview = useRefreshReview();
+  return () => {
+    refreshReview();
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: getReadMyCvQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getListMyLanguagesQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getListSkillsGroupedQueryKey() })
     ]);
+  };
+}
+
+export function useStoreCurrentCv() {
+  const queryClient = useQueryClient();
+  const refreshReview = useRefreshReview();
+  return (updated: CVRead) => {
+    queryClient.setQueryData(getReadMyCvQueryKey(), updated);
+    void queryClient.invalidateQueries({ queryKey: getListMyCvsQueryKey() });
+    refreshReview();
+  };
 }
 
 export function useSectionSave(label: string, onDone: () => void, confirm = true) {
@@ -45,13 +64,11 @@ export function useSectionSave(label: string, onDone: () => void, confirm = true
 }
 
 export function useSaveCurrentCv(label: string, onDone: () => void, confirm = true) {
-  const queryClient = useQueryClient();
+  const storeCurrentCv = useStoreCurrentCv();
   const updateCurrentCv = useUpdateMyCv();
   return async (data: CVUpdate) => {
     try {
-      const updated = await updateCurrentCv.mutateAsync({ data });
-      queryClient.setQueryData(getReadMyCvQueryKey(), updated);
-      void queryClient.invalidateQueries({ queryKey: getListMyCvsQueryKey() });
+      storeCurrentCv(await updateCurrentCv.mutateAsync({ data }));
       if (confirm) toast.success(`${label} updated`);
       trackEvent('cv_section_saved', { section: label });
       onDone();
@@ -95,6 +112,7 @@ export function useToggleActive(
   update: (id: number, data: { is_active: boolean }) => Promise<{ id: number }>
 ) {
   const queryClient = useQueryClient();
+  const refreshReview = useRefreshReview();
   const queryKey = getReadMyCvQueryKey();
   const languagesKey = getListMyLanguagesQueryKey();
 
@@ -122,6 +140,7 @@ export function useToggleActive(
     },
     onSuccess: (row, { is_active }) => {
       trackEvent('cv_item_toggled', { section, active: is_active });
+      refreshReview();
       queryClient.setQueryData<CVRead>(queryKey, (cv) => patchRow(cv, section, row.id, row));
       if (section === 'languages') {
         queryClient.setQueryData<LanguageRead[]>(languagesKey, (rows) =>

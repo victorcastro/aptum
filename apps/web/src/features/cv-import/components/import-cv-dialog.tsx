@@ -22,7 +22,7 @@ import {
 import { LoadingButton } from '@/components/ui/loading-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { settingsNavItem } from '@/config/nav-config';
-import { AI_PROVIDERS } from '@/features/ai-settings/schemas/ai-settings';
+import { providerName } from '@/features/ai-settings/schemas/ai-settings';
 import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
 import { useLeaveWarning } from '@/hooks/use-leave-warning';
@@ -131,12 +131,11 @@ function FileStep({
       </div>
     );
   }
-  const name = AI_PROVIDERS.find((option) => option.value === provider)?.label ?? provider;
   return (
     <>
       <p>
-        The text of your CV, contact details included, is sent to {name}, your AI provider, which
-        charges you for it.
+        The text of your CV, contact details included, is sent to {providerName(provider)}, your AI
+        provider, which charges you for it.
       </p>
       <FileDropzone
         label='CV file'

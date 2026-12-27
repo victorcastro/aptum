@@ -43,7 +43,7 @@ export function LinkRow({
   const shown = visible.field.value !== false;
 
   return (
-    <Field data-invalid={url.fieldState.invalid}>
+    <Field data-field={link.url} data-invalid={url.fieldState.invalid}>
       <FieldLabel htmlFor={id}>{link.label}</FieldLabel>
       <div className='flex items-center gap-3'>
         <Switch

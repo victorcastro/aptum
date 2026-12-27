@@ -1,0 +1,177 @@
+'use client';
+
+import { useCallback, useId, useRef, useState } from 'react';
+
+import { Icons } from '@/components/icons';
+import { SectionLoadError } from '@/components/section/section-table';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useGetCvReview } from '@/lib/api/generated/endpoints/cv-review/cv-review';
+import type { CVRead, ReviewRead, ScoreLevel } from '@/lib/api/generated/models';
+import { cn } from '@/lib/utils';
+import { useStoredAnalysis } from '../hooks/use-stored-analysis';
+import { contentKey, LEVEL_LABELS, orderedFindings } from '../lib/review';
+import { AnalysisDialog } from './analysis-dialog';
+import { AnalysisResult } from './analysis-result';
+import { CategoryScores } from './category-scores';
+import { FindingList, type FindingActionFor } from './finding-list';
+
+const LEVEL_STYLE: Record<ScoreLevel, string> = {
+  strong: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  good: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  fair: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  needs_work: 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+};
+
+function Score({ review: { score, level, findings } }: { review: ReviewRead }) {
+  if (score === null || level === null) {
+    return (
+      <p className='text-muted-foreground text-sm'>
+        Your CV is still empty. Add a job, your studies or your skills to see your score.
+      </p>
+    );
+  }
+  const points = findings.length;
+  return (
+    <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+      <p aria-hidden className='flex items-baseline gap-1 tabular-nums'>
+        <span className='text-3xl font-semibold'>{score}</span>
+        <span className='text-muted-foreground text-sm'>/ 100</span>
+      </p>
+      <Badge aria-hidden className={LEVEL_STYLE[level]}>
+        {LEVEL_LABELS[level]}
+      </Badge>
+      {points > 0 && (
+        <p aria-hidden className='text-muted-foreground text-sm'>
+          {points === 1 ? '1 point to improve' : `${points} points to improve`}
+        </p>
+      )}
+      <p role='status' className='sr-only'>
+        Your score is {score} out of 100: {LEVEL_LABELS[level]}. Points to improve: {points}.
+      </p>
+    </div>
+  );
+}
+
+export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: FindingActionFor }) {
+  const id = useId();
+  const review = useGetCvReview();
+  const { analysis, storeAnalysis } = useStoredAnalysis(cv.id);
+  const [isOpen, setIsOpen] = useState(false);
+  const [isAsking, setIsAsking] = useState(false);
+  const isJustReviewed = useRef(false);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+
+  const shown = review.data ?? analysis?.result.review;
+  const isEmpty = review.data?.score === null;
+  const hasDetails = shown !== undefined && (!isEmpty || analysis !== undefined);
+
+  const focusNewResult = useCallback((heading: HTMLHeadingElement | null) => {
+    resultHeading.current = heading;
+    if (isJustReviewed.current) heading?.focus();
+  }, []);
+
+  const ask = () => {
+    isJustReviewed.current = false;
+    setIsAsking(true);
+  };
+
+  return (
+    <Card
+      role='region'
+      aria-labelledby={`${id}-title`}
+      className='dark:[--muted-foreground:var(--color-neutral-400)]'
+    >
+      <CardContent className='flex flex-col gap-4'>
+        <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
+          <div className='flex min-w-0 flex-col gap-1'>
+            <h2 id={`${id}-title`} className='text-sm font-medium'>
+              CV review
+            </h2>
+            {review.isPending && (
+              <Skeleton className='h-9 w-52' role='status' aria-label='Loading your score' />
+            )}
+            {review.data && <Score review={review.data} />}
+            {review.data && !isEmpty && (
+              <p className='text-muted-foreground max-w-prose text-sm'>
+                A guide to how complete and detailed your CV is. It does not judge your writing or
+                spelling, or predict what a company or a filter will decide.
+              </p>
+            )}
+          </div>
+          <div className='flex flex-wrap items-center gap-2'>
+            {hasDetails && (
+              <Button
+                type='button'
+                variant='ghost'
+                size='sm'
+                aria-expanded={isOpen}
+                aria-controls={`${id}-details`}
+                onClick={() => setIsOpen((open) => !open)}
+              >
+                <Icons.chevronDown
+                  aria-hidden
+                  className={cn('transition-transform', isOpen && 'rotate-180')}
+                />
+                {isOpen ? 'Hide details' : 'Show details'}
+              </Button>
+            )}
+            {!isEmpty && (
+              <Button type='button' variant='outline' size='sm' onClick={ask}>
+                <Icons.sparkles aria-hidden />
+                Review with AI
+              </Button>
+            )}
+          </div>
+        </div>
+        {review.isError && (
+          <SectionLoadError error={review.error} onRetry={() => void review.refetch()} />
+        )}
+        {hasDetails && (
+          <div
+            id={`${id}-details`}
+            hidden={!isOpen}
+            className='flex flex-col gap-6 [&[hidden]]:hidden'
+          >
+            {analysis && (
+              <AnalysisResult
+                analysis={analysis}
+                isOutdated={analysis.contentKey !== contentKey(cv)}
+                headingRef={focusNewResult}
+                onRepeat={ask}
+              />
+            )}
+            <div className='grid items-start gap-6 lg:grid-cols-3'>
+              {!isEmpty && <CategoryScores categories={shown.categories} />}
+              <div className='min-w-0 lg:col-span-2'>
+                <FindingList
+                  cv={cv}
+                  findings={orderedFindings(shown, analysis?.result)}
+                  isPrioritized={analysis !== undefined}
+                  aiLanguage={analysis?.language}
+                  actionFor={actionFor}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+        {isAsking && (
+          <AnalysisDialog
+            cv={cv}
+            suggestedRole={review.data?.suggested_target_role ?? cv.headline}
+            finalFocus={() => !isJustReviewed.current || (resultHeading.current ?? false)}
+            onDone={(done) => {
+              isJustReviewed.current = true;
+              storeAnalysis(done);
+              setIsOpen(true);
+              setIsAsking(false);
+            }}
+            onClose={() => setIsAsking(false)}
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
