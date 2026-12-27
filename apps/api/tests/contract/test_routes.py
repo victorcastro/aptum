@@ -3,6 +3,7 @@
 from aptum_api.core.dependencies import (
     get_current_session,
     get_current_user,
+    get_selected_cv_id,
     get_signed_in_user,
 )
 from aptum_api.main import app
@@ -40,13 +41,12 @@ def test_only_the_documented_endpoints_skip_the_forced_change_or_the_login():
 
 
 def test_every_cv_route_honours_the_header():
-    """A route that forgets it would silently work on the default CV."""
-    from aptum_api.core.dependencies import get_selected_cv_id
-    from aptum_api.modules.cv_export.router import router as export
-    from aptum_api.modules.cvs.router import router as current
-    from aptum_api.modules.skill_categories.router import router as categories
-    from aptum_api.modules.text_improvement.router import router as improvements
-
-    for router in (current, export, categories, improvements):
-        for route in router.routes:
-            assert get_selected_cv_id in {d.call for d in route.dependant.dependencies}, route.path
+    """A route that forgets it would silently work on the default CV. Cancelling an analysis does not need
+    it: a user has only one at a time, whatever the CV."""
+    without_header = set()
+    routes = [route for route in _api_routes(app.routes) if route.path.startswith("/cvs/current")]
+    assert len(routes) > 30
+    for route in routes:
+        if get_selected_cv_id not in {d.call for d in route.dependant.dependencies}:
+            without_header |= {(method, route.path) for method in route.methods}
+    assert without_header == {("DELETE", "/cvs/current/review/analysis")}
