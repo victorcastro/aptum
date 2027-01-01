@@ -24,29 +24,28 @@ describe('CV links', () => {
       linkedin_url: linkedin.url,
       linkedin_visible: false,
       github_url: null,
-      github_visible: false
+      github_visible: false,
+      other_links: []
     });
     expect(linkFormDefaults(undefined).linkedin_url).toBeNull();
   });
 
   it('builds the list in CV order, skips empty links and keeps the visibility flag', () => {
-    const links = buildLinks(
-      {
-        portfolio_url: 'https://jane.dev',
-        linkedin_url: linkedin.url,
-        linkedin_visible: false,
-        github_url: null
-      },
-      []
-    );
+    const links = buildLinks({
+      portfolio_url: 'https://jane.dev',
+      linkedin_url: linkedin.url,
+      linkedin_visible: false,
+      github_url: null
+    });
     expect(links.map((link) => [link.kind, link.visible])).toEqual([
       ['portfolio', true],
       ['linkedin', false]
     ]);
   });
 
-  it('keeps links of another kind and clears a form link when its URL is emptied', () => {
-    const links = buildLinks({ linkedin_url: null }, [linkedin, medium]);
+  it('keeps links of another kind and clears any link when its URL is emptied', () => {
+    const { other_links } = linkFormDefaults([linkedin, medium]);
+    const links = buildLinks({ linkedin_url: null, other_links: [...other_links, { url: null }] });
     expect(links).toEqual([medium]);
   });
 });

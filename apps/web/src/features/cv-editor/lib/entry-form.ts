@@ -69,10 +69,11 @@ const FORM_FIELDS: Record<ReviewSection, Partial<Record<FindingField, string>>> 
   }
 };
 
-const LINK_FIELDS: Partial<Record<LinkKind, string>> = {
+const LINK_FIELDS: Record<LinkKind, string> = {
   linkedin: 'linkedin_url',
   portfolio: 'portfolio_url',
-  github: 'github_url'
+  github: 'github_url',
+  other: 'other_links'
 };
 
 function formField(cv: CVRead, { section, field, entry_id: id }: ReviewFinding) {
@@ -80,7 +81,7 @@ function formField(cv: CVRead, { section, field, entry_id: id }: ReviewFinding) 
     return cv.first_name?.trim() ? 'last_name' : 'first_name';
   }
   if (section === 'header' && field === FindingField.links) {
-    const saved = cv.links?.find(({ kind }) => kind in LINK_FIELDS);
+    const saved = cv.links?.find(({ kind }) => kind !== 'other') ?? cv.links?.[0];
     return LINK_FIELDS[saved?.kind ?? 'linkedin'];
   }
   if (section === 'education' && field === FindingField.years) {

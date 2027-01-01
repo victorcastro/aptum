@@ -119,8 +119,9 @@ export function headerLinks(links: ReadonlyArray<CVLink> | null | undefined): He
     .toSorted((a, b) => kindRank(a.link.kind) - kindRank(b.link.kind) || a.index - b.index)
     .flatMap(({ link }) => {
       const href = normalizeLinkHref(link.url);
-      if (seen.has(href)) return [];
-      seen.add(href);
-      return [{ kind: link.kind, label: formatLinkDisplay(href), href }];
+      const label = formatLinkDisplay(href);
+      if (seen.has(label)) return [];
+      seen.add(label);
+      return [{ kind: link.kind, label, href }];
     });
 }

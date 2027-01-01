@@ -6,10 +6,10 @@ import type * as z from 'zod';
 
 import { TextField } from '@/components/forms/form-fields';
 import { useSaveCurrentCv } from '@/features/cvs/hooks/use-current-cv';
-import { identityFormSchema } from '@/features/cvs/schemas/cv-details';
+import { cvDetailsSchema } from '@/features/cvs/schemas/cv-details';
 import { GuideStepForm, type GuideStepProps } from './guide-step';
 
-const basicsFormSchema = identityFormSchema.pick({
+const basicsFormSchema = cvDetailsSchema.pick({
   first_name: true,
   last_name: true,
   headline: true,

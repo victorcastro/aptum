@@ -1,6 +1,6 @@
 {
   "name": "aptum-web",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "private": true,
   "description": "Aptum CV builder web client",
   "scripts": {
@@ -93,6 +93,9 @@
     },
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "orval": {
+      "js-yaml": "~4.3.3"
+    },
     "oxfmt": {
       "tinypool": "^2.2.0"
     },

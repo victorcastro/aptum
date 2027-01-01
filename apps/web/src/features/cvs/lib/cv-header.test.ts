@@ -195,6 +195,14 @@ const link = (kind: CVLink['kind'], url: string, visible = true): CVLink => ({
 });
 
 describe('headerLinks', () => {
+  it('shows links that read the same once, and the first one stays', () => {
+    const shown = headerLinks([
+      link('other', 'https://linkedin.com/in/alex'),
+      link('linkedin', 'https://www.linkedin.com/in/alex/')
+    ]);
+    expect(shown.map(({ href }) => href)).toEqual(['https://www.linkedin.com/in/alex/']);
+  });
+
   it('orders LinkedIn, GitHub, portfolio, then others in saved order', () => {
     expect(
       headerLinks([
