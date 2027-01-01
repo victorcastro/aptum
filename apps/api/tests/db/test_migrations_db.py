@@ -259,6 +259,29 @@ def test_projects_keep_the_order_they_were_added_in():
     engine.dispose()
 
 
+def test_ai_stays_on_for_the_keys_already_saved():
+    wipe()
+    alembic("upgrade", "0006")
+    engine = sa.create_engine(URL)
+    with engine.begin() as conn:
+        _seed(conn)
+        conn.execute(
+            sa.text(
+                "INSERT INTO user_ai_settings (user_id, provider, model, api_key_encrypted, api_key_hint) "
+                "SELECT min(id), 'openai', 'example-model', 'encrypted', 'abcd' FROM users"
+            )
+        )
+        before = _rows(conn, "user_ai_settings", {})
+    alembic("upgrade", "0007")
+    with engine.connect() as conn:
+        assert _rows(conn, "user_ai_settings", {}) == [{**before[0], "is_enabled": True}]
+    alembic("downgrade", "0006")
+    with engine.connect() as conn:
+        assert _rows(conn, "user_ai_settings", {}) == before
+    alembic("upgrade", "head")
+    engine.dispose()
+
+
 def test_every_name_is_the_one_the_models_produce(engine):
     with engine.connect() as conn:
         migrated = _names(conn)

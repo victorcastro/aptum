@@ -176,7 +176,7 @@ def test_failures_erase_the_import(client, model, monkeypatch):
     assert len(imports) == 0
     monkeypatch.setattr(AiSettingsService, "credentials", lambda self, user_id: None)
     response = upload(client)
-    assert response.status_code == 400 and "Settings" in response.json()["detail"]
+    assert response.status_code == 400 and "AI Assistant" in response.json()["detail"]
 
 
 def test_a_second_file_waits_for_the_first(client, model):

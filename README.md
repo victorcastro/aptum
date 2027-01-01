@@ -145,7 +145,7 @@ Aptum serves plain HTTP on its port. For HTTPS, put a reverse proxy in front (Ca
 
 This saves the whole installation, with every user. To save only your own CVs, use **Backups** in Aptum.
 
-All the data is in Postgres, except the key that encrypts the AI API keys, in the data volume of `aptum`. Without it, each user saves theirs again in **Settings**. From the folder of `compose.yml`:
+All the data is in Postgres, except the key that encrypts the AI API keys, in the data volume of `aptum`. Without it, each user saves theirs again in **AI Assistant**. From the folder of `compose.yml`:
 
 ```bash
 docker compose exec -T postgres pg_dump -U aptum aptum > aptum.sql

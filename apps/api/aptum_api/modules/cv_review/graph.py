@@ -65,7 +65,7 @@ SECONDS_FOR_THE_CONCLUSION = 30.0
 MIN_SECONDS_FOR_A_CALL = 5.0
 MAX_RULE_FINDINGS_SENT = 30
 
-NO_TIME = "The AI model took too long; try again, or choose a faster model in Settings"
+NO_TIME = "The AI model took too long; try again, or choose a faster model in AI Assistant"
 UNKNOWN_ROLE = "The AI could not tell what your target role usually asks for; write it as a job title, such as Sales assistant"
 FAILED_SECTIONS_NOTICE = "Some parts of your CV could not be reviewed, so some requirements may be in it even if they look missing"
 NO_CONCLUSION_NOTICE = "The last step of the AI could not be done, so the summary and the order of the priorities were set by simple rules"

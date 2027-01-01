@@ -22,6 +22,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Icons } from '@/components/icons';
 import { RowActions } from '@/components/section/row-actions';
 import { Button } from '@/components/ui/button';
+import { ReviewedEntry, ReviewMark } from '@/features/cv-review/components/reviewed-part';
 import { ProjectFormSheet } from '@/features/projects/components/project-form-sheet';
 import { useReorderProjects } from '@/features/projects/hooks/use-reorder-projects';
 import { deleteProject } from '@/lib/api/generated/endpoints/cvs/cvs';
@@ -30,7 +31,7 @@ import { formatMonthRange } from '@/lib/month';
 import { cn } from '@/lib/utils';
 import { visibleRows } from '../lib/cv-entries';
 import { ExternalAnchor, Meta } from './entry-parts';
-import { EntryList, ExpandableText } from './section-card';
+import { EntryList, ExpandableText, SectionCard } from './section-card';
 
 function ProjectEntry({ project, sortable }: { project: ProjectRead; sortable: boolean }) {
   const {
@@ -43,7 +44,9 @@ function ProjectEntry({ project, sortable }: { project: ProjectRead; sortable: b
     isDragging
   } = useSortable({ id: project.id, disabled: !sortable });
   return (
-    <li
+    <ReviewedEntry
+      section='projects'
+      entryId={project.id}
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn('flex flex-col gap-1', isDragging && 'bg-card relative z-10 shadow-md')}
@@ -63,6 +66,7 @@ function ProjectEntry({ project, sortable }: { project: ProjectRead; sortable: b
           </Button>
         )}
         <h3 className='min-w-0 text-base font-semibold'>{project.name}</h3>
+        <ReviewMark section='projects' entryId={project.id} name={project.name} />
         <div className='ml-auto'>
           <RowActions
             noun='project'
@@ -82,11 +86,11 @@ function ProjectEntry({ project, sortable }: { project: ProjectRead; sortable: b
       />
       {project.description && <ExpandableText text={project.description} className='mt-1' />}
       {project.url && <ExternalAnchor href={project.url}>Show project</ExternalAnchor>}
-    </li>
+    </ReviewedEntry>
   );
 }
 
-export function ProjectEntries({ projects }: { projects: ProjectRead[] }) {
+function ProjectEntries({ projects }: { projects: ProjectRead[] }) {
   const reorder = useReorderProjects();
   const visible = visibleRows(projects);
   const sensors = useSensors(
@@ -119,5 +123,27 @@ export function ProjectEntries({ projects }: { projects: ProjectRead[] }) {
         </EntryList>
       </SortableContext>
     </DndContext>
+  );
+}
+
+export function ProjectsSection({
+  projects,
+  onAdd
+}: {
+  projects: ProjectRead[];
+  onAdd: () => void;
+}) {
+  return (
+    <SectionCard
+      section='projects'
+      title='Projects'
+      icon={Icons.workspace}
+      isEmpty={visibleRows(projects).length === 0}
+      emptyText='Show projects you built or contributed to.'
+      onAdd={onAdd}
+      addLabel='Add project'
+    >
+      <ProjectEntries projects={projects} />
+    </SectionCard>
   );
 }

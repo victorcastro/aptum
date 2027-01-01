@@ -4,8 +4,9 @@ import { Icons, type Icon } from '@/components/icons';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { CardContent } from '@/components/ui/card';
 import { useCountryName } from '@/features/countries/hooks/use-countries';
+import { ReviewedCard, ReviewMark } from '@/features/cv-review/components/reviewed-part';
 import {
   availabilityTags,
   headerLinks,
@@ -60,7 +61,7 @@ export function CvHeader({ cv, onEdit }: { cv: CVRead; onEdit: () => void }) {
   const tags = availabilityTags(cv, countryName);
 
   return (
-    <Card>
+    <ReviewedCard section='header'>
       <CardContent className='flex flex-col gap-4'>
         <div className='flex flex-wrap items-start justify-between gap-4'>
           <div className='flex min-w-0 items-center gap-4'>
@@ -82,10 +83,13 @@ export function CvHeader({ cv, onEdit }: { cv: CVRead; onEdit: () => void }) {
               </p>
             </div>
           </div>
-          <Button variant='outline' size='sm' onClick={onEdit}>
-            <Icons.edit />
-            Edit header
-          </Button>
+          <div className='flex flex-wrap items-center gap-2'>
+            <ReviewMark section='header' name='Header' />
+            <Button variant='outline' size='sm' onClick={onEdit}>
+              <Icons.edit />
+              Edit header
+            </Button>
+          </div>
         </div>
 
         <ul className='text-muted-foreground flex flex-wrap gap-x-5 gap-y-1 text-sm'>
@@ -117,6 +121,6 @@ export function CvHeader({ cv, onEdit }: { cv: CVRead; onEdit: () => void }) {
           </div>
         )}
       </CardContent>
-    </Card>
+    </ReviewedCard>
   );
 }

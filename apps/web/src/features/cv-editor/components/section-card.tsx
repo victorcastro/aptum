@@ -6,16 +6,19 @@ import type { Icon } from '@/components/icons';
 import { Icons } from '@/components/icons';
 import { RichText } from '@/components/rich-text';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ReviewedCard, ReviewMark } from '@/features/cv-review/components/reviewed-part';
+import type { ReviewSection } from '@/lib/api/generated/models';
 import { toPlain } from '@/lib/richtext';
 import { cn } from '@/lib/utils';
+import { sectionId } from '../lib/section-id';
 
 interface SectionCardProps {
+  section: ReviewSection;
   title: string;
   icon: Icon;
   isEmpty: boolean;
   emptyText: string;
-  id: string;
   onAdd?: () => void;
   addLabel?: string;
   onEdit?: () => void;
@@ -23,11 +26,11 @@ interface SectionCardProps {
 }
 
 export function SectionCard({
+  section,
   title,
   icon: SectionIcon,
   isEmpty,
   emptyText,
-  id,
   onAdd,
   addLabel = `Add ${title.toLowerCase()}`,
   onEdit,
@@ -35,18 +38,22 @@ export function SectionCard({
 }: SectionCardProps) {
   const headingId = useId();
   return (
-    <Card
-      id={id}
+    <ReviewedCard
+      section={section}
+      id={sectionId(section)}
       tabIndex={-1}
       aria-labelledby={headingId}
       role='region'
       className='focus-visible:ring-ring/50 scroll-mt-20 outline-none focus-visible:ring-3'
     >
       <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-        <CardTitle id={headingId} className='flex items-center gap-2 text-lg'>
-          <SectionIcon className='text-muted-foreground size-5' />
-          {title}
-        </CardTitle>
+        <div className='flex flex-wrap items-center gap-2'>
+          <CardTitle id={headingId} className='flex items-center gap-2 text-lg'>
+            <SectionIcon className='text-muted-foreground size-5' />
+            {title}
+          </CardTitle>
+          <ReviewMark section={section} name={title} />
+        </div>
         <div className='flex items-center gap-1'>
           {onAdd && !isEmpty && (
             <Button variant='outline' size='sm' onClick={onAdd}>
@@ -81,7 +88,7 @@ export function SectionCard({
           children
         )}
       </CardContent>
-    </Card>
+    </ReviewedCard>
   );
 }
 

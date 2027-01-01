@@ -1,5 +1,5 @@
 'use client';
-import { CVS_PATH, accountNavItems, cvNavItem, preferenceNavItems } from '@/config/nav-config';
+import { CVS_PATH, accountNavItems, cvNavItem, settingsNavItems } from '@/config/nav-config';
 import {
   KBarAnimator,
   KBarPortal,
@@ -26,7 +26,7 @@ export default function KBar({ children }: { children: React.ReactNode }) {
       router.push(url);
     };
 
-    const allItems = [cvNavItem, ...preferenceNavItems, ...accountNavItems];
+    const allItems = [cvNavItem, ...settingsNavItems, ...accountNavItems];
 
     return allItems.flatMap((navItem) => {
       const baseAction =

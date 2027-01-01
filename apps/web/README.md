@@ -87,11 +87,14 @@ Features about the CV:
 | `cv-review` | The **CV review** panel: the score, the points to improve and the review with AI. |
 | `ai-writing` | The **Improve with AI** button and its dialog, for the summary, the experiences and the projects. |
 
+`ai-settings` holds the **AI Assistant** page, in the **Settings** group of the menu: the switch, the connection and the model, one card each. Put a new setting about AI there. `useAiAccess` says whether AI can be used: show an option of AI only with `canUseAi`, or link to `AI_KEY_PATH` when the user needs to know that it exists. The API also refuses the requests while AI is off.
+
 `ai-writing` knows nothing about the CV: each form passes its current text and receives the new one. The dialog never saves. The form does, with its own button, and `FormSheet` asks before it closes with a new text that is not saved (`hasNewText`).
 
 `cv-review` shows what the API answers and has no rules of its own. It does not know the forms: `cv-editor` gives it one action for each finding. `findingTarget`, in `cv-editor/lib/entry-form.ts`, chooses the form, the entry and the field, or the section when the finding is about all of it. The form receives them in `focus`, and `FormSheet` looks for the field by its `data-field`.
 
 - The score is refreshed with the CV. A new hook that saves a part of the CV calls `useInvalidateCurrentCv` or `useStoreCurrentCv`, which already do it.
+- Each part of the CV reacts to the review with AI. `CvReviewProvider` shares its state, and `partReview`, in `cv-review/lib/part-review.ts`, decides the status of each part: `idle`, `reviewing`, `flagged` or `changed`. Build a new part with `ReviewedCard` or `ReviewedEntry`, and put a `ReviewMark` beside its title. Only the findings of the AI highlight a part, not those of the rules.
 - The review with AI is not saved in the server. It stays in the query cache, one for each CV, until the page is reloaded. If the content of the CV changes, the panel says so and keeps it.
 
 ## Module boundaries

@@ -9,36 +9,20 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { CertificationFormSheet } from '@/features/certifications/components/certification-form-sheet';
 import { useCountryName } from '@/features/countries/hooks/use-countries';
-import { EducationFormSheet } from '@/features/educations/components/education-form-sheet';
+import { ReviewedEntry, ReviewMark } from '@/features/cv-review/components/reviewed-part';
+import { useToggleActive } from '@/features/cvs/hooks/use-current-cv';
 import { ExperienceFormSheet } from '@/features/experiences/components/experience-form-sheet';
 import { companyLine } from '@/features/experiences/lib/company-line';
-import { LanguageFormSheet } from '@/features/languages/components/language-form-sheet';
-import { useLanguageLevelLabel } from '@/features/languages/hooks/use-language-catalog';
-import { useToggleActive } from '@/features/cvs/hooks/use-current-cv';
-import { categoryLabel } from '@/features/skills/hooks/use-skill-categories';
-import {
-  deleteCertification,
-  deleteEducation,
-  deleteExperience,
-  deleteLanguage,
-  updateExperience
-} from '@/lib/api/generated/endpoints/cvs/cvs';
-import type {
-  CertificationRead,
-  EducationRead,
-  ExperienceRead,
-  LanguageRead,
-  CVSkillGroup
-} from '@/lib/api/generated/models';
+import { deleteExperience, updateExperience } from '@/lib/api/generated/endpoints/cvs/cvs';
+import type { ExperienceRead } from '@/lib/api/generated/models';
 import { locationLabel } from '@/lib/format';
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from '@/lib/labels';
-import { formatMonth, formatMonthRange, formatYearRange } from '@/lib/month';
+import { formatMonthRange } from '@/lib/month';
 import { cn } from '@/lib/utils';
 import { durationLabel, initials } from '../lib/cv-entries';
-import { ExternalAnchor, Meta } from './entry-parts';
-import { EntryList, ExpandableText } from './section-card';
+import { Meta } from './entry-parts';
+import { EntryList, ExpandableText, SectionCard } from './section-card';
 
 function CompanyLogo({ experience }: { experience: ExperienceRead }) {
   const company = experience.client ?? experience.employer;
@@ -125,7 +109,11 @@ function ExperienceEntry({ experience, now }: { experience: ExperienceRead; now:
   }
 
   return (
-    <li className={cn('flex gap-4', hidden && 'opacity-60')}>
+    <ReviewedEntry
+      section='experience'
+      entryId={experience.id}
+      className={cn('flex gap-4', hidden && 'opacity-60')}
+    >
       <CompanyLogo experience={experience} />
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
         <div className='flex items-start justify-between gap-x-4'>
@@ -138,6 +126,7 @@ function ExperienceEntry({ experience, now }: { experience: ExperienceRead; now:
                 {formatMonthRange(experience.start_date, end)}
               </span>
             </span>
+            <ReviewMark section='experience' entryId={experience.id} name={experience.position} />
           </div>
           <div className='-mt-1 flex shrink-0 items-center gap-1'>
             {expandToggle}
@@ -180,11 +169,11 @@ function ExperienceEntry({ experience, now }: { experience: ExperienceRead; now:
           </p>
         )}
       </div>
-    </li>
+    </ReviewedEntry>
   );
 }
 
-export function ExperienceEntries({ experiences }: { experiences: ExperienceRead[] }) {
+function ExperienceEntries({ experiences }: { experiences: ExperienceRead[] }) {
   const [now] = useState(() => new Date());
   return (
     <EntryList>
@@ -195,136 +184,23 @@ export function ExperienceEntries({ experiences }: { experiences: ExperienceRead
   );
 }
 
-function educationDates(education: EducationRead): string | null {
-  if (education.start_year != null || education.end_year != null) {
-    return formatYearRange(education.start_year, education.end_year);
-  }
-  return null;
-}
-
-export function EducationEntries({ educations }: { educations: EducationRead[] }) {
-  const countryName = useCountryName();
+export function ExperienceSection({
+  experiences,
+  onAdd
+}: {
+  experiences: ExperienceRead[];
+  onAdd: () => void;
+}) {
   return (
-    <EntryList>
-      {educations.map((education) => (
-        <li key={education.id} className='flex min-w-0 flex-col gap-1'>
-          <div className='flex items-center gap-2'>
-            <h3 className='text-base font-semibold'>{education.institution}</h3>
-            <div className='ml-auto'>
-              <RowActions
-                noun='education'
-                label={`${education.degree.name} at ${education.institution}`}
-                onDelete={() => deleteEducation(education.id)}
-                renderEdit={(onOpenChange) => (
-                  <EducationFormSheet education={education} onOpenChange={onOpenChange} />
-                )}
-              />
-            </div>
-          </div>
-          <p className='text-sm'>
-            {[education.degree.name, education.field_of_study].filter(Boolean).join(', ')}
-          </p>
-          <Meta
-            parts={[
-              educationDates(education),
-              locationLabel([education.location_city, countryName(education.location_country_code)])
-            ]}
-          />
-        </li>
-      ))}
-    </EntryList>
-  );
-}
-
-export function SkillEntries({ groups }: { groups: CVSkillGroup[] }) {
-  return (
-    <div className='flex flex-col gap-5'>
-      {groups.map((group) => (
-        <div key={group.category?.id ?? 'other'} className='flex flex-col gap-2'>
-          <h3 className='text-muted-foreground text-xs font-semibold tracking-wide uppercase'>
-            {categoryLabel(group.category)}
-          </h3>
-          <ul className='flex flex-wrap items-baseline gap-x-1 text-sm'>
-            {group.skills.map((skill, index) => (
-              <li key={skill.id} className='flex items-center'>
-                <span className='font-medium'>{skill.name}</span>
-                {index < group.skills.length - 1 && <span aria-hidden>,</span>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function LanguageEntries({ languages }: { languages: LanguageRead[] }) {
-  const levelLabel = useLanguageLevelLabel();
-  return (
-    <ul className='flex flex-col gap-2'>
-      {languages.map((language) => (
-        <li key={language.id} className='flex items-center gap-2'>
-          <div className='flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2'>
-            <span className='font-medium'>
-              {language.language_name || (
-                <span className='text-muted-foreground'>Unnamed language</span>
-              )}
-            </span>
-            <span className='text-muted-foreground text-sm'>
-              {levelLabel(language.proficiency)}
-            </span>
-          </div>
-          <RowActions
-            noun='language'
-            label={language.language_name || 'Unnamed language'}
-            onDelete={() => deleteLanguage(language.id)}
-            renderEdit={(onOpenChange) => (
-              <LanguageFormSheet language={language} onOpenChange={onOpenChange} />
-            )}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function CertificationEntries({ certifications }: { certifications: CertificationRead[] }) {
-  return (
-    <EntryList>
-      {certifications.map((certification) => (
-        <li key={certification.id} className='flex min-w-0 flex-col gap-1'>
-          <div className='flex items-center gap-2'>
-            <h3 className='text-base font-semibold'>{certification.name}</h3>
-            <div className='ml-auto'>
-              <RowActions
-                noun='certification'
-                label={certification.name}
-                onDelete={() => deleteCertification(certification.id)}
-                renderEdit={(onOpenChange) => (
-                  <CertificationFormSheet
-                    certification={certification}
-                    onOpenChange={onOpenChange}
-                  />
-                )}
-              />
-            </div>
-          </div>
-          <p className='text-sm'>{certification.issuing_organization}</p>
-          <Meta
-            parts={[
-              certification.issue_date && `Issued ${formatMonth(certification.issue_date)}`,
-              certification.expiration_date &&
-                `Expires ${formatMonth(certification.expiration_date)}`
-            ]}
-          />
-          <Meta
-            parts={[certification.credential_id && `Credential ID ${certification.credential_id}`]}
-          />
-          {certification.credential_url && certification.show_credential_url && (
-            <ExternalAnchor href={certification.credential_url}>Show credential</ExternalAnchor>
-          )}
-        </li>
-      ))}
-    </EntryList>
+    <SectionCard
+      section='experience'
+      title='Experience'
+      icon={Icons.experience}
+      isEmpty={experiences.length === 0}
+      emptyText='Add the roles you want on your CV.'
+      onAdd={onAdd}
+    >
+      <ExperienceEntries experiences={experiences} />
+    </SectionCard>
   );
 }

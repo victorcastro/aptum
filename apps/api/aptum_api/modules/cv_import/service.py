@@ -83,7 +83,7 @@ class CVImportService:
     def _model(self, user_id: int) -> StructuredModel:
         credentials = AiSettingsService(self.db).credentials(user_id)
         if credentials is None:
-            raise AptumError("Save your AI API key in Settings before importing a CV")
+            raise AptumError("Save your AI API key in AI Assistant before importing a CV")
         return ProviderModel(credentials.provider, credentials.model, credentials.api_key.get_secret_value())
 
     def _catalogs(self) -> Catalogs:

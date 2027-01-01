@@ -4,8 +4,12 @@
 
 - **Order of the projects:** drag a project in your CV to change its place, with the mouse, your finger or the keyboard. The PDF, Word and Markdown files, the copies of the CV and the backup files keep that order. A new project goes last.
 - **CV review beside your CV:** on wide screens, the review is a column that stays in view, with its details open, while you edit. On smaller screens it goes first, above the header, and on a phone it is shorter: **See what to improve** opens the details.
+- **Notes of the AI on your CV:** after a review with AI, the jobs, projects and sections it commented on are highlighted in purple. **AI notes** beside the title shows each note and takes you to the field. When you change that text, the highlight goes away and the part says that it changed.
 - **AI in purple:** the buttons that use AI, the **CV review** panel and the results of the AI share a soft purple gradient, so you can tell them apart. **Import your CV** now says that AI reads the file.
-- **Database:** migration `0006` saves the order. Your projects start in the order you added them.
+- **AI Assistant:** everything about AI has its own page, in the **Settings** group of the menu. You can turn the assistant off without losing your key, test the connection and change the model. To add a key, choose the provider, follow the link to get one, test it and then choose the model.
+- **AI options only when they work:** without an API key, or with the assistant off, **Improve with AI** and **Review with AI** are not shown, and **Import your CV** takes you to **AI Assistant**. While it is off, nothing is sent to your provider.
+- **Analytics cookies:** if your installation uses Google Analytics, you change this choice in **Account**.
+- **Database:** migration `0006` saves the order, and your projects start in the order you added them. Migration `0007` adds the switch of the assistant, which is on for the keys already saved.
 
 ## [0.11.1] - 2027-01-01
 

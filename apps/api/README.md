@@ -115,11 +115,12 @@ docker compose exec aptum python -m aptum_api.modules.users.cli set-role --email
 Each user saves a provider (`openai`, `anthropic`, `google` or `deepseek`), a model and a key; the key is never returned.
 
 - `POST /users/me/ai-settings/models` lists the provider's models, read live, and the one to preselect. Without `api_key` it uses the saved one, only for the saved provider.
+- `PATCH /users/me/ai-settings` turns AI on or off and keeps the key. While it is off, `credentials` raises an error, so no feature can call the provider.
 - `PUT /users/me/ai-settings` sends one tiny request to the model, billed by the provider, and saves only if it succeeds. Without `api_key` the saved one is kept, so the model can change alone.
 
 The API calls only the fixed addresses of these providers, so the server needs outbound HTTPS to them. A provider failure answers `400` with a short message; `401` and `403` stay reserved for the session.
 
-The key is encrypted with `secrets.key`, which the API creates in `APTUM_DATA_DIR`: keep that directory along with the database, or users have to save their keys again. In code, `AiSettingsService(db).credentials(user_id)` returns the provider, the model and the key, or `None`.
+The key is encrypted with `secrets.key`, which the API creates in `APTUM_DATA_DIR`: keep that directory along with the database, or users have to save their keys again. In code, `AiSettingsService(db).credentials(user_id)` returns the provider, the model and the key, or `None` without a key.
 
 ## Import a CV
 

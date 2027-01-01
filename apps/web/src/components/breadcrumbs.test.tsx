@@ -54,6 +54,6 @@ it('leaves the list out when the account has one CV', async () => {
 });
 
 it('names the other pages', () => {
-  setup('/dashboard/settings');
-  expect(screen.getByText('Settings').getAttribute('aria-current')).toBe('page');
+  setup('/dashboard/ai-assistant');
+  expect(screen.getByText('AI Assistant').getAttribute('aria-current')).toBe('page');
 });

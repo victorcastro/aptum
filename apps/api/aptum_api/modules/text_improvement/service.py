@@ -101,7 +101,7 @@ class TextImprovementService:
     def _model(self, user_id: int) -> ProviderModel:
         credentials = AiSettingsService(self.db).credentials(user_id)
         if credentials is None:
-            raise AptumError("Save your AI API key in Settings before improving a text")
+            raise AptumError("Save your AI API key in AI Assistant before improving a text")
         return ProviderModel(credentials.provider, credentials.model, credentials.api_key.get_secret_value())
 
     @staticmethod

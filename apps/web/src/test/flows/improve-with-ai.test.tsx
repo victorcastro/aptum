@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -67,6 +67,7 @@ type Reply = (init: RequestInit | undefined) => Response | Promise<Response>;
 
 interface Setup {
   provider?: () => string | null;
+  isEnabled?: () => boolean;
   start?: Reply;
   answer?: Reply;
   discard?: Reply;
@@ -76,6 +77,7 @@ function setup(
   sheet: (onOpenChange: (open: boolean) => void) => React.ReactElement,
   {
     provider = () => 'anthropic',
+    isEnabled = () => true,
     start = () => json(proposal),
     answer = () => json(proposal),
     discard = () => new Response(null, { status: 204 })
@@ -84,7 +86,12 @@ function setup(
   const onOpenChange = vi.fn();
   const fetchMock = stubFetch({
     'GET /api/proxy/users/me/ai-settings': () =>
-      json({ provider: provider(), model: 'model-1', api_key_hint: 'abcd' }),
+      json({
+        provider: provider(),
+        model: 'model-1',
+        api_key_hint: 'abcd',
+        is_enabled: isEnabled()
+      }),
     [`POST ${START}`]: start,
     [`POST ${START}/${DRAFT_ID}/answers`]: answer,
     [`DELETE ${START}/${DRAFT_ID}`]: discard
@@ -102,7 +109,8 @@ const about = (summary: string | null) => (onOpenChange: (open: boolean) => void
 type User = ReturnType<typeof userEvent.setup>;
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
-const click = (user: User, name: string | RegExp) => user.click(button(name));
+const click = async (user: User, name: string | RegExp) =>
+  user.click(await screen.findByRole('button', { name }));
 const dialog = (name: string) => screen.findByRole('dialog', { name });
 const editorOf = (name: string) => screen.findByRole('textbox', { name });
 const dialogGone = (name: string) =>
@@ -310,29 +318,48 @@ describe('Improve with AI', () => {
     expect(requests('DELETE')).toHaveLength(0);
   });
 
-  it('opens Settings in another tab without a key and notices the new key', async () => {
-    let provider: string | null = null;
-    const { user } = setup(about('I sell things.'), { provider: () => provider });
-    await click(user, 'Improve with AI: About');
-    const link = await screen.findByRole('link', { name: /Add API key/ });
-    expect(link.getAttribute('href')).toBe('/dashboard/settings#ai-key');
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
-
-    provider = 'openai';
-    fireEvent(document, new Event('visibilitychange', { bubbles: true }));
-    expect(await screen.findByText(/sent to OpenAI/)).toBeTruthy();
-    expect(button('Continue')).toBeTruthy();
+  it.each([
+    ['there is no key', { provider: () => null }],
+    ['AI is off', { isEnabled: () => false }]
+  ])('is not offered when %s', async (_name, options) => {
+    const { requests } = setup(about('I sell things.'), options);
+    await waitFor(() => expect(requests('GET')).toHaveLength(1));
+    await act(async () => undefined);
+    expect(screen.queryByRole('button', { name: /Improve with AI/ })).toBeNull();
   });
 
-  it('can also look for the key with a button', async () => {
+  it('is offered as soon as there is a key', async () => {
     let provider: string | null = null;
-    const { user } = setup(about(null), { provider: () => provider });
-    await click(user, 'Improve with AI: About');
-    await screen.findByRole('link', { name: /Add API key/ });
+    setup(about(null), { provider: () => provider });
+    await act(async () => undefined);
     provider = 'openai';
+    fireEvent(document, new Event('visibilitychange', { bubbles: true }));
+    expect(await screen.findByRole('button', { name: 'Improve with AI: About' })).toBeTruthy();
+  });
+
+  it.each([
+    ['the key is gone', 'Add API key', { provider: null, isEnabled: false }],
+    ['AI was turned off', 'Turn on AI', { provider: 'openai', isEnabled: false }]
+  ])('keeps the dialog and links to AI Assistant when %s', async (_name, action, lost) => {
+    let current: { provider: string | null; isEnabled: boolean } = {
+      provider: 'openai',
+      isEnabled: true
+    };
+    const { user } = setup(about('I sell things.'), {
+      provider: () => current.provider,
+      isEnabled: () => current.isEnabled
+    });
+    await openDescribe(user, 'About', 'I sell bread');
+    current = lost;
+    fireEvent(document, new Event('visibilitychange', { bubbles: true }));
+    const link = await screen.findByRole('link', { name: new RegExp(action) });
+    expect(link.getAttribute('href')).toBe('/dashboard/ai-assistant#ai-key');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    current = { provider: 'openai', isEnabled: true };
     await click(user, 'Check again');
-    expect(await screen.findByText(/sent to OpenAI/)).toBeTruthy();
+    const input = await within(await dialog('Improve with AI')).findByRole('textbox');
+    expect((input as HTMLTextAreaElement).value).toBe('I sell bread');
   });
 
   it.each(['Cancel', 'Close', 'Escape'])(

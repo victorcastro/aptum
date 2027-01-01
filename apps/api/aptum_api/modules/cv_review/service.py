@@ -87,5 +87,5 @@ class CVReviewService:
     def _credentials(self, user_id: int) -> AiCredentials:
         credentials = AiSettingsService(self.db).credentials(user_id)
         if credentials is None:
-            raise AptumError("Save your AI API key in Settings before the review with AI")
+            raise AptumError("Save your AI API key in AI Assistant before the review with AI")
         return credentials

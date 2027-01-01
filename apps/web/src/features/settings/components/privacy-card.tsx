@@ -6,10 +6,9 @@ import { useAnalyticsConsent } from '@/components/analytics/use-analytics-consen
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
-import { AiSettingsCard } from '@/features/ai-settings/components/ai-settings-card';
 import { gaId, setConsent } from '@/lib/analytics';
 
-function PrivacyCard() {
+export function PrivacyCard() {
   const switchId = useId();
   const consent = useAnalyticsConsent();
   if (consent === undefined || !gaId()) return null;
@@ -36,14 +35,5 @@ function PrivacyCard() {
         </Field>
       </CardContent>
     </Card>
-  );
-}
-
-export function SettingsView() {
-  return (
-    <div className='grid max-w-3xl items-start gap-4'>
-      <AiSettingsCard />
-      <PrivacyCard />
-    </div>
   );
 }

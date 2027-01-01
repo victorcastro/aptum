@@ -11,7 +11,7 @@ from aptum_api.core.config import get_settings
 from aptum_api.core.data_dir import data_path
 from aptum_api.core.dependencies import get_current_user, get_db
 from aptum_api.core.encryption import KEY_FILE
-from aptum_api.core.exceptions import ConflictError
+from aptum_api.core.exceptions import AptumError, ConflictError
 from aptum_api.main import app
 from aptum_api.modules.ai_settings.repository import AiSettingsRepository
 from aptum_api.modules.ai_settings.service import AiSettingsService
@@ -19,7 +19,7 @@ from aptum_api.modules.ai_settings.service import AiSettingsService
 URL = "/users/me/ai-settings"
 API_KEY = "sk-example-0000000000000abcd"
 OTHER_KEY = "sk-example-0000000000000wxyz"
-EMPTY = {"provider": None, "model": None, "api_key_hint": None}
+EMPTY = {"provider": None, "model": None, "api_key_hint": None, "is_enabled": False}
 
 
 @pytest.fixture
@@ -81,6 +81,7 @@ def test_the_key_is_stored_encrypted_and_never_returned(world):
         "provider": "anthropic",
         "model": "example-model",
         "api_key_hint": "abcd",
+        "is_enabled": True,
     }
     assert world.client.get(URL).json() == response.json()
     assert API_KEY not in world.saved[7].api_key_encrypted
@@ -113,8 +114,43 @@ def test_the_model_changes_without_typing_the_key_again(world):
         "provider": "anthropic",
         "model": "another-model",
         "api_key_hint": "abcd",
+        "is_enabled": True,
     }
     assert world.requests[-1].headers["authorization"] == f"Bearer {API_KEY}"
+
+
+def switch(world, is_enabled):
+    return world.client.patch(URL, json={"is_enabled": is_enabled})
+
+
+def test_ai_is_turned_off_and_on_without_losing_the_key(world):
+    save(world)
+    world.requests.clear()
+    off = switch(world, False)
+    assert off.json() == {
+        "provider": "anthropic",
+        "model": "example-model",
+        "api_key_hint": "abcd",
+        "is_enabled": False,
+    }
+    with pytest.raises(AptumError, match="turned off"):
+        AiSettingsService(world.db).credentials(7)
+    assert switch(world, True).json()["is_enabled"] is True
+    assert AiSettingsService(world.db).credentials(7).api_key.get_secret_value() == API_KEY
+    assert world.requests == []
+
+
+def test_a_new_model_does_not_turn_ai_on(world):
+    save(world)
+    switch(world, False)
+    assert save(world, api_key=None, model="another-model").json()["is_enabled"] is False
+
+
+def test_ai_cannot_be_switched_without_a_key(world):
+    response = switch(world, True)
+    assert response.status_code == 400
+    assert "Save your AI API key" in response.json()["detail"]
+    assert world.saved == {}
 
 
 @pytest.mark.parametrize(

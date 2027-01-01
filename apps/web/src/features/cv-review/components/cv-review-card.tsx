@@ -1,26 +1,33 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useId, useRef, useState } from 'react';
 
 import { Icons } from '@/components/icons';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AI_KEY_PATH } from '@/features/ai-settings/lib/ai-key-link';
 import { useGetCvReview } from '@/lib/api/generated/endpoints/cv-review/cv-review';
-import type { CVRead, ReviewRead, ScoreLevel } from '@/lib/api/generated/models';
+import type { ReviewRead, ScoreLevel } from '@/lib/api/generated/models';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
-import { useStoredAnalysis } from '../hooks/use-stored-analysis';
 import { contentKey, LEVEL_LABELS, orderedFindings } from '../lib/review';
 import { AnalysisDialog } from './analysis-dialog';
 import { AnalysisResult } from './analysis-result';
 import { CategoryScores } from './category-scores';
-import { FindingList, type FindingActionFor } from './finding-list';
+import { useCvReview } from './cv-review-provider';
+import { FindingList } from './finding-list';
 
 const COLUMN_QUERY = '(min-width: 90rem)';
+
+const ASK_FOR_AI = {
+  missing: 'Add API key to review with AI',
+  off: 'Turn on AI to review your CV'
+};
 
 const LEVEL_STYLE: Record<ScoreLevel, string> = {
   strong: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
@@ -59,10 +66,19 @@ function Score({ review: { score, level, findings } }: { review: ReviewRead }) {
   );
 }
 
-export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: FindingActionFor }) {
+export function CvReviewCard() {
+  const {
+    cv,
+    aiStatus,
+    canUseAi,
+    analysis,
+    storeAnalysis,
+    isReviewing,
+    setIsReviewing,
+    actionFor
+  } = useCvReview();
   const id = useId();
   const review = useGetCvReview();
-  const { analysis, storeAnalysis } = useStoredAnalysis(cv.id);
   const isMobile = useIsMobile();
   const isColumn = useMediaQuery(COLUMN_QUERY);
   const [isOpen, setIsOpen] = useState(false);
@@ -84,6 +100,11 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
     resultHeading.current = heading;
     if (isJustReviewed.current) heading?.focus();
   }, []);
+
+  const stopAsking = () => {
+    setIsReviewing(false);
+    setIsAsking(false);
+  };
 
   const ask = () => {
     isJustReviewed.current = false;
@@ -130,11 +151,19 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
                 {isOpen ? 'Hide details' : closedLabel}
               </Button>
             )}
-            {!isEmpty && (
+            {!isEmpty && canUseAi && (
               <Button type='button' variant='ai' size='sm' onClick={ask}>
                 <Icons.sparkles aria-hidden />
                 Review with AI
               </Button>
+            )}
+            {!isEmpty && (aiStatus === 'missing' || aiStatus === 'off') && (
+              <Link
+                href={AI_KEY_PATH}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                {ASK_FOR_AI[aiStatus]}
+              </Link>
             )}
           </div>
         </div>
@@ -150,7 +179,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
             {analysis && (
               <AnalysisResult
                 analysis={analysis}
-                isOutdated={analysis.contentKey !== contentKey(cv)}
+                isOutdated={contentKey(analysis.cv) !== contentKey(cv)}
                 headingRef={focusNewResult}
                 onRepeat={ask}
               />
@@ -173,14 +202,16 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
           <AnalysisDialog
             cv={cv}
             suggestedRole={review.data?.suggested_target_role ?? cv.headline}
+            isWorking={isReviewing}
+            onWorkingChange={setIsReviewing}
             finalFocus={() => !isJustReviewed.current || (resultHeading.current ?? false)}
             onDone={(done) => {
               isJustReviewed.current = true;
               storeAnalysis(done);
               setIsOpen(true);
-              setIsAsking(false);
+              stopAsking();
             }}
-            onClose={() => setIsAsking(false)}
+            onClose={stopAsking}
           />
         )}
       </CardContent>

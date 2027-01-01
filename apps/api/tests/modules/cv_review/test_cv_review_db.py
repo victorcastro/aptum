@@ -136,7 +136,7 @@ def test_what_an_analysis_needs(client, model, monkeypatch):
     assert client.post(ANALYSIS, json={"language": "fr"}).status_code == 422
     monkeypatch.setattr(AiSettingsService, "credentials", lambda self, user_id: None)
     response = analyse(client)
-    assert response.status_code == 400 and "Settings" in response.json()["detail"]
+    assert response.status_code == 400 and "AI Assistant" in response.json()["detail"]
     assert model.calls == [] and len(analyses) == 0
 
 

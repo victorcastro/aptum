@@ -23,7 +23,10 @@ const nextConfig: NextConfig = {
       process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : undefined
   },
   async redirects() {
-    return [{ source: '/dashboard/profiles', destination: '/dashboard/cvs', permanent: true }];
+    return [
+      { source: '/dashboard/profiles', destination: '/dashboard/cvs', permanent: true },
+      { source: '/dashboard/settings', destination: '/dashboard/ai-assistant', permanent: true }
+    ];
   },
   async headers() {
     return [

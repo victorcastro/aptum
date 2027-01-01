@@ -9,7 +9,8 @@ import type {
   CVRead,
   ReviewAnalysisRead,
   ReviewFinding,
-  ReviewRead
+  ReviewRead,
+  ReviewSection
 } from '@/lib/api/generated/models';
 import {
   countriesFixture,
@@ -132,13 +133,15 @@ interface Setup {
   review?: () => Response | Promise<Response>;
   analyse?: Reply;
   provider?: () => string | null;
+  isEnabled?: () => boolean;
 }
 
 function setup({
   cv = fullCv,
   review = () => json(reviewOf(ruleFinding)),
   analyse = () => json(analysis),
-  provider = () => 'deepseek'
+  provider = () => 'deepseek',
+  isEnabled = () => true
 }: Setup = {}) {
   let current = cv;
   const fetchMock = stubFetch({
@@ -152,7 +155,12 @@ function setup({
     [`POST ${ANALYSIS}`]: analyse,
     [`DELETE ${ANALYSIS}`]: () => new Response(null, { status: 204 }),
     'GET /api/proxy/users/me/ai-settings': () =>
-      json({ provider: provider(), model: 'model-1', api_key_hint: 'abcd' }),
+      json({
+        provider: provider(),
+        model: 'model-1',
+        api_key_hint: 'abcd',
+        is_enabled: isEnabled()
+      }),
     'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
     'GET /api/proxy/cvs/current/skill-categories': () => json([]),
     'GET /api/proxy/commons/countries': () => json(countriesFixture),
@@ -435,6 +443,8 @@ describe('from a finding to its form', () => {
   });
 });
 
+const returnToTab = () => fireEvent(document, new Event('visibilitychange', { bubbles: true }));
+
 describe('review with AI', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -620,17 +630,95 @@ describe('review with AI', () => {
     expect((await result()).getByText('Medium')).toBeTruthy();
   });
 
-  it('opens Settings without a key, keeps the score and notices the new key', async () => {
+  it('asks for a key instead of offering the review, and notices the new key', async () => {
     let provider: string | null = null;
     const { user } = setup({ provider: () => provider });
     expect(await screen.findByText('72')).toBeTruthy();
-    await click(user, 'Review with AI');
     const link = await screen.findByRole('link', { name: /Add API key/ });
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(screen.queryByRole('button', { name: 'Start review' })).toBeNull();
+    expect(link.getAttribute('href')).toBe('/dashboard/ai-assistant#ai-key');
+    expect(screen.queryByRole('button', { name: 'Review with AI' })).toBeNull();
     provider = 'openai';
     fireEvent(document, new Event('visibilitychange', { bubbles: true }));
+    await click(user, 'Review with AI');
     expect(await screen.findByText(/sent to OpenAI/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start review' })).toBeTruthy();
+  });
+
+  it('hides the result and its marks while AI is off, and brings them back', async () => {
+    let isEnabled = true;
+    const { user } = setup({ isEnabled: () => isEnabled });
+    await reviewWithAi(user);
+    await result();
+    isEnabled = false;
+    returnToTab();
+    expect(await screen.findByRole('link', { name: /Turn on AI/ })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Review with AI' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /AI note/ })).toBeNull();
+    expect(screen.getByText('72')).toBeTruthy();
+    isEnabled = true;
+    returnToTab();
+    expect(await result()).toBeTruthy();
+    expect(screen.getByRole('button', { name: /AI note/ })).toBeTruthy();
+  });
+});
+
+const statusOf = (section: ReviewSection) =>
+  document.getElementById(`cv-${section}`)!.getAttribute('data-review');
+
+describe('parts of the CV with notes of the AI', () => {
+  const note = { name: `1 AI note about ${job.position}` };
+
+  it('highlights only the entry with a note, and not what the rules found', async () => {
+    const { user } = setup();
+    await screen.findByText('72');
+    expect(screen.queryByRole('button', { name: /AI note/ })).toBeNull();
+    await reviewWithAi(user);
+    const mark = await screen.findByRole('button', note);
+    expect(mark.closest('li')!.getAttribute('data-review')).toBe('flagged');
+    expect(screen.getAllByRole('button', { name: /AI note/ })).toHaveLength(1);
+    expect(statusOf('skills')).toBe('idle');
+  });
+
+  it('opens the form of the note from its entry, in its field', async () => {
+    const { user } = setup();
+    await reviewWithAi(user);
+    await user.click(await screen.findByRole('button', note));
+    const notes = within(await screen.findByRole('dialog', { name: 'What the AI noticed' }));
+    expect(notes.getByText(aiFinding.detail)).toBeTruthy();
+    await user.click(notes.getByRole('button', { name: /^Edit Di cuánto/ }));
+    expect(await screen.findByRole('dialog', { name: 'Edit experience' })).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Responsibility 2' }))
+    );
+  });
+
+  it('stops highlighting when the text of the note changes', async () => {
+    const { user, queryClient } = setup();
+    await reviewWithAi(user);
+    await screen.findByRole('button', note);
+    const [first, ...others] = fullCv.experiences!;
+    act(() => {
+      queryClient.setQueryData<CVRead>(getReadMyCvQueryKey(), {
+        ...fullCv,
+        experiences: [{ ...first, functions: [{ id: 2, description: 'Balanced it' }] }, ...others]
+      });
+    });
+    expect(await screen.findByText('Changed since the AI review')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /AI note/ })).toBeNull();
+  });
+
+  it('marks what is under review, and clears it when the review fails or stops', async () => {
+    let attempts = 0;
+    const { user } = setup({
+      analyse: (init) => (++attempts === 2 ? json({ detail: 'No' }, 400) : pending()(init))
+    });
+    await reviewWithAi(user);
+    await waitFor(() => expect(statusOf('experience')).toBe('reviewing'));
+    expect(statusOf('skills')).toBe('idle');
+    await click(user, 'Cancel');
+    await click(user, 'Stop review');
+    await waitFor(() => expect(statusOf('experience')).toBe('idle'));
+    await reviewWithAi(user);
+    expect((await screen.findByRole('alert')).textContent).toBe('No');
+    expect(statusOf('experience')).toBe('idle');
   });
 });

@@ -41,7 +41,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { NavGroup } from '@/types';
-import { preferenceNavItems } from '@/config/nav-config';
+import { settingsNavItems } from '@/config/nav-config';
 import { findActiveNavItem } from '@/lib/active-nav-item';
 import { HOME_PATH } from '@/lib/auth/constants';
 import { AptumIcon } from '@/components/brand';
@@ -125,7 +125,7 @@ export default function AppSidebar({ installationName }: { installationName: str
       <SidebarContent className='overflow-x-hidden'>
         <CvNavGroup />
         <NavGroupMenu
-          group={{ label: 'Preferences', items: preferenceNavItems }}
+          group={{ label: 'Settings', items: settingsNavItems }}
           pathname={pathname}
           onNavigate={() => setOpenMobile(false)}
         />
