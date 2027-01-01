@@ -14,3 +14,8 @@ def test_migrations_are_named_after_a_released_or_current_api_version():
         match = MIGRATION_NAME.fullmatch(name)
         assert match, name
         assert tuple(int(part) for part in match.groups()) <= current, name
+
+
+def test_each_api_version_has_one_migration_at_most():
+    versions = [path.name.split("_v")[1].split("_")[:3] for path in (MIGRATIONS / "versions").glob("*.py")]
+    assert len(versions) == len({tuple(version) for version in versions}), sorted(versions)

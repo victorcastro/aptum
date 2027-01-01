@@ -129,7 +129,7 @@ def _failure(
         and any(term in message for term in STRUCTURED_OUTPUT_TERMS)
     ):
         return ProviderError(
-            "This model cannot do this task; choose another one in Settings"
+            "This model cannot do this task; choose another one in AI Assistant"
         )
     if (testing_model and status in (400, 404, 422)) or (generating and status == 404):
         return ProviderError(
@@ -207,7 +207,7 @@ class ProviderClient:
         except httpx.ReadTimeout:
             name = PROVIDER_NAMES[self.provider]
             logger.warning("%s took too long to answer", name)
-            raise ProviderError(f"{name} took too long to answer; try again, or choose a faster model in Settings") from None
+            raise ProviderError(f"{name} took too long to answer; try again, or choose a faster model in AI Assistant") from None
         except httpx.HTTPError as exc:
             name = PROVIDER_NAMES[self.provider]
             logger.warning("%s could not be reached: %s", name, type(exc).__name__)

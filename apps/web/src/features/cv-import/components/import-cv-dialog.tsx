@@ -22,6 +22,7 @@ import {
 import { LoadingButton } from '@/components/ui/loading-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AI_KEY_PATH } from '@/features/ai-settings/lib/ai-key-link';
+import { AI_UNAVAILABLE, aiStatus } from '@/features/ai-settings/lib/ai-status';
 import { providerName } from '@/features/ai-settings/schemas/ai-settings';
 import { useInvalidateCurrentCv } from '@/features/cvs/hooks/use-current-cv';
 import { isEmptyCv } from '@/features/cvs/lib/empty-cv';
@@ -120,13 +121,13 @@ function FileStep({
   if (!settings.data) {
     return <SectionLoadError error={settings.error} onRetry={() => void settings.refetch()} />;
   }
-  const { provider } = settings.data;
-  if (!provider) {
+  const status = aiStatus(settings.data);
+  if (status !== 'ready') {
     return (
       <div className='flex flex-col items-start gap-3'>
-        <p>You need your own API key to use AI.</p>
+        <p>{AI_UNAVAILABLE[status].text}</p>
         <Link href={AI_KEY_PATH} className={buttonVariants()}>
-          Add API key
+          {AI_UNAVAILABLE[status].action}
         </Link>
       </div>
     );
@@ -134,8 +135,8 @@ function FileStep({
   return (
     <>
       <p>
-        The text of your CV, contact details included, is sent to {providerName(provider)}, your AI
-        provider, which charges you for it.
+        The text of your CV, contact details included, is sent to{' '}
+        {providerName(settings.data.provider)}, your AI provider, which charges you for it.
       </p>
       <FileDropzone
         label='CV file'

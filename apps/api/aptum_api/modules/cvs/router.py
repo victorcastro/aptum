@@ -36,6 +36,7 @@ from aptum_api.modules.cvs.schemas import (
     LanguageRead,
     LanguageUpdate,
     ProjectCreate,
+    ProjectOrder,
     ProjectRead,
     ProjectUpdate,
 )
@@ -194,6 +195,20 @@ def list_projects(
     cv_id: UUID | None = Depends(get_selected_cv_id),
 ):
     return CVService(db, cv_id).list_rows(current_user.id, Project)
+
+
+@router.put("/projects/order", response_model=list[ProjectRead])
+def reorder_projects(
+    data: ProjectOrder,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    cv_id: UUID | None = Depends(get_selected_cv_id),
+):
+    """Sets the print order of the projects. `ids` must list every project of the CV exactly
+    once, hidden ones included. Returns the projects in the new order.
+
+    400 ids repeated, missing or not in the CV; 401 bad token; 404 no CV; 422 empty ids."""
+    return CVService(db, cv_id).reorder_projects(current_user.id, data)
 
 
 @router.post("/projects", response_model=ProjectRead, status_code=201)

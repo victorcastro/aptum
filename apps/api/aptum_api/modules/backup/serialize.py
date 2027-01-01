@@ -28,6 +28,10 @@ def _by_id(rows) -> list:
     return sorted(rows, key=lambda row: row.id)
 
 
+def _by_position(rows) -> list:
+    return sorted(rows, key=lambda row: (row.position or 0, row.id))
+
+
 def _company(company: Company) -> BackupCompany:
     return _build(BackupCompany, company, industry=company.industry.name if company.industry else None)
 
@@ -45,7 +49,7 @@ def _experience(row: Experience) -> BackupExperience:
 
 def _skill_names(rows: list[CVSkill], category_id: int | None) -> list[str]:
     group = [row for row in rows if row.category_id == category_id]
-    return [row.skill.name for row in sorted(group, key=lambda row: (row.position or 0, row.id))]
+    return [row.skill.name for row in _by_position(group)]
 
 
 def serialize_cv(cv: CV, categories: list[SkillCategory]) -> BackupCV:
@@ -63,5 +67,5 @@ def serialize_cv(cv: CV, categories: list[SkillCategory]) -> BackupCV:
         other_skills=_skill_names(cv.skills, None),
         languages=[_build(BackupLanguage, row) for row in _by_id(cv.languages)],
         certifications=[_build(BackupCertification, row) for row in _by_id(cv.certifications)],
-        projects=[_build(BackupProject, row) for row in _by_id(cv.projects)],
+        projects=[_build(BackupProject, row) for row in _by_position(cv.projects)],
     )

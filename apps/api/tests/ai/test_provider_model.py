@@ -320,8 +320,8 @@ def test_a_wrong_answer_is_rejected(world, provider, text, detail, caplog):
 @pytest.mark.parametrize(
     ("status", "text", "detail"),
     [
-        (400, "json_schema is not supported by this model", "choose another one in Settings"),
-        (400, "Schema is too complex for compilation.", "choose another one in Settings"),
+        (400, "json_schema is not supported by this model", "choose another one in AI Assistant"),
+        (400, "Schema is too complex for compilation.", "choose another one in AI Assistant"),
         (400, "Something else", "did not accept the request"),
         (404, "Not found", "model is not available"),
         (401, "", "rejected this API key"),

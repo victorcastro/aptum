@@ -2,13 +2,13 @@
 
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { ReviewAnalysisRead, TextLanguage } from '@/lib/api/generated/models';
+import type { CVRead, ReviewAnalysisRead, TextLanguage } from '@/lib/api/generated/models';
 
 export interface StoredAnalysis {
   result: ReviewAnalysisRead;
   targetRole: string;
   language: TextLanguage;
-  contentKey: string;
+  cv: CVRead;
 }
 
 export function useStoredAnalysis(cvId: string) {

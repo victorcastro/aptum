@@ -95,10 +95,10 @@ export const adminNavGroups: NavGroup[] = [
 
 export const CVS_PATH = '/dashboard/cvs';
 
-export const settingsNavItem: NavItem = {
-  title: 'Settings',
-  url: '/dashboard/settings',
-  icon: 'settings',
+export const aiAssistantNavItem: NavItem = {
+  title: 'AI Assistant',
+  url: '/dashboard/ai-assistant',
+  icon: 'sparkles',
   shortcut: ['g', ',']
 };
 
@@ -108,7 +108,7 @@ export const backupsNavItem: NavItem = {
   icon: 'download'
 };
 
-export const preferenceNavItems: NavItem[] = [settingsNavItem, backupsNavItem];
+export const settingsNavItems: NavItem[] = [aiAssistantNavItem, backupsNavItem];
 
 export const accountNavItems: NavItem[] = [
   { title: 'Account', url: '/dashboard/account', icon: 'account' }

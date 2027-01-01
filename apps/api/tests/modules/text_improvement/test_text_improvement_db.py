@@ -181,7 +181,7 @@ def test_a_failed_start_leaves_nothing(client, model, monkeypatch):
     assert start(client).status_code == 500
     monkeypatch.setattr(AiSettingsService, "credentials", lambda self, user_id: None)
     response = start(client)
-    assert response.status_code == 400 and "Settings" in response.json()["detail"]
+    assert response.status_code == 400 and "AI Assistant" in response.json()["detail"]
     assert len(improvements) == 0
 
 

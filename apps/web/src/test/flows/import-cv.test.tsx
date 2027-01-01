@@ -91,6 +91,7 @@ const pdf = (name = 'my-cv.pdf', content = 'cv') => new File([content], name);
 interface Setup {
   cv?: CVRead;
   provider?: string | null;
+  isEnabled?: boolean;
   start?: (init: RequestInit | undefined) => Response | Promise<Response>;
   confirm?: () => Response | Promise<Response>;
   readCv?: () => CVRead;
@@ -100,6 +101,7 @@ interface Setup {
 function setup({
   cv = emptyCvFixture,
   provider = 'anthropic',
+  isEnabled = true,
   start = () => json(draft, 201),
   confirm,
   readCv,
@@ -109,7 +111,12 @@ function setup({
   const fetchMock = stubFetch({
     'GET /api/proxy/cvs/current': () => json(readCv?.() ?? current),
     'GET /api/proxy/users/me/ai-settings': () =>
-      json({ provider, model: provider && 'model-1', api_key_hint: provider && 'abcd' }),
+      json({
+        provider,
+        model: provider && 'model-1',
+        api_key_hint: provider && 'abcd',
+        is_enabled: isEnabled
+      }),
     'GET /api/proxy/cvs/current/review': () => json(reviewFixture),
     'GET /api/proxy/cvs/current/skills/grouped': () => json({ total: 0, groups: [] }),
     'GET /api/proxy/commons/countries': () => json(countriesFixture),
@@ -171,12 +178,16 @@ describe('Import CV', () => {
     expect(screen.queryByText(/sample data/)).toBeNull();
   });
 
-  it('sends people without an AI key to the place to add it', async () => {
-    setup({ provider: null });
-    await openDialog();
-    const link = await screen.findByRole('link', { name: 'Add API key' });
-    expect(link.getAttribute('href')).toBe('/dashboard/settings#ai-key');
-    expect(screen.queryByLabelText('CV file')).toBeNull();
+  it.each([
+    ['there is no key', { provider: null }, /Add your own API key/],
+    ['AI is off', { isEnabled: false }, /Turn on the AI Assistant/]
+  ])('leads to AI Assistant when %s', async (_name, options, text) => {
+    setup(options);
+    expect(await screen.findByText(text)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Import your CV' });
+    expect(link.getAttribute('href')).toBe('/dashboard/ai-assistant#ai-key');
+    expect(screen.queryByRole('button', { name: 'Import your CV' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Enter it manually' })).toBeTruthy();
   });
 
   it.each([

@@ -78,7 +78,7 @@ EXCLUDED = {
     "cv_languages": {"id", "cv_id"},
     "cv_skills": {"id", "cv_id", "skill_id", "category_id", "position"},
     "certifications": {"id", "cv_id", "created_at", "updated_at"},
-    "projects": {"id", "cv_id", "created_at", "updated_at"},
+    "projects": {"id", "cv_id", "position", "created_at", "updated_at"},
 }
 SCHEMAS = {
     "cvs": schemas.BackupCV,
@@ -94,7 +94,7 @@ SCHEMAS = {
 @pytest.mark.parametrize("model", [CV, *COPIED_MODELS], ids=lambda model: model.__tablename__)
 def test_no_column_is_left_out_of_the_backup(model):
     """A new column goes in the file, or in EXCLUDED when it is an id, a date or a derived value.
-    Functions and skills are lists of names in the file, and their order is the position."""
+    Functions and skills are lists of names in the file, and the order of the lists is the position."""
     table = model.__tablename__
     exported = set(SCHEMAS[table].model_fields) if table in SCHEMAS else set()
     assert {column.key for column in model.__table__.columns} - exported == EXCLUDED[table]

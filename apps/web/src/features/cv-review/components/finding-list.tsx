@@ -39,7 +39,7 @@ interface FindingRowProps {
   actionFor: FindingActionFor;
 }
 
-function FindingRow({ cv, finding, showsSource, aiLanguage, actionFor }: FindingRowProps) {
+export function FindingRow({ cv, finding, showsSource, aiLanguage, actionFor }: FindingRowProps) {
   const id = useId();
   const { label, icon: SeverityIcon, text } = SEVERITY_STYLE[finding.severity];
   const isFromAi = finding.source === 'ai';

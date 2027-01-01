@@ -12,6 +12,7 @@ from aptum_api.modules.ai_settings.schemas import (
     AiModelsRequest,
     AiSettingsRead,
     AiSettingsUpdate,
+    AiSwitchUpdate,
 )
 
 
@@ -23,11 +24,12 @@ class AiSettingsService:
     def read(self, user_id: int) -> AiSettingsRead:
         settings = self.repository.find(user_id)
         if settings is None:
-            return AiSettingsRead(provider=None, model=None, api_key_hint=None)
+            return AiSettingsRead(provider=None, model=None, api_key_hint=None, is_enabled=False)
         return AiSettingsRead(
             provider=AiProvider(settings.provider),
             model=settings.model,
             api_key_hint=settings.api_key_hint,
+            is_enabled=settings.is_enabled,
         )
 
     def models(self, user_id: int, data: AiModelsRequest) -> AiModelsRead:
@@ -50,12 +52,20 @@ class AiSettingsService:
                 "Your AI API key changed while it was being tested; try again"
             )
         if settings is None:
-            settings = UserAiSettings(user_id=user_id)
+            settings = UserAiSettings(user_id=user_id, is_enabled=True)
             self.repository.add(settings)
         settings.provider = data.provider.value
         settings.model = data.model
         settings.api_key_encrypted = encrypted
         settings.api_key_hint = api_key[-4:]
+        self.db.commit()
+        return self.read(user_id)
+
+    def switch(self, user_id: int, data: AiSwitchUpdate) -> AiSettingsRead:
+        settings = self.repository.find(user_id)
+        if settings is None:
+            raise AptumError("Save your AI API key before turning AI on or off")
+        settings.is_enabled = data.is_enabled
         self.db.commit()
         return self.read(user_id)
 
@@ -66,10 +76,13 @@ class AiSettingsService:
             self.db.commit()
 
     def credentials(self, user_id: int) -> AiCredentials | None:
-        """For the AI features: the provider, model and key in clear, or None when the user has not saved one."""
+        """For the AI features: the provider, model and key in clear, or None when the user has not saved one.
+        Raises an error when the user turned AI off."""
         settings = self.repository.find(user_id)
         if settings is None:
             return None
+        if not settings.is_enabled:
+            raise AptumError("AI is turned off; turn it on in AI Assistant")
         return AiCredentials(
             provider=AiProvider(settings.provider),
             model=settings.model,
@@ -87,5 +100,5 @@ class AiSettingsService:
             return decrypt(settings.api_key_encrypted)
         except UnreadableSecretError as exc:
             raise ConflictError(
-                "Your AI API key can no longer be read; save it again in Settings"
+                "Your AI API key can no longer be read; save it again in AI Assistant"
             ) from exc

@@ -7,7 +7,7 @@ import {
   accountNavItems,
   adminNavGroups,
   cvNavItem,
-  preferenceNavItems
+  settingsNavItems
 } from '@/config/nav-config';
 import { useCvs } from '@/features/cvs/hooks/use-cvs';
 import { DASHBOARD_PATH } from '@/lib/auth/constants';
@@ -24,7 +24,7 @@ const titlesByUrl = new Map([
     cvNavItem,
     ...adminNavGroups.flatMap((group) => group.items),
     ...accountNavItems,
-    ...preferenceNavItems
+    ...settingsNavItems
   ].map((item) => [item.url, item.title] as const)
 ]);
 

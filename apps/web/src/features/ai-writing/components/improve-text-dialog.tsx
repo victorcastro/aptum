@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { Icons } from '@/components/icons';
 import { AlertModal } from '@/components/modal/alert-modal';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -16,8 +17,9 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { AiKeyMissing } from '@/features/ai-settings/components/ai-key-missing';
+import { AiUnavailable } from '@/features/ai-settings/components/ai-unavailable';
 import { useFreshAiSettings } from '@/features/ai-settings/hooks/use-fresh-ai-settings';
+import { aiStatus, usableProvider } from '@/features/ai-settings/lib/ai-status';
 import { providerName } from '@/features/ai-settings/schemas/ai-settings';
 import { useLeaveWarning } from '@/hooks/use-leave-warning';
 import { errorMessage } from '@/lib/api/errors';
@@ -224,7 +226,8 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
   };
 
   const chosen = passages.map(({ text }) => text.trim()).filter(Boolean);
-  const provider = settings.data?.provider;
+  const provider = usableProvider(settings.data);
+  const status = settings.data && aiStatus(settings.data);
   const problem = descriptionError(description, source.current);
   const { title, description: help } = STEP_TEXT[step];
 
@@ -254,8 +257,9 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
           {step === 'describe' && settings.isError && !settings.data && (
             <SectionLoadError error={settings.error} onRetry={() => void settings.refetch()} />
           )}
-          {step !== 'review' && settings.data && !provider && (
-            <AiKeyMissing
+          {step !== 'review' && (status === 'missing' || status === 'off') && (
+            <AiUnavailable
+              reason={status}
               isChecking={settings.isFetching}
               onCheck={() => void settings.refetch()}
             />
@@ -309,16 +313,19 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
             {step === 'review' ? 'Discard' : 'Cancel'}
           </Button>
           {step === 'describe' && provider && (
-            <Button type='button' disabled={isWorking} onClick={describe}>
+            <Button type='button' variant='ai-solid' disabled={isWorking} onClick={describe}>
+              <Icons.sparkles aria-hidden />
               Continue
             </Button>
           )}
           {stage.step === 'questions' && (
             <Button
               type='button'
+              variant='ai-solid'
               disabled={isWorking}
               onClick={() => answer(stage.id, stage.questions)}
             >
+              <Icons.sparkles aria-hidden />
               Write my text
             </Button>
           )}

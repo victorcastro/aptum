@@ -121,7 +121,7 @@ export function UsersTable() {
               cell: ({ row }) => {
                 const isSelf = row.original.id === me?.id;
                 const block = isSelf
-                  ? 'Change your own password in Settings'
+                  ? 'Change your own password in Account'
                   : userManageBlock(
                       me,
                       roleList.find((role) => role.name === row.original.role)

@@ -4,17 +4,21 @@ import { Icons } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { AI_KEY_PATH } from '../lib/ai-key-link';
+import { AI_UNAVAILABLE } from '../lib/ai-status';
 
-export function AiKeyMissing({
+export function AiUnavailable({
+  reason,
   isChecking,
   onCheck
 }: {
+  reason: keyof typeof AI_UNAVAILABLE;
   isChecking: boolean;
   onCheck: () => void;
 }) {
+  const { text, action } = AI_UNAVAILABLE[reason];
   return (
     <div className='flex flex-col items-start gap-3'>
-      <p>You need your own API key to use AI.</p>
+      <p>{text}</p>
       <div className='flex flex-wrap gap-2'>
         <a
           href={AI_KEY_PATH}
@@ -22,7 +26,7 @@ export function AiKeyMissing({
           rel='noopener noreferrer'
           className={buttonVariants()}
         >
-          Add API key
+          {action}
           <Icons.externalLink aria-hidden />
           <span className='sr-only'>(opens in a new tab)</span>
         </a>

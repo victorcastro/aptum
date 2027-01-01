@@ -11,6 +11,7 @@ from aptum_api.modules.ai_settings.schemas import (
     AiModelsRequest,
     AiSettingsRead,
     AiSettingsUpdate,
+    AiSwitchUpdate,
 )
 from aptum_api.modules.ai_settings.service import AiSettingsService
 from aptum_api.modules.users.models import User
@@ -42,7 +43,8 @@ router = APIRouter(
 def read_my_ai_settings(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ) -> AiSettingsRead:
-    """The caller's AI provider, model and the last 4 characters of their key, all null until one is saved.
+    """The caller's AI provider, model and the last 4 characters of their key, all null until one is saved,
+    and whether AI is turned on.
     The key itself is never returned. 401 bad token; 403 inactive user."""
     return AiSettingsService(db).read(user.id)
 
@@ -74,6 +76,19 @@ def save_my_ai_settings(
     403 inactive user; 409 the saved key can no longer be read or changed meanwhile;
     503 when the data directory cannot be written."""
     return AiSettingsService(db).save(user.id, data)
+
+
+@router.patch("")
+def switch_my_ai(
+    data: AiSwitchUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AiSettingsRead:
+    """Turns the AI features of the caller on or off. The key stays saved, and while AI is off nothing is
+    sent to the provider for them.
+
+    400 no key saved; 401 bad token; 403 inactive user."""
+    return AiSettingsService(db).switch(user.id, data)
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)

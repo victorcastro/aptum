@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { Icons } from '@/components/icons';
 import { AlertModal } from '@/components/modal/alert-modal';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -18,8 +19,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { AiKeyMissing } from '@/features/ai-settings/components/ai-key-missing';
+import { AiUnavailable } from '@/features/ai-settings/components/ai-unavailable';
 import { useFreshAiSettings } from '@/features/ai-settings/hooks/use-fresh-ai-settings';
+import { aiStatus, usableProvider } from '@/features/ai-settings/lib/ai-status';
 import { providerName } from '@/features/ai-settings/schemas/ai-settings';
 import { TextLanguageField } from '@/features/ai-writing/components/text-language-field';
 import { suggestedLanguage } from '@/features/ai-writing/lib/text-improvement';
@@ -31,7 +33,6 @@ import { analyseCv, cancelCvAnalysis } from '@/lib/api/generated/endpoints/cv-re
 import { updateMyCv } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type { CVRead } from '@/lib/api/generated/models';
 import type { StoredAnalysis } from '../hooks/use-stored-analysis';
-import { contentKey } from '../lib/review';
 
 const MAX_ROLE_LENGTH = 255;
 
@@ -44,7 +45,9 @@ function cancelAnalysis() {
 interface AnalysisDialogProps {
   cv: CVRead;
   suggestedRole: string | null;
+  isWorking: boolean;
   finalFocus: () => HTMLElement | boolean;
+  onWorkingChange: (isWorking: boolean) => void;
   onDone: (analysis: StoredAnalysis) => void;
   onClose: () => void;
 }
@@ -52,7 +55,9 @@ interface AnalysisDialogProps {
 export function AnalysisDialog({
   cv,
   suggestedRole,
+  isWorking,
   finalFocus,
+  onWorkingChange,
   onDone,
   onClose
 }: AnalysisDialogProps) {
@@ -61,7 +66,6 @@ export function AnalysisDialog({
   const [role, setRole] = useState(suggestedRole ?? '');
   const [roleError, setRoleError] = useState<string>();
   const [language, setLanguage] = useState(suggestedLanguage);
-  const [isWorking, setIsWorking] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [error, setError] = useState<string>();
   const settings = useFreshAiSettings();
@@ -70,7 +74,8 @@ export function AnalysisDialog({
   const isAnalysing = useRef(false);
   const body = useRef<HTMLDivElement>(null);
   const roleInput = useRef<HTMLInputElement>(null);
-  const provider = settings.data?.provider;
+  const provider = usableProvider(settings.data);
+  const status = settings.data && aiStatus(settings.data);
 
   useLeaveWarning(isWorking);
   useEffect(
@@ -90,7 +95,7 @@ export function AnalysisDialog({
     }
     isAnalysing.current = true;
     const result = await analyseCv({ language }, { signal });
-    return { result, targetRole, language, contentKey: contentKey(reviewed) };
+    return { result, targetRole, language, cv: reviewed };
   };
 
   const start = async () => {
@@ -102,7 +107,7 @@ export function AnalysisDialog({
     }
     const { signal } = (request.current = new AbortController());
     setError(undefined);
-    setIsWorking(true);
+    onWorkingChange(true);
     body.current?.focus();
     try {
       const analysis = await analyse(signal, targetRole);
@@ -112,7 +117,7 @@ export function AnalysisDialog({
     } catch (failure) {
       if (signal.aborted) return;
       isAnalysing.current = false;
-      setIsWorking(false);
+      onWorkingChange(false);
       setIsLeaving(false);
       setError(errorMessage(failure, 'Could not review your CV. Try again.'));
       if (failure instanceof ApiError && failure.status === 400) void settings.refetch();
@@ -147,8 +152,9 @@ export function AnalysisDialog({
           {settings.isError && !settings.data && (
             <SectionLoadError error={settings.error} onRetry={() => void settings.refetch()} />
           )}
-          {settings.data && !provider && (
-            <AiKeyMissing
+          {(status === 'missing' || status === 'off') && (
+            <AiUnavailable
+              reason={status}
               isChecking={settings.isFetching}
               onCheck={() => void settings.refetch()}
             />
@@ -214,7 +220,13 @@ export function AnalysisDialog({
             Cancel
           </Button>
           {provider && (
-            <Button type='button' disabled={isWorking} onClick={() => void start()}>
+            <Button
+              type='button'
+              variant='ai-solid'
+              disabled={isWorking}
+              onClick={() => void start()}
+            >
+              <Icons.sparkles aria-hidden />
               Start review
             </Button>
           )}

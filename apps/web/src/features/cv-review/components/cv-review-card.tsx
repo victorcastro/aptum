@@ -1,22 +1,33 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useId, useRef, useState } from 'react';
 
 import { Icons } from '@/components/icons';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AI_KEY_PATH } from '@/features/ai-settings/lib/ai-key-link';
 import { useGetCvReview } from '@/lib/api/generated/endpoints/cv-review/cv-review';
-import type { CVRead, ReviewRead, ScoreLevel } from '@/lib/api/generated/models';
+import type { ReviewRead, ScoreLevel } from '@/lib/api/generated/models';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
-import { useStoredAnalysis } from '../hooks/use-stored-analysis';
 import { contentKey, LEVEL_LABELS, orderedFindings } from '../lib/review';
 import { AnalysisDialog } from './analysis-dialog';
 import { AnalysisResult } from './analysis-result';
 import { CategoryScores } from './category-scores';
-import { FindingList, type FindingActionFor } from './finding-list';
+import { useCvReview } from './cv-review-provider';
+import { FindingList } from './finding-list';
+
+const COLUMN_QUERY = '(min-width: 90rem)';
+
+const ASK_FOR_AI = {
+  missing: 'Add API key to review with AI',
+  off: 'Turn on AI to review your CV'
+};
 
 const LEVEL_STYLE: Record<ScoreLevel, string> = {
   strong: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
@@ -55,10 +66,21 @@ function Score({ review: { score, level, findings } }: { review: ReviewRead }) {
   );
 }
 
-export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: FindingActionFor }) {
+export function CvReviewCard() {
+  const {
+    cv,
+    aiStatus,
+    canUseAi,
+    analysis,
+    storeAnalysis,
+    isReviewing,
+    setIsReviewing,
+    actionFor
+  } = useCvReview();
   const id = useId();
   const review = useGetCvReview();
-  const { analysis, storeAnalysis } = useStoredAnalysis(cv.id);
+  const isMobile = useIsMobile();
+  const isColumn = useMediaQuery(COLUMN_QUERY);
   const [isOpen, setIsOpen] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
   const isJustReviewed = useRef(false);
@@ -68,10 +90,21 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
   const isEmpty = review.data?.score === null;
   const hasDetails = shown !== undefined && (!isEmpty || analysis !== undefined);
 
+  const closedLabel = !isMobile
+    ? 'Show details'
+    : shown?.findings.length
+      ? 'See what to improve'
+      : 'See your score by part';
+
   const focusNewResult = useCallback((heading: HTMLHeadingElement | null) => {
     resultHeading.current = heading;
     if (isJustReviewed.current) heading?.focus();
   }, []);
+
+  const stopAsking = () => {
+    setIsReviewing(false);
+    setIsAsking(false);
+  };
 
   const ask = () => {
     isJustReviewed.current = false;
@@ -82,7 +115,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
     <Card
       role='region'
       aria-labelledby={`${id}-title`}
-      className='dark:[--muted-foreground:var(--color-neutral-400)]'
+      className='bg-linear-to-l min-[90rem]:max-h-[calc(100dvh-5.5rem)] min-[90rem]:overflow-y-auto min-[90rem]:bg-linear-to-b from-violet-500/15 via-purple-500/6 to-violet-500/3 ring-violet-500/25 [--muted-foreground:var(--color-neutral-600)] dark:from-violet-500/20 dark:via-purple-500/10 dark:to-violet-500/4 dark:ring-violet-400/25 dark:[--muted-foreground:var(--color-neutral-400)]'
     >
       <CardContent className='flex flex-col gap-4'>
         <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
@@ -94,15 +127,15 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
               <Skeleton className='h-9 w-52' role='status' aria-label='Loading your score' />
             )}
             {review.data && <Score review={review.data} />}
-            {review.data && !isEmpty && (
+            {review.data && !isEmpty && (!isMobile || isOpen) && (
               <p className='text-muted-foreground max-w-prose text-sm'>
                 A guide to how complete and detailed your CV is. It does not judge your writing or
                 spelling, or predict what a company or a filter will decide.
               </p>
             )}
           </div>
-          <div className='flex flex-wrap items-center gap-2'>
-            {hasDetails && (
+          <div className='flex flex-wrap items-center gap-2 max-md:w-full max-md:justify-between'>
+            {hasDetails && !isColumn && (
               <Button
                 type='button'
                 variant='ghost'
@@ -115,14 +148,22 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
                   aria-hidden
                   className={cn('transition-transform', isOpen && 'rotate-180')}
                 />
-                {isOpen ? 'Hide details' : 'Show details'}
+                {isOpen ? 'Hide details' : closedLabel}
               </Button>
             )}
-            {!isEmpty && (
-              <Button type='button' variant='outline' size='sm' onClick={ask}>
+            {!isEmpty && canUseAi && (
+              <Button type='button' variant='ai' size='sm' onClick={ask}>
                 <Icons.sparkles aria-hidden />
                 Review with AI
               </Button>
+            )}
+            {!isEmpty && (aiStatus === 'missing' || aiStatus === 'off') && (
+              <Link
+                href={AI_KEY_PATH}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                {ASK_FOR_AI[aiStatus]}
+              </Link>
             )}
           </div>
         </div>
@@ -132,20 +173,20 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
         {hasDetails && (
           <div
             id={`${id}-details`}
-            hidden={!isOpen}
+            hidden={!isOpen && !isColumn}
             className='flex flex-col gap-6 [&[hidden]]:hidden'
           >
             {analysis && (
               <AnalysisResult
                 analysis={analysis}
-                isOutdated={analysis.contentKey !== contentKey(cv)}
+                isOutdated={contentKey(analysis.cv) !== contentKey(cv)}
                 headingRef={focusNewResult}
                 onRepeat={ask}
               />
             )}
-            <div className='grid items-start gap-6 lg:grid-cols-3'>
+            <div className='grid items-start gap-6 lg:grid-cols-3 min-[90rem]:grid-cols-1'>
               {!isEmpty && <CategoryScores categories={shown.categories} />}
-              <div className='min-w-0 lg:col-span-2'>
+              <div className='min-w-0 lg:col-span-2 min-[90rem]:col-span-1'>
                 <FindingList
                   cv={cv}
                   findings={orderedFindings(shown, analysis?.result)}
@@ -161,14 +202,16 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
           <AnalysisDialog
             cv={cv}
             suggestedRole={review.data?.suggested_target_role ?? cv.headline}
+            isWorking={isReviewing}
+            onWorkingChange={setIsReviewing}
             finalFocus={() => !isJustReviewed.current || (resultHeading.current ?? false)}
             onDone={(done) => {
               isJustReviewed.current = true;
               storeAnalysis(done);
               setIsOpen(true);
-              setIsAsking(false);
+              stopAsking();
             }}
-            onClose={() => setIsAsking(false)}
+            onClose={stopAsking}
           />
         )}
       </CardContent>

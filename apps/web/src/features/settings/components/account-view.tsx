@@ -25,6 +25,7 @@ import { useUnsavedChangesWarning } from '@/features/auth/hooks/use-unsaved-chan
 import { endSession } from '@/lib/auth/session-client';
 import { errorMessage } from '@/lib/api/errors';
 import { useReadCurrentUser, useRevokeMySessions } from '@/lib/api/generated/endpoints/users/users';
+import { PrivacyCard } from './privacy-card';
 
 function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
@@ -194,6 +195,7 @@ export function AccountView() {
     <div className='grid max-w-3xl items-start gap-4'>
       <AccountCard />
       <PasswordCard />
+      <PrivacyCard />
     </div>
   );
 }

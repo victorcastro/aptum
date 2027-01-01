@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.12.0] - 2027-01-01
+
+- **AI Assistant:** a new page, in the **Settings** group of the menu, to add and test your API key, choose the model and turn AI on or off without losing the key.
+- **AI options:** they are shown only when you have a key and the assistant is on. **Import your CV** takes you to **AI Assistant** when something is missing.
+- **AI notes on your CV:** after a review with AI, the parts with something to improve are highlighted, with their notes and a button to edit them.
+- **CV review:** it stays beside your CV on wide screens, and goes first on smaller ones.
+- **Order of the projects:** drag a project to change its place. Exports, copies and backups keep the order.
+- **Analytics cookies:** this choice is now in **Account**.
+- **Database:** migration `0006` adds the order of the projects and the switch of the assistant, which is on if you already had a key.
+
 ## [0.11.1] - 2027-01-01
 
 - **Dokploy:** the template shows `UPDATE_CHECK` in the **Environment** tab, so the notice of new versions is easier to turn off.

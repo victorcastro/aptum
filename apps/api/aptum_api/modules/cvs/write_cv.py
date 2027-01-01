@@ -108,4 +108,6 @@ def write_cv(db: Session, cv: CV, content: dict, *, created_by: int | None = Non
             )
     cv.languages = [CVLanguage(**data) for data in content["languages"]]
     cv.certifications = [Certification(**data) for data in content["certifications"]]
-    cv.projects = [Project(**data) for data in content["projects"]]
+    cv.projects = [
+        Project(**data, position=position) for position, data in enumerate(content["projects"], start=1)
+    ]
