@@ -25,6 +25,7 @@ from aptum_api.modules.cvs.schemas import (
     CVUpdate,
     ExperienceCreate,
     ExperienceUpdate,
+    ProjectOrder,
 )
 from aptum_api.modules.skill_categories import policy
 from aptum_api.modules.skill_categories.models import print_order
@@ -44,7 +45,7 @@ _LABELS = {
 _ORDER = {
     Education: (Education.end_year.desc().nulls_first(), Education.id),
     Certification: (Certification.issue_date.desc().nulls_last(), Certification.id),
-    Project: (Project.start_date.desc().nulls_last(), Project.id),
+    Project: (Project.position, Project.id),
     CVLanguage: (CVLanguage.level_rank.desc(), CVLanguage.language_code),
     CVSkill: (CVSkill.position, CVSkill.id),
 }
@@ -178,6 +179,16 @@ class CVService:
         self.db.commit()
         return self.list_skills_grouped(user_id)
 
+    def reorder_projects(self, user_id: int, data: ProjectOrder) -> list[Project]:
+        cv = self._get_owned(user_id)
+        by_id = {project.id: project for project in cv.projects}
+        if sorted(data.ids) != sorted(by_id):
+            raise AptumError("ids must list every project exactly once")
+        for position, project_id in enumerate(data.ids, start=1):
+            by_id[project_id].position = position
+        self.db.commit()
+        return self.list_rows(user_id, Project)
+
     def add_row(self, user_id: int, model: type[Base], data: BaseModel):
         cv = self._get_owned(user_id)
         fields = data.model_dump()
@@ -189,6 +200,8 @@ class CVService:
             self._check_language_catalog(fields)
         if model is Education:
             self._check_degree_catalog(fields)
+        if model is Project:
+            fields["position"] = max((project.position for project in cv.projects), default=0) + 1
         if model is CVSkill:
             catalog_skill = self.skills.get(fields["skill_id"])
             if catalog_skill is None:

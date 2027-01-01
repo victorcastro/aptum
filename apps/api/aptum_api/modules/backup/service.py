@@ -168,7 +168,9 @@ class BackupService:
         ]
         target.languages = [CVLanguage(**row.model_dump()) for row in data.languages]
         target.certifications = [Certification(**row.model_dump()) for row in data.certifications]
-        target.projects = [Project(**row.model_dump()) for row in data.projects]
+        target.projects = [
+            Project(**row.model_dump(), position=position) for position, row in enumerate(data.projects, start=1)
+        ]
         target.skills = self._cv_skills(target, data, user_id)
 
     def _cv_skills(self, target: CV, data: BackupCV, user_id: int) -> list[CVSkill]:

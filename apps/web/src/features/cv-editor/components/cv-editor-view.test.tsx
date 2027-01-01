@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { ExperienceRead, CVRead } from '@/lib/api/generated/models';
+import type { ExperienceRead, CVRead, ProjectRead } from '@/lib/api/generated/models';
 import {
   companySummary,
   countriesFixture,
@@ -31,6 +31,17 @@ const pastExperience = (
     is_current: false,
     ...overrides
   });
+
+const projectRead = (id: number, name: string, is_active = true): ProjectRead => ({
+  id,
+  name,
+  url: null,
+  show_url: true,
+  description: null,
+  start_date: null,
+  end_date: null,
+  is_active
+});
 
 const fullCv: CVRead = {
   ...cvFixture,
@@ -333,4 +344,20 @@ describe('CV editor view', () => {
       expect(await screen.findByRole('heading', { name: editTitle })).toBeTruthy();
     }
   );
+
+  it('lets you reorder the projects it shows', async () => {
+    setup({
+      ...fullCv,
+      projects: [projectRead(1, 'Shop'), projectRead(2, 'Hidden', false), projectRead(3, 'Map')]
+    });
+    expect(await screen.findByRole('button', { name: 'Reorder Shop' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reorder Map' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reorder Hidden' })).toBeNull();
+  });
+
+  it('has nothing to reorder with only one project in view', async () => {
+    setup({ ...fullCv, projects: [projectRead(1, 'Shop'), projectRead(2, 'Hidden', false)] });
+    expect(await screen.findByRole('heading', { name: 'Shop' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reorder Shop' })).toBeNull();
+  });
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.0] - 2027-01-01
+
+- **Order of the projects:** drag a project in your CV to change its place, with the mouse, your finger or the keyboard. The PDF, Word and Markdown files, the copies of the CV and the backup files keep that order. A new project goes last.
+- **Database:** migration `0006` saves the order. Your projects start in the order you added them.
+
 ## [0.11.1] - 2027-01-01
 
 - **Dokploy:** the template shows `UPDATE_CHECK` in the **Environment** tab, so the notice of new versions is easier to turn off.

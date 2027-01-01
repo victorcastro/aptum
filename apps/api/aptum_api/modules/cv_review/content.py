@@ -155,7 +155,7 @@ def content_of(cv: CV) -> CVContent:
         ),
         projects=tuple(
             PersonalProject(row.id, row.name, _text(row.description), row.start_date, row.end_date)
-            for row in sorted(filter(_is_shown, cv.projects), key=lambda row: row.id)
+            for row in sorted(filter(_is_shown, cv.projects), key=lambda row: (row.position or 0, row.id))
         ),
         skills=tuple(row.skill.name for row in cv.skills),
         languages=tuple(SpokenLanguage(row.language.name, row.proficiency) for row in filter(_is_shown, cv.languages)),

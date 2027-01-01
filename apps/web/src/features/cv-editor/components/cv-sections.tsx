@@ -17,14 +17,12 @@ import { companyLine } from '@/features/experiences/lib/company-line';
 import { LanguageFormSheet } from '@/features/languages/components/language-form-sheet';
 import { useLanguageLevelLabel } from '@/features/languages/hooks/use-language-catalog';
 import { useToggleActive } from '@/features/cvs/hooks/use-current-cv';
-import { ProjectFormSheet } from '@/features/projects/components/project-form-sheet';
 import { categoryLabel } from '@/features/skills/hooks/use-skill-categories';
 import {
   deleteCertification,
   deleteEducation,
   deleteExperience,
   deleteLanguage,
-  deleteProject,
   updateExperience
 } from '@/lib/api/generated/endpoints/cvs/cvs';
 import type {
@@ -32,34 +30,15 @@ import type {
   EducationRead,
   ExperienceRead,
   LanguageRead,
-  CVSkillGroup,
-  ProjectRead
+  CVSkillGroup
 } from '@/lib/api/generated/models';
 import { locationLabel } from '@/lib/format';
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from '@/lib/labels';
 import { formatMonth, formatMonthRange, formatYearRange } from '@/lib/month';
 import { cn } from '@/lib/utils';
 import { durationLabel, initials } from '../lib/cv-entries';
+import { ExternalAnchor, Meta } from './entry-parts';
 import { EntryList, ExpandableText } from './section-card';
-
-function Meta({ parts }: { parts: Array<string | null | undefined | false> }) {
-  const text = parts.filter(Boolean).join(' · ');
-  return text ? <p className='text-muted-foreground text-sm'>{text}</p> : null;
-}
-
-function ExternalAnchor({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={href}
-      target='_blank'
-      rel='noopener noreferrer'
-      className='text-primary inline-flex items-center gap-1 text-sm font-medium hover:underline'
-    >
-      {children}
-      <Icons.externalLink className='size-3.5' />
-    </a>
-  );
-}
 
 function CompanyLogo({ experience }: { experience: ExperienceRead }) {
   const company = experience.client ?? experience.employer;
@@ -344,38 +323,6 @@ export function CertificationEntries({ certifications }: { certifications: Certi
           {certification.credential_url && certification.show_credential_url && (
             <ExternalAnchor href={certification.credential_url}>Show credential</ExternalAnchor>
           )}
-        </li>
-      ))}
-    </EntryList>
-  );
-}
-
-export function ProjectEntries({ projects }: { projects: ProjectRead[] }) {
-  return (
-    <EntryList>
-      {projects.map((project) => (
-        <li key={project.id} className='flex flex-col gap-1'>
-          <div className='flex items-center gap-2'>
-            <h3 className='text-base font-semibold'>{project.name}</h3>
-            <div className='ml-auto'>
-              <RowActions
-                noun='project'
-                label={project.name}
-                onDelete={() => deleteProject(project.id)}
-                renderEdit={(onOpenChange) => (
-                  <ProjectFormSheet project={project} onOpenChange={onOpenChange} />
-                )}
-              />
-            </div>
-          </div>
-          <Meta
-            parts={[
-              (project.start_date || project.end_date) &&
-                formatMonthRange(project.start_date, project.end_date)
-            ]}
-          />
-          {project.description && <ExpandableText text={project.description} className='mt-1' />}
-          {project.url && <ExternalAnchor href={project.url}>Show project</ExternalAnchor>}
         </li>
       ))}
     </EntryList>

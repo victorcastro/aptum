@@ -425,6 +425,13 @@ class ProjectRead(BaseModel):
     is_active: bool
 
 
+class ProjectOrder(BaseModel):
+    ids: Annotated[
+        list[int],
+        Field(min_length=1, description="Every project id of the CV, hidden ones included, in the new order."),
+    ]
+
+
 class CVUpdate(PartialUpdate):
     non_nullable = ("available_immediately", "links", "work_preferences")
 

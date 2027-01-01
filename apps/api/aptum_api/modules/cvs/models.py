@@ -108,7 +108,9 @@ class CV(TimestampMixin, Base):
     certifications: Mapped[list["Certification"]] = relationship(
         back_populates="cv", **_OWNED
     )
-    projects: Mapped[list["Project"]] = relationship(back_populates="cv", **_OWNED)
+    projects: Mapped[list["Project"]] = relationship(
+        back_populates="cv", order_by="(Project.position, Project.id)", **_OWNED
+    )
 
 
 class CVLanguage(Base):
@@ -277,5 +279,6 @@ class Project(TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
     start_date: Mapped[date | None] = mapped_column(Date, default=None)
     end_date: Mapped[date | None] = mapped_column(Date, default=None)
+    position: Mapped[int] = mapped_column(Integer, default=0)
 
     cv: Mapped["CV"] = relationship(back_populates="projects")

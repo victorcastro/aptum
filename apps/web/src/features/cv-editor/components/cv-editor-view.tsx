@@ -26,10 +26,10 @@ import {
   EducationEntries,
   ExperienceEntries,
   LanguageEntries,
-  ProjectEntries,
   SkillEntries
 } from './cv-sections';
 import { EntryFormSheet } from './entry-form-sheet';
+import { ProjectEntries } from './project-entries';
 import { ExpandableText, SectionCard } from './section-card';
 
 const editParser = parseAsStringLiteral(['skills']).withOptions({ history: 'push' });
@@ -123,7 +123,7 @@ function CvContent({ cv }: { cv: CVRead }) {
   const experiences = sortExperiences(cv.experiences ?? []);
   const educations = visibleRows(cv.educations);
   const certifications = visibleRows(cv.certifications);
-  const projects = visibleRows(cv.projects);
+  const projects = cv.projects ?? [];
   const languages = visibleRows(cv.languages);
 
   const open = (next: EntryForm) =>
@@ -162,7 +162,7 @@ function CvContent({ cv }: { cv: CVRead }) {
             id={sectionId('projects')}
             title='Projects'
             icon={Icons.workspace}
-            isEmpty={projects.length === 0}
+            isEmpty={visibleRows(projects).length === 0}
             emptyText='Show projects you built or contributed to.'
             onAdd={edit('projects')}
             addLabel='Add project'
