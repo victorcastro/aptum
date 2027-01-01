@@ -29,6 +29,8 @@ jobs:
     concurrency:
       group: publish-image
       cancel-in-progress: false
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     env:
       IMAGE: victorcastro/aptum
     steps:
@@ -78,8 +80,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  template:
-    name: Update the Dokploy template
+  stable:
+    name: Move the stable tag
     needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -96,3 +98,11 @@ jobs:
         run: .github/scripts/move-stable-tag.sh "$GITHUB_SHA"
         env:
           GH_TOKEN: ${{ github.token }}
+
+  catalog:
+    name: Dokploy catalog
+    needs: publish
+    if: endsWith(needs.publish.outputs.version, '.0')
+    uses: ./.github/workflows/dokploy-catalog.yml
+    secrets:
+      DOKPLOY_CATALOG_TOKEN: ${{ secrets.DOKPLOY_CATALOG_TOKEN }}
