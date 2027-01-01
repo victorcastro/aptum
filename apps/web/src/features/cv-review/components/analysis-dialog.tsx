@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { Icons } from '@/components/icons';
 import { AlertModal } from '@/components/modal/alert-modal';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -214,7 +215,13 @@ export function AnalysisDialog({
             Cancel
           </Button>
           {provider && (
-            <Button type='button' disabled={isWorking} onClick={() => void start()}>
+            <Button
+              type='button'
+              variant='ai-solid'
+              disabled={isWorking}
+              onClick={() => void start()}
+            >
+              <Icons.sparkles aria-hidden />
               Start review
             </Button>
           )}

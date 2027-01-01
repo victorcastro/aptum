@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { Icons } from '@/components/icons';
 import { AlertModal } from '@/components/modal/alert-modal';
 import { SectionLoadError } from '@/components/section/section-table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -309,16 +310,19 @@ export function ImproveTextDialog({ kind, source, onUse, onClose }: ImproveTextD
             {step === 'review' ? 'Discard' : 'Cancel'}
           </Button>
           {step === 'describe' && provider && (
-            <Button type='button' disabled={isWorking} onClick={describe}>
+            <Button type='button' variant='ai-solid' disabled={isWorking} onClick={describe}>
+              <Icons.sparkles aria-hidden />
               Continue
             </Button>
           )}
           {stage.step === 'questions' && (
             <Button
               type='button'
+              variant='ai-solid'
               disabled={isWorking}
               onClick={() => answer(stage.id, stage.questions)}
             >
+              <Icons.sparkles aria-hidden />
               Write my text
             </Button>
           )}

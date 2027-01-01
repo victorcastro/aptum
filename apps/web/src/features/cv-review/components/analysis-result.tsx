@@ -36,7 +36,7 @@ export function AnalysisResult({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className='bg-muted/40 flex flex-col gap-4 rounded-lg border p-4 text-sm wrap-anywhere'
+      className='flex flex-col gap-4 rounded-lg border border-violet-500/20 bg-linear-to-br from-violet-500/10 via-fuchsia-500/5 to-transparent p-4 text-sm wrap-anywhere'
     >
       <div className='flex flex-wrap items-center gap-2'>
         <h3
@@ -47,7 +47,7 @@ export function AnalysisResult({
         >
           Review with AI
         </h3>
-        <Badge variant='outline'>
+        <Badge variant='ai'>
           <Icons.sparkles aria-hidden />
           AI opinion
         </Badge>
@@ -55,7 +55,7 @@ export function AnalysisResult({
       {isOutdated && (
         <div className='bg-background flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3'>
           <p role='status'>Your CV changed since this review.</p>
-          <Button type='button' variant='outline' size='sm' onClick={onRepeat}>
+          <Button type='button' variant='ai' size='sm' onClick={onRepeat}>
             <Icons.refresh aria-hidden />
             Review again
           </Button>
@@ -84,7 +84,7 @@ export function AnalysisResult({
         </p>
       )}
       {summary && <p lang={language}>{summary}</p>}
-      <div className='grid gap-4 md:grid-cols-2'>
+      <div className='grid gap-4 md:grid-cols-2 min-[90rem]:grid-cols-1'>
         {strengths.length > 0 && (
           <section aria-labelledby={`${id}-strengths`} className='flex min-w-0 flex-col gap-2'>
             <h4 id={`${id}-strengths`} className='font-medium'>

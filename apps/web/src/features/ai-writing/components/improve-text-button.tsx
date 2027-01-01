@@ -29,7 +29,7 @@ export function ImproveTextButton({
     <>
       <Button
         type='button'
-        variant={highlighted ? 'default' : 'outline'}
+        variant={highlighted ? 'ai-solid' : 'ai'}
         size='sm'
         aria-label={`Improve with AI: ${label}`}
         aria-description={highlighted ? 'Suggested for this text' : undefined}

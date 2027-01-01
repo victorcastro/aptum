@@ -216,6 +216,19 @@ describe('score of the CV', () => {
     expect(part.getAttribute('aria-valuetext')).toBe('88 out of 100');
   });
 
+  it('keeps the details open beside the CV on a wide screen', async () => {
+    const { matchMedia } = window;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      ...matchMedia(query),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      matches: query === '(min-width: 90rem)'
+    }));
+    setup();
+    expect(await screen.findByRole('heading', { name: ruleFinding.title })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
+  });
+
   it('is kind to an empty CV and shows no number', async () => {
     const empty = { ...reviewFixture, score: null, level: null };
     setup({ review: () => json(empty) });

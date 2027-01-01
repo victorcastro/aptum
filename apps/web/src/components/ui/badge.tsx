@@ -15,7 +15,8 @@ const badgeVariants = cva(
           'bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20',
         outline: 'border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground',
         ghost: 'hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50',
-        link: 'text-primary underline-offset-4 hover:underline'
+        link: 'text-primary underline-offset-4 hover:underline',
+        ai: 'border-violet-500/30 bg-linear-to-r from-violet-500/15 to-fuchsia-500/15 text-violet-800 dark:border-violet-400/30 dark:from-violet-500/25 dark:to-fuchsia-500/20 dark:text-violet-200'
       }
     },
     defaultVariants: {

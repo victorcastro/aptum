@@ -1,16 +1,3 @@
-import * as React from 'react';
+import { useMediaQuery } from './use-media-query';
 
-const MOBILE_QUERY = '(max-width: 767px)';
-
-function subscribe(onChange: () => void) {
-  const mql = window.matchMedia(MOBILE_QUERY);
-  mql.addEventListener('change', onChange);
-  return () => mql.removeEventListener('change', onChange);
-}
-
-const getSnapshot = () => window.matchMedia(MOBILE_QUERY).matches;
-const getServerSnapshot = () => false;
-
-export function useIsMobile() {
-  return React.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-}
+export const useIsMobile = () => useMediaQuery('(max-width: 767px)');

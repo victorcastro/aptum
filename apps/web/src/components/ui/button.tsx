@@ -17,7 +17,10 @@ const buttonVariants = cva(
           'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
         destructive:
           'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
-        link: 'text-primary underline-offset-4 hover:underline'
+        link: 'text-primary underline-offset-4 hover:underline',
+        ai: 'border-violet-500/30 bg-linear-to-r from-violet-500/15 to-fuchsia-500/15 text-foreground hover:border-violet-500/50 hover:from-violet-500/25 hover:to-fuchsia-500/25 focus-visible:border-violet-500 focus-visible:ring-violet-500/40 dark:border-violet-400/30 dark:from-violet-500/25 dark:to-fuchsia-500/20 dark:hover:border-violet-400/50 dark:hover:from-violet-500/35 dark:hover:to-fuchsia-500/30 [&_svg]:text-violet-700 dark:[&_svg]:text-violet-300',
+        'ai-solid':
+          'bg-linear-to-r from-violet-600 to-fuchsia-700 bg-origin-border text-white hover:from-violet-700 hover:to-fuchsia-800 focus-visible:border-violet-500 focus-visible:ring-violet-500/40'
       },
       size: {
         default:

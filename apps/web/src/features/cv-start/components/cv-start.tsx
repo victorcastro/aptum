@@ -6,16 +6,19 @@ import { Icons, type Icon } from '@/components/icons';
 import { features } from '@/config/features';
 import { ImportCvDialog } from '@/features/cv-import/components/import-cv-dialog';
 import type { CVRead } from '@/lib/api/generated/models';
+import { cn } from '@/lib/utils';
 
 function StartOption({
   icon: OptionIcon,
   title,
   description,
+  usesAi = false,
   onSelect
 }: {
   icon: Icon;
   title: string;
   description: string;
+  usesAi?: boolean;
   onSelect: () => void;
 }) {
   const id = useId();
@@ -27,7 +30,14 @@ function StartOption({
       onClick={onSelect}
       className='bg-card text-card-foreground hover:border-primary/60 hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-ring/50 flex w-full cursor-pointer flex-col items-center gap-4 rounded-xl border p-8 text-center transition-colors outline-none focus-visible:ring-3 sm:w-80'
     >
-      <span className='bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full'>
+      <span
+        className={cn(
+          'flex size-12 items-center justify-center rounded-full',
+          usesAi
+            ? 'bg-linear-to-r from-violet-500/15 to-fuchsia-500/15 text-violet-700 dark:from-violet-500/25 dark:to-fuchsia-500/20 dark:text-violet-300'
+            : 'bg-muted text-muted-foreground'
+        )}
+      >
         <OptionIcon aria-hidden className='size-6' />
       </span>
       <span className='flex flex-col gap-1'>
@@ -56,7 +66,8 @@ export function CvStart({ cv, onManual }: { cv: CVRead; onManual: () => void }) 
           <StartOption
             icon={Icons.upload}
             title='Import your CV'
-            description='Start from a file you already have.'
+            description='Start from a file you already have. AI reads it for you.'
+            usesAi
             onSelect={() => setImporting(true)}
           />
         )}

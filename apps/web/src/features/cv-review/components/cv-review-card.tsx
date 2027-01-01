@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useGetCvReview } from '@/lib/api/generated/endpoints/cv-review/cv-review';
 import type { CVRead, ReviewRead, ScoreLevel } from '@/lib/api/generated/models';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useStoredAnalysis } from '../hooks/use-stored-analysis';
 import { contentKey, LEVEL_LABELS, orderedFindings } from '../lib/review';
@@ -17,6 +18,8 @@ import { AnalysisDialog } from './analysis-dialog';
 import { AnalysisResult } from './analysis-result';
 import { CategoryScores } from './category-scores';
 import { FindingList, type FindingActionFor } from './finding-list';
+
+const COLUMN_QUERY = '(min-width: 90rem)';
 
 const LEVEL_STYLE: Record<ScoreLevel, string> = {
   strong: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
@@ -59,6 +62,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
   const id = useId();
   const review = useGetCvReview();
   const { analysis, storeAnalysis } = useStoredAnalysis(cv.id);
+  const isColumn = useMediaQuery(COLUMN_QUERY);
   const [isOpen, setIsOpen] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
   const isJustReviewed = useRef(false);
@@ -82,7 +86,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
     <Card
       role='region'
       aria-labelledby={`${id}-title`}
-      className='dark:[--muted-foreground:var(--color-neutral-400)]'
+      className='bg-linear-to-l min-[90rem]:max-h-[calc(100dvh-5.5rem)] min-[90rem]:overflow-y-auto min-[90rem]:bg-linear-to-b from-violet-500/15 via-purple-500/6 to-violet-500/3 ring-violet-500/25 [--muted-foreground:var(--color-neutral-600)] dark:from-violet-500/20 dark:via-purple-500/10 dark:to-violet-500/4 dark:ring-violet-400/25 dark:[--muted-foreground:var(--color-neutral-400)]'
     >
       <CardContent className='flex flex-col gap-4'>
         <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
@@ -102,7 +106,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
             )}
           </div>
           <div className='flex flex-wrap items-center gap-2'>
-            {hasDetails && (
+            {hasDetails && !isColumn && (
               <Button
                 type='button'
                 variant='ghost'
@@ -119,7 +123,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
               </Button>
             )}
             {!isEmpty && (
-              <Button type='button' variant='outline' size='sm' onClick={ask}>
+              <Button type='button' variant='ai' size='sm' onClick={ask}>
                 <Icons.sparkles aria-hidden />
                 Review with AI
               </Button>
@@ -132,7 +136,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
         {hasDetails && (
           <div
             id={`${id}-details`}
-            hidden={!isOpen}
+            hidden={!isOpen && !isColumn}
             className='flex flex-col gap-6 [&[hidden]]:hidden'
           >
             {analysis && (
@@ -143,9 +147,9 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
                 onRepeat={ask}
               />
             )}
-            <div className='grid items-start gap-6 lg:grid-cols-3'>
+            <div className='grid items-start gap-6 lg:grid-cols-3 min-[90rem]:grid-cols-1'>
               {!isEmpty && <CategoryScores categories={shown.categories} />}
-              <div className='min-w-0 lg:col-span-2'>
+              <div className='min-w-0 lg:col-span-2 min-[90rem]:col-span-1'>
                 <FindingList
                   cv={cv}
                   findings={orderedFindings(shown, analysis?.result)}

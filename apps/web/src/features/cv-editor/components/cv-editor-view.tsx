@@ -37,7 +37,7 @@ const editParser = parseAsStringLiteral(['skills']).withOptions({ history: 'push
 function CvSkeleton() {
   return (
     <div
-      className='mx-auto flex w-full max-w-6xl flex-col gap-4'
+      className='mx-auto flex w-full max-w-6xl flex-col gap-4 min-[90rem]:max-w-[95rem] min-[90rem]:pr-[23rem]'
       role='status'
       aria-label='Loading CV'
     >
@@ -141,69 +141,73 @@ function CvContent({ cv }: { cv: CVRead }) {
   };
 
   return (
-    <div className='mx-auto flex w-full max-w-6xl flex-col gap-4'>
+    <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 min-[90rem]:max-w-[95rem]'>
       <CvActions exportHref={cvExportPath(cv.id)} />
-      <CvHeader cv={cv} onEdit={edit('header')} />
-      <CvReviewCard cv={cv} actionFor={actionFor} />
-      <div className='grid items-start gap-4 lg:grid-cols-3'>
-        <div className='flex min-w-0 flex-col gap-4 lg:col-span-2'>
-          <AboutCard summary={cv.summary} onEdit={edit('summary')} />
-          <SectionCard
-            id={sectionId('experience')}
-            title='Experience'
-            icon={Icons.experience}
-            isEmpty={experiences.length === 0}
-            emptyText='Add the roles you want on your CV.'
-            onAdd={edit('experience')}
-          >
-            <ExperienceEntries experiences={experiences} />
-          </SectionCard>
-          <SectionCard
-            id={sectionId('projects')}
-            title='Projects'
-            icon={Icons.workspace}
-            isEmpty={visibleRows(projects).length === 0}
-            emptyText='Show projects you built or contributed to.'
-            onAdd={edit('projects')}
-            addLabel='Add project'
-          >
-            <ProjectEntries projects={projects} />
-          </SectionCard>
+      <div className='grid grid-cols-[minmax(0,1fr)] gap-4 min-[90rem]:grid-cols-[minmax(0,1fr)_22rem] min-[90rem]:grid-rows-[auto_1fr]'>
+        <CvHeader cv={cv} onEdit={edit('header')} />
+        <div className='min-w-0 min-[90rem]:sticky min-[90rem]:top-18 min-[90rem]:col-start-2 min-[90rem]:row-span-2 min-[90rem]:row-start-1 min-[90rem]:self-start'>
+          <CvReviewCard cv={cv} actionFor={actionFor} />
         </div>
-        <div className='flex min-w-0 flex-col gap-4'>
-          <SkillsSection onEdit={edit('skills')} />
-          <SectionCard
-            id={sectionId('education')}
-            title='Education'
-            icon={Icons.education}
-            isEmpty={educations.length === 0}
-            emptyText='Add your degrees and studies.'
-            onAdd={edit('education')}
-          >
-            <EducationEntries educations={educations} />
-          </SectionCard>
-          <SectionCard
-            id={sectionId('certifications')}
-            title='Certifications'
-            icon={Icons.certification}
-            isEmpty={certifications.length === 0}
-            emptyText='Add certifications that back up your skills.'
-            onAdd={edit('certifications')}
-            addLabel='Add certification'
-          >
-            <CertificationEntries certifications={certifications} />
-          </SectionCard>
-          <SectionCard
-            id={sectionId('languages')}
-            title='Languages'
-            icon={Icons.languages}
-            isEmpty={languages.length === 0}
-            emptyText='Add the languages you speak.'
-            onAdd={edit('languages')}
-            addLabel='Add language'
-          >
-            <LanguageEntries languages={languages} />
-          </SectionCard>
+        <div className='grid min-w-0 items-start gap-4 lg:grid-cols-3'>
+          <div className='flex min-w-0 flex-col gap-4 lg:col-span-2'>
+            <AboutCard summary={cv.summary} onEdit={edit('summary')} />
+            <SectionCard
+              id={sectionId('experience')}
+              title='Experience'
+              icon={Icons.experience}
+              isEmpty={experiences.length === 0}
+              emptyText='Add the roles you want on your CV.'
+              onAdd={edit('experience')}
+            >
+              <ExperienceEntries experiences={experiences} />
+            </SectionCard>
+            <SectionCard
+              id={sectionId('projects')}
+              title='Projects'
+              icon={Icons.workspace}
+              isEmpty={visibleRows(projects).length === 0}
+              emptyText='Show projects you built or contributed to.'
+              onAdd={edit('projects')}
+              addLabel='Add project'
+            >
+              <ProjectEntries projects={projects} />
+            </SectionCard>
+          </div>
+          <div className='flex min-w-0 flex-col gap-4'>
+            <SkillsSection onEdit={edit('skills')} />
+            <SectionCard
+              id={sectionId('education')}
+              title='Education'
+              icon={Icons.education}
+              isEmpty={educations.length === 0}
+              emptyText='Add your degrees and studies.'
+              onAdd={edit('education')}
+            >
+              <EducationEntries educations={educations} />
+            </SectionCard>
+            <SectionCard
+              id={sectionId('certifications')}
+              title='Certifications'
+              icon={Icons.certification}
+              isEmpty={certifications.length === 0}
+              emptyText='Add certifications that back up your skills.'
+              onAdd={edit('certifications')}
+              addLabel='Add certification'
+            >
+              <CertificationEntries certifications={certifications} />
+            </SectionCard>
+            <SectionCard
+              id={sectionId('languages')}
+              title='Languages'
+              icon={Icons.languages}
+              isEmpty={languages.length === 0}
+              emptyText='Add the languages you speak.'
+              onAdd={edit('languages')}
+              addLabel='Add language'
+            >
+              <LanguageEntries languages={languages} />
+            </SectionCard>
+          </div>
         </div>
       </div>
       {form && <EntryFormSheet cv={cv} form={form} onClose={() => setForm(null)} />}
