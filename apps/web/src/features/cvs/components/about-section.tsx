@@ -16,7 +16,7 @@ import { useSaveCurrentCv } from '../hooks/use-current-cv';
 import { linkFormDefaults, toCvUpdate } from '../lib/links';
 import { aboutFormSchema, identityFormSchema } from '../schemas/cv-details';
 import { AvailabilityFields, availabilityDefaults } from './availability-fields';
-import { LINK_FIELDS, LinkRow } from './link-fields';
+import { LINK_FIELDS, LinkRow, OtherLinks } from './link-fields';
 
 type AboutInput = z.input<typeof aboutFormSchema>;
 type AboutValues = z.output<typeof aboutFormSchema>;
@@ -34,7 +34,7 @@ const IDENTITY_SECTIONS: ReadonlyArray<{
     fields: ['first_name', 'last_name', 'headline']
   },
   { id: 'contact', title: 'Contact', fields: ['contact_email', 'phone'] },
-  { id: 'links', title: 'Links', fields: LINK_FIELDS.map((link) => link.url) },
+  { id: 'links', title: 'Links', fields: [...LINK_FIELDS.map((link) => link.url), 'other_links'] },
   {
     id: 'availability',
     title: 'Availability',
@@ -155,7 +155,7 @@ export function IdentitySheet({
       submitLabel='Save changes'
       isSubmitting={form.formState.isSubmitting}
       dirty={form.formState.isDirty}
-      onSubmit={form.handleSubmit((values) => save(toCvUpdate(values, cv.links)))}
+      onSubmit={form.handleSubmit((values) => save(toCvUpdate(values)))}
     >
       <FieldGroup className='gap-4'>
         <FormSection id='identity'>
@@ -210,6 +210,7 @@ export function IdentitySheet({
           {LINK_FIELDS.map((link) => (
             <LinkRow key={link.url} control={form.control} link={link} />
           ))}
+          <OtherLinks control={form.control} />
         </FormSection>
 
         <FormSection id='availability'>

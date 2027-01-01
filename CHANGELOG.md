@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.0] - 2027-01-01
+
+- **Other links:** **Edit header** now shows every link of your CV. Besides portfolio, LinkedIn and GitHub, you can add, change, hide and remove other links, up to 10 in total. Before, the extra links of an imported CV were printed but could not be edited.
+- **Repeated links:** a link that reads the same as another one, such as the same LinkedIn profile with and without `www.`, is printed only once. Importing a CV no longer saves it twice.
+
 ## [0.10.1] - 2026-12-27
 
 - **Add your API key:** when an AI feature needs your key, the message is shorter and **Add API key** takes you straight to the field in **Settings**.

@@ -49,7 +49,11 @@ def _kind_rank(kind: str | None) -> int:
 
 def header_links(cv: CV) -> list[LinkEntry]:
     """Visible links for the CV header: LinkedIn, GitHub, portfolio, then the rest, without repeats.
-    The label is the clean URL and the target the full `https://` URL."""
+    Two links are the same when they read the same, and the first one stays. The label is the clean URL and the target the full `https://` URL."""
     links = [link for link in cv.links or [] if link.get("visible", True) and link.get("url")]
     hrefs = (normalize_link_href(link["url"]) for link in sorted(links, key=lambda l: _kind_rank(l.get("kind"))))
-    return [LinkEntry(format_link_display(href), href) for href in dict.fromkeys(hrefs)]
+    entries: dict[str, LinkEntry] = {}
+    for href in hrefs:
+        label = format_link_display(href)
+        entries.setdefault(label, LinkEntry(label, href))
+    return list(entries.values())

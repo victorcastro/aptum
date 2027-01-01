@@ -340,6 +340,17 @@ describe('from a finding to its form', () => {
     await waitFor(() => expect(document.activeElement).toBe(field()));
   });
 
+  it('opens a hidden link of another kind when it is the only one', async () => {
+    const { user } = setup({
+      cv: { ...fullCv, links: [{ kind: 'other', url: 'https://example.com', visible: false }] },
+      review: () => json(reviewOf(finding({ section: 'header', field: 'links' })))
+    });
+    await showDetails(user);
+    await click(user, /^Edit The summary is missing/);
+    const toggle = await screen.findByRole('switch', { name: 'Show Other link 1 on CV' });
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+  });
+
   it('edits the entry of the finding, not another one', async () => {
     const { user } = setup({
       review: () =>

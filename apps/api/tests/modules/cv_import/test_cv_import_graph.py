@@ -217,6 +217,17 @@ def test_skills_and_links_must_be_in_the_file():
     assert any("Kubernetes" in notice for notice in result["notices"])
 
 
+def test_links_that_read_the_same_are_imported_once():
+    repeated = extracted(
+        links=["https://www.linkedin.com/in/rosa-quispe-demo/", "linkedin.com/in/rosa-quispe-demo"],
+    )
+    _, _, result = start(repeated)
+    entries = {entry["item"]["id"]: entry["data"] for entry in result["entries"]}
+    assert [link["url"] for link in entries["contact"]["fields"]["links"]] == [
+        "https://www.linkedin.com/in/rosa-quispe-demo/"
+    ]
+
+
 def test_a_job_without_an_end_can_be_the_current_one():
     run, _, result = start(extracted(experiences=[experience(is_current=False)]))
     question = questions(result)["experience-1.end"]

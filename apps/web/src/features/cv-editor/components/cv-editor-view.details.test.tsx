@@ -29,6 +29,13 @@ const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name
 
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
+const other = (url: string, label: string | null = null) => ({
+  kind: 'other' as const,
+  label,
+  url,
+  visible: true
+});
+
 describe('edit CV', () => {
   it('saves only the identity fields', async () => {
     const fetchMock = setup();
@@ -132,6 +139,55 @@ describe('edit CV', () => {
         visible: false
       }
     ]);
+  });
+
+  it('shows the other links and lets them be changed, hidden, removed and added', async () => {
+    const fetchMock = setup({
+      ...cvFixture,
+      links: [
+        other('https://one.example.com', 'One'),
+        other('https://two.example.com'),
+        other('https://three.example.com')
+      ]
+    });
+    await editCv();
+    await openTab('Links');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Other link 2' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Show Other link 2 on CV' }));
+    await userEvent.type(screen.getByLabelText('Other link 1'), '/me');
+    await userEvent.click(screen.getByRole('button', { name: 'Add link' }));
+    await userEvent.type(screen.getByLabelText('Other link 3'), 'https://new.example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Add link' }));
+    await save();
+
+    await waitFor(() => expect(savedCv(fetchMock)).toBeTruthy());
+    expect(savedCv(fetchMock).links).toEqual([
+      other('https://one.example.com/me', 'One'),
+      { ...other('https://three.example.com'), visible: false },
+      other('https://new.example.com')
+    ]);
+    expect(savedCv(fetchMock)).not.toHaveProperty('other_links');
+  });
+
+  it('does not save more links than a CV can have', async () => {
+    const fetchMock = setup({
+      ...cvFixture,
+      links: Array.from({ length: 10 }, (_, index) => ({
+        kind: 'other' as const,
+        url: `https://example.com/${index}`,
+        visible: true
+      }))
+    });
+    await editCv();
+    await openTab('Links');
+    expect(screen.getByRole('button', { name: 'Add link' }).ariaDisabled).toBe('true');
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Show GitHub on CV' }));
+    await userEvent.type(screen.getByLabelText('GitHub'), 'https://github.com/jane');
+    await save();
+    expect(await screen.findByText(/Remove one to save/)).toBeTruthy();
+    expect(savedCv(fetchMock)).toBeUndefined();
   });
 
   it('disables a link field while its switch is off', async () => {

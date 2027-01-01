@@ -193,6 +193,16 @@ def test_header_links_go_linkedin_github_portfolio_then_others_in_saved_order():
     ]
 
 
+def test_header_links_that_read_the_same_print_once():
+    cv = base_cv(links=[
+        _link("other", "https://linkedin.com/in/alex"),
+        _link("linkedin", "https://www.linkedin.com/in/alex/"),
+        _link("other", "http://alex.dev"),
+        _link("other", "https://alex.dev/"),
+    ])
+    assert [link.url for link in header_links(cv)] == ["https://www.linkedin.com/in/alex/", "http://alex.dev"]
+
+
 def test_hidden_link_is_left_out_of_both_cv_templates():
     cv = base_cv(links=[link("linkedin", LINKEDIN), link("github", GITHUB, visible=False)])
     assert visible_link_urls(cv) == [LINKEDIN]

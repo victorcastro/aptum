@@ -9,6 +9,7 @@ from pydantic import TypeAdapter, ValidationError
 from aptum_api.common.countries import COUNTRIES
 from aptum_api.common.types import Email
 from aptum_api.common.utils import clean_line, clean_text, normalize_name, slugify
+from aptum_api.modules.cv_export.links import format_link_display
 from aptum_api.modules.cv_import.extraction import (
     ExtractedCertification,
     ExtractedCV,
@@ -219,7 +220,11 @@ class Cleaner:
 
     def _links(self, links: list[str]) -> list[str]:
         written = [link for link in links if not (clean_line(link) is None or _email(link))]
-        urls = list(dict.fromkeys(url for link in written if (url := self._url(link, "Contact"))))
+        found: dict[str, str] = {}
+        for link in written:
+            if url := self._url(link, "Contact"):
+                found.setdefault(format_link_display(url), url)
+        urls = list(found.values())
         if len(urls) > MAX_LINKS:
             self.notices.append(f"Only the first {MAX_LINKS} links were kept")
         return urls[:MAX_LINKS]
