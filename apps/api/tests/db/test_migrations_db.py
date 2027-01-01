@@ -261,7 +261,7 @@ def test_projects_keep_the_order_they_were_added_in():
 
 def test_ai_stays_on_for_the_keys_already_saved():
     wipe()
-    alembic("upgrade", "0006")
+    alembic("upgrade", "0005")
     engine = sa.create_engine(URL)
     with engine.begin() as conn:
         _seed(conn)
@@ -272,10 +272,10 @@ def test_ai_stays_on_for_the_keys_already_saved():
             )
         )
         before = _rows(conn, "user_ai_settings", {})
-    alembic("upgrade", "0007")
+    alembic("upgrade", "0006")
     with engine.connect() as conn:
         assert _rows(conn, "user_ai_settings", {}) == [{**before[0], "is_enabled": True}]
-    alembic("downgrade", "0006")
+    alembic("downgrade", "0005")
     with engine.connect() as conn:
         assert _rows(conn, "user_ai_settings", {}) == before
     alembic("upgrade", "head")

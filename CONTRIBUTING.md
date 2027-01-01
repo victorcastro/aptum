@@ -111,7 +111,7 @@ docker build -t victorcastro/aptum:dev .
 - **No comments** in code, workflows, scripts or Dockerfiles. Use clear names, and explain the reasons in the pull request. The exceptions are directives that a tool reads (`# noqa`, `// oxlint-disable`, `# syntax=`, shebangs), the version next to an action pinned by SHA, and the notes in `.env.example` and `.gitignore`.
 - **No private data.** This repository is public: no secrets, personal data or details of a real installation. Use `example.com` and invented people in tests and examples.
 - **Tests** come with the change. Do not weaken one to make it pass.
-- **Released migrations** are never edited: add another one.
+- **Released migrations** are never edited: add another one, with a new API version. Each version has one migration at most.
 
 ## License
 

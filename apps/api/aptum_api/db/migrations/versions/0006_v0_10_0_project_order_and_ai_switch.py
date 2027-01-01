@@ -1,4 +1,4 @@
-"""v0.10.0 project position
+"""v0.10.0 project order and ai switch
 
 Revision ID: 0006
 Revises: 0005
@@ -26,7 +26,11 @@ def upgrade() -> None:
         """
     )
     op.alter_column("projects", "position", nullable=False)
+    op.add_column(
+        "user_ai_settings", sa.Column("is_enabled", sa.Boolean(), server_default=sa.text("true"), nullable=False)
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("user_ai_settings", "is_enabled")
     op.drop_column("projects", "position")

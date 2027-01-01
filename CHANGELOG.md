@@ -9,7 +9,7 @@
 - **AI Assistant:** everything about AI has its own page, in the **Settings** group of the menu. You can turn the assistant off without losing your key, test the connection and change the model. To add a key, choose the provider, follow the link to get one, test it and then choose the model.
 - **AI options only when they work:** without an API key, or with the assistant off, **Improve with AI** and **Review with AI** are not shown, and **Import your CV** takes you to **AI Assistant**. While it is off, nothing is sent to your provider.
 - **Analytics cookies:** if your installation uses Google Analytics, you change this choice in **Account**.
-- **Database:** migration `0006` saves the order, and your projects start in the order you added them. Migration `0007` adds the switch of the assistant, which is on for the keys already saved.
+- **Database:** migration `0006` saves the order, and your projects start in the order you added them. It also adds the switch of the assistant, which is on for the keys already saved.
 
 ## [0.11.1] - 2027-01-01
 

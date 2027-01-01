@@ -64,7 +64,7 @@ Migrations are named `<number>_v<API version>_<description>.py`. The number is t
 uv run alembic revision --autogenerate --rev-id 0002 -m "v0.2.0 add cover letters"   # 0002_v0_2_0_add_cover_letters.py
 ```
 
-Never edit a migration that is already released: add another one. Permissions and system roles do not go in migrations, the start creates them.
+Each version of the API has one migration at most. While the version is not released, put every change of the database in that same migration, and bring your local database, which is disposable, up to date: run `uv run alembic downgrade <previous number>` before you edit it and `uv run alembic upgrade head` after, or create the database again. Never edit a migration that is already released: raise the version and add another one. Permissions and system roles do not go in migrations, the start creates them.
 
 ## Where a test goes
 
