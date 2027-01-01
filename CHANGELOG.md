@@ -3,7 +3,7 @@
 ## [0.12.0] - 2027-01-01
 
 - **Order of the projects:** drag a project in your CV to change its place, with the mouse, your finger or the keyboard. The PDF, Word and Markdown files, the copies of the CV and the backup files keep that order. A new project goes last.
-- **CV review beside your CV:** on wide screens, the review is a column that stays in view, with its details open, while you edit. On smaller screens it stays above the CV.
+- **CV review beside your CV:** on wide screens, the review is a column that stays in view, with its details open, while you edit. On smaller screens it goes first, above the header, and on a phone it is shorter: **See what to improve** opens the details.
 - **AI in purple:** the buttons that use AI, the **CV review** panel and the results of the AI share a soft purple gradient, so you can tell them apart. **Import your CV** now says that AI reads the file.
 - **Database:** migration `0006` saves the order. Your projects start in the order you added them.
 

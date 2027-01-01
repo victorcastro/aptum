@@ -42,7 +42,7 @@ export function SectionCard({
       role='region'
       className='focus-visible:ring-ring/50 scroll-mt-20 outline-none focus-visible:ring-3'
     >
-      <CardHeader className='flex flex-row items-center justify-between gap-4'>
+      <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2'>
         <CardTitle id={headingId} className='flex items-center gap-2 text-lg'>
           <SectionIcon className='text-muted-foreground size-5' />
           {title}

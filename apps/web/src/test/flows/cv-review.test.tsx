@@ -189,6 +189,16 @@ const pending =
       signal.addEventListener('abort', () => reject(signal.reason));
     });
 
+function matchOnly(matching: string) {
+  const { matchMedia } = window;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    ...matchMedia(query),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    matches: query === matching
+  }));
+}
+
 describe('score of the CV', () => {
   it.each([
     [92, 'strong', 'Strong'],
@@ -217,16 +227,20 @@ describe('score of the CV', () => {
   });
 
   it('keeps the details open beside the CV on a wide screen', async () => {
-    const { matchMedia } = window;
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      ...matchMedia(query),
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      matches: query === '(min-width: 90rem)'
-    }));
+    matchOnly('(min-width: 90rem)');
     setup();
     expect(await screen.findByRole('heading', { name: ruleFinding.title })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
+  });
+
+  it('invites to open the details with a short text on a phone', async () => {
+    matchOnly('(max-width: 767px)');
+    const { user } = setup();
+    const toggle = await screen.findByRole('button', { name: 'See what to improve' });
+    expect(screen.queryByText(/how complete and detailed your CV is/)).toBeNull();
+    await user.click(toggle);
+    expect(screen.getByRole('heading', { name: ruleFinding.title })).toBeTruthy();
+    expect(screen.getByText(/how complete and detailed your CV is/)).toBeTruthy();
   });
 
   it('is kind to an empty CV and shows no number', async () => {

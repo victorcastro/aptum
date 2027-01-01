@@ -144,10 +144,10 @@ function CvContent({ cv }: { cv: CVRead }) {
     <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 min-[90rem]:max-w-[95rem]'>
       <CvActions exportHref={cvExportPath(cv.id)} />
       <div className='grid grid-cols-[minmax(0,1fr)] gap-4 min-[90rem]:grid-cols-[minmax(0,1fr)_22rem] min-[90rem]:grid-rows-[auto_1fr]'>
-        <CvHeader cv={cv} onEdit={edit('header')} />
         <div className='min-w-0 min-[90rem]:sticky min-[90rem]:top-18 min-[90rem]:col-start-2 min-[90rem]:row-span-2 min-[90rem]:row-start-1 min-[90rem]:self-start'>
           <CvReviewCard cv={cv} actionFor={actionFor} />
         </div>
+        <CvHeader cv={cv} onEdit={edit('header')} />
         <div className='grid min-w-0 items-start gap-4 lg:grid-cols-3'>
           <div className='flex min-w-0 flex-col gap-4 lg:col-span-2'>
             <AboutCard summary={cv.summary} onEdit={edit('summary')} />

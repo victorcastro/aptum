@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useGetCvReview } from '@/lib/api/generated/endpoints/cv-review/cv-review';
 import type { CVRead, ReviewRead, ScoreLevel } from '@/lib/api/generated/models';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { useStoredAnalysis } from '../hooks/use-stored-analysis';
 import { contentKey, LEVEL_LABELS, orderedFindings } from '../lib/review';
@@ -62,6 +63,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
   const id = useId();
   const review = useGetCvReview();
   const { analysis, storeAnalysis } = useStoredAnalysis(cv.id);
+  const isMobile = useIsMobile();
   const isColumn = useMediaQuery(COLUMN_QUERY);
   const [isOpen, setIsOpen] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
@@ -71,6 +73,12 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
   const shown = review.data ?? analysis?.result.review;
   const isEmpty = review.data?.score === null;
   const hasDetails = shown !== undefined && (!isEmpty || analysis !== undefined);
+
+  const closedLabel = !isMobile
+    ? 'Show details'
+    : shown?.findings.length
+      ? 'See what to improve'
+      : 'See your score by part';
 
   const focusNewResult = useCallback((heading: HTMLHeadingElement | null) => {
     resultHeading.current = heading;
@@ -98,14 +106,14 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
               <Skeleton className='h-9 w-52' role='status' aria-label='Loading your score' />
             )}
             {review.data && <Score review={review.data} />}
-            {review.data && !isEmpty && (
+            {review.data && !isEmpty && (!isMobile || isOpen) && (
               <p className='text-muted-foreground max-w-prose text-sm'>
                 A guide to how complete and detailed your CV is. It does not judge your writing or
                 spelling, or predict what a company or a filter will decide.
               </p>
             )}
           </div>
-          <div className='flex flex-wrap items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-2 max-md:w-full max-md:justify-between'>
             {hasDetails && !isColumn && (
               <Button
                 type='button'
@@ -119,7 +127,7 @@ export function CvReviewCard({ cv, actionFor }: { cv: CVRead; actionFor: Finding
                   aria-hidden
                   className={cn('transition-transform', isOpen && 'rotate-180')}
                 />
-                {isOpen ? 'Hide details' : 'Show details'}
+                {isOpen ? 'Hide details' : closedLabel}
               </Button>
             )}
             {!isEmpty && (
