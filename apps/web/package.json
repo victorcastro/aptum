@@ -93,11 +93,11 @@
     },
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "oxfmt": {
-      "tinypool": "^2.2.0"
-    },
     "orval": {
       "js-yaml": "~4.3.3"
+    },
+    "oxfmt": {
+      "tinypool": "^2.2.0"
     },
     "postcss": "8.5.28",
     "sharp": "^0.35.3"
