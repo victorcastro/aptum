@@ -55,6 +55,15 @@ There are three, and they do not have to match:
 
 The public version names the Docker image and the GitHub release. CI rejects a version that goes down, or that was not raised when it had to be.
 
+## Dokploy catalog
+
+There are two templates, and each one is updated in its own way:
+
+- **The one in `dokploy`:** every release moves the `stable` tag, and the address in the README always installs the latest version.
+- **The one in the [official catalog](https://github.com/Dokploy/templates):** the **Dokploy catalog** workflow tests the template and opens a draft pull request there. It runs after each release that ends in `.0`. For another version, run it by hand from `main`. Before you mark the draft as ready, install that version in a Dokploy and tick its box.
+
+The workflow needs the secret `DOKPLOY_CATALOG_TOKEN`, a classic token with only `public_repo`. Without it, the workflow tests the template and opens nothing.
+
 ## Changelog
 
 The root [`CHANGELOG.md`](CHANGELOG.md) is the only one. Add an entry at the top, `## [<x.y.z>] - <YYYY-MM-DD>`, with short points about what changes for the people who use or install Aptum.

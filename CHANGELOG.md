@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.1] - 2027-01-01
+
+- **Dokploy:** the template shows `UPDATE_CHECK` in the **Environment** tab, so the notice of new versions is easier to turn off.
+- **Development:** each version that ends in `.0` prepares its update for the official catalog of Dokploy, after testing a new installation and an update.
+
 ## [0.11.0] - 2027-01-01
 
 - **Other links:** **Edit header** now shows every link of your CV. Besides portfolio, LinkedIn and GitHub, you can add, change, hide and remove other links, up to 10 in total. Before, the extra links of an imported CV were printed but could not be edited.

@@ -1,0 +1,55 @@
+name: Dokploy catalog
+
+on:
+  workflow_call:
+    secrets:
+      DOKPLOY_CATALOG_TOKEN:
+        required: false
+  workflow_dispatch:
+
+concurrency:
+  group: dokploy-catalog
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test the template
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install this version
+        run: |
+          version="$(cat VERSION)"
+          .github/scripts/test-dokploy-template.sh dokploy/blueprints/aptum/docker-compose.yml "$version" "$version"
+      - name: Update from the version in the catalog
+        run: |
+          catalog=https://raw.githubusercontent.com/Dokploy/templates/canary/blueprints/aptum
+          curl -fsSL -o "$RUNNER_TEMP/docker-compose.yml" "$catalog/docker-compose.yml"
+          installed="$(curl -fsSL "$catalog/meta.json" | jq -r .version)"
+          .github/scripts/test-dokploy-template.sh "$RUNNER_TEMP/docker-compose.yml" "$installed" "$(cat VERSION)"
+
+  propose:
+    name: Open the pull request
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open or update the draft
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::DOKPLOY_CATALOG_TOKEN is not set, so the Dokploy catalog was not updated."
+            exit 0
+          fi
+          .github/scripts/update-dokploy-catalog.sh "$(cat VERSION)"
+        env:
+          GH_TOKEN: ${{ secrets.DOKPLOY_CATALOG_TOKEN }}
