@@ -96,6 +96,9 @@
     "oxfmt": {
       "tinypool": "^2.2.0"
     },
+    "orval": {
+      "js-yaml": "~4.3.3"
+    },
     "postcss": "8.5.28",
     "sharp": "^0.35.3"
   },

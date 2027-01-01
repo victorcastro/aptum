@@ -4,6 +4,7 @@
 
 - **Other links:** **Edit header** now shows every link of your CV. Besides portfolio, LinkedIn and GitHub, you can add, change, hide and remove other links, up to 10 in total. Before, the extra links of an imported CV were printed but could not be edited.
 - **Repeated links:** a link that reads the same as another one, such as the same LinkedIn profile with and without `www.`, is printed only once. Importing a CV no longer saves it twice.
+- **Security:** `js-yaml`, a development tool, is updated to fix CVE-2026-162278.
 
 ## [0.10.1] - 2026-12-27
 
